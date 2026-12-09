@@ -14,7 +14,8 @@
 | 05.3 — Data Suku Cadang | Implementasi dan perbaikan UI lulus pengujian. Siap ditinjau kembali. |
 | 05.4 — Data Jasa Servis | KF-06 dan bagian jasa dari KF-31 diimplementasikan. Uji HTTP, MySQL dan Chrome lulus. Siap ditinjau pengguna. |
 | 05 — Master Data | Keempat modul selesai diimplementasikan dan lulus regresi. Penutupan phase menunggu review pengguna. |
-| 06–15 | Menunggu instruksi berikutnya. |
+| 06.1 — Inventory & Stock Receiving | Implementasi dan pengujian HTTP, MySQL, konkurensi, rollback, serta Chrome lulus. Siap ditinjau pengguna. |
+| 06.2–15 | Menunggu instruksi berikutnya. |
 
 ## Audit awal Phase 01
 
@@ -110,3 +111,10 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 - Tambahkan `/jasa-servis` untuk daftar, ringkasan global, pencarian, filter status, paginasi 10 hasil, tambah, edit tarif, detail, status dan hapus aman. Gunakan layout, live filter POST, tabel/kartu, dropdown dan dialog bersama.
 - Simpan nama dan tarif di tabel `jasa` baseline. Edit mempertahankan snapshot transaksi. Penghapusan memeriksa referensi transaksi dengan kunci baris dan FK. Jasa bersejarah dapat dinonaktifkan. Ketentuan pemilihan dan validasi jasa aktif pada transaksi baru dicatat untuk POS. [Keputusan dan dampak](DECISIONS.md#keputusan-teknis-phase-054)
 - Uji HTTP dan MySQL lulus di skema uji. Seluruh fixture dibersihkan. Chrome lulus pada empat viewport di kedua tema untuk Jasa Servis, Pelanggan, Kendaraan, dan Suku Cadang. Regresi fondasi, keamanan, autentikasi dan nomor polisi lulus. [Bukti uji dan review manual](TESTING.md#phase-054--data-jasa-servis)
+
+## Perubahan Phase 06.1
+
+- Tambahkan `/persediaan` dengan ringkasan global, mutasi, daftar batch, detail dua arah, pencarian, filter tanggal dan paginasi. Tampilan desktop memakai tabel dengan gulir internal. Tablet dan ponsel memakai kartu. Form Stok Masuk memakai selector SKU aktif dengan dukungan keyboard, estimasi nilai dan saldo, serta status pemuatan.
+- Pencatatan stok masuk menyimpan mutasi dan batch, memperbarui saldo dan mencatat perubahan harga beli di MySQL dalam satu transaksi. Sistem menggunakan kunci baris master dan memeriksa saldo sebelum menulis. Data Suku Cadang menampilkan saldo, kondisi stok, harga beli serta hitungan mutasi, batch, dan riwayat dari data yang sama. [Keputusan Phase 06.1](DECISIONS.md#keputusan-phase-061--persediaan-dan-stok-masuk)
+- Uji penerimaan, rekonsiliasi, konkurensi, rollback, idempotensi, Chrome dan regresi Phase 01–05 lulus. Pemeriksaan baca-saja pada skema lokal menemukan nol SKU dengan selisih antara master dan total sisa batch. Fixture pengujian hanya memakai skema uji. [Hasil pengujian dan review](TESTING.md#phase-061--persediaan-dan-stok-masuk)
+- Phase 06.2 akan mencakup stok keluar, FIFO, pengembalian, dan pengelolaan harga jual setelah review pengguna.

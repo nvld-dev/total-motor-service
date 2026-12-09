@@ -66,6 +66,20 @@ final class Session
         return $value;
     }
 
+    public function persistAndClose(): void
+    {
+        set_error_handler(static function (): never {
+            throw new RuntimeException('Sesi tidak dapat disimpan.');
+        }, E_WARNING);
+        try {
+            if (!session_write_close()) {
+                throw new RuntimeException('Sesi tidak dapat disimpan.');
+            }
+        } finally {
+            restore_error_handler();
+        }
+    }
+
     public function signIn(int $userId): void
     {
         $this->reset();

@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { verifyFloatingActions } from './dropdown-browser.mjs';
+
+export async function inventoryBrowserTests(base, credentials) {
+    const library = process.env.TMS_PLAYWRIGHT_PATH
+        ? pathToFileURL(process.env.TMS_PLAYWRIGHT_PATH)
+        : new URL('../storage/ui-testing/node_modules/playwright-core/index.mjs', import.meta.url);
+    const { chromium } = await import(library.href);
+    const browser = await chromium.launch({
+        executablePath: process.env.TMS_CHROME_PATH
+            ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
+        headless: true, args: ['--no-proxy-server', '--disable-background-networking'],
+    });
+    const screenshots = new URL('../storage/ui-testing/phase06-1/', import.meta.url);
+    try {
+        await mkdir(screenshots, { recursive: true });
+        console.log('Chrome ' + browser.version());
+        for (const [width, height] of [[1440, 1024], [1366, 768], [768, 1024], [390, 844]]) {
+            for (const theme of ['light', 'dark']) {
+                const context = await browser.newContext({
+                    viewport: { width, height }, isMobile: width === 390, hasTouch: width < 1024, colorScheme: theme,
+                });
+                try {
+                    await review(context, base, credentials, width, height, theme, screenshots);
+                } finally {
+                    await context.close();
+                }
+            }
+        }
+    } finally {
+        await browser.close();
+    }
+}
+
+async function review(context, base, { username, password, prefix }, width, height, theme, screenshots) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('response', (response) => {
+        if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/assets/')) errors.push(response.url());
+    });
+    const mobile = width < 1024;
+    const overflow = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    const route = '/persediaan';
+    await page.goto(base + '/login');
+    await page.locator('#username').fill(username);
+    await page.locator('#password').fill(password);
+    await Promise.all([page.waitForURL('**/dashboard'), page.getByRole('button', { name: 'Masuk', exact: true }).click()]);
+    if (mobile) await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await Promise.all([page.waitForURL('**' + route), page.getByRole('link', { name: 'Persediaan', exact: true }).click()]);
+    await page.getByRole('heading', { name: 'Persediaan', exact: true }).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const current = mobile ? page.getByRole('button', { name: 'Menu', exact: true })
+        : page.locator('.sidebar').getByRole('link', { name: 'Persediaan', exact: true });
+    assert.equal(await current.getAttribute('aria-current'), 'page');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+    assert.equal(await page.getByRole('button', { name: 'Stok Keluar · Phase 06.2' }).isDisabled(), true);
+    await overflow();
+
+    const filter = page.locator('[data-live-filter]');
+    const listing = page.locator('.inventory-list');
+    const results = listing.locator('[data-list-content]');
+    const records = listing.locator('[data-record]:visible');
+    const search = filter.getByRole('searchbox');
+    const pending = page.waitForRequest((request) => request.url() === base + route + '/cari');
+    const before = Date.now();
+    await search.fill(prefix + 'BROWSER');
+    await filter.locator('..').locator('[data-live-filter][data-loading]').waitFor();
+    await pending;
+    assert.ok(Date.now() - before >= 320, 'Pencarian menunggu debounce 350 ms');
+    await filter.locator('#inventory-date-awal').fill('2025-03-01');
+    await filter.locator('#inventory-date-akhir').fill('2025-03-01');
+    await results.getByText('1–10 dari 12 mutasi', { exact: true }).waitFor();
+    assert.ok(await search.evaluate((element) => parseFloat(getComputedStyle(element).borderTopWidth) === 1));
+    assert.equal(await listing.locator('.data-table').isVisible(), !mobile);
+    assert.equal(await listing.locator('.record-cards').isVisible(), mobile);
+    if (!mobile) {
+        assert.equal(Math.round((await records.first().boundingBox()).height), 44);
+        assert.ok(await listing.locator('thead th').evaluateAll((columns) =>
+            columns.every((column) => getComputedStyle(column).whiteSpace === 'nowrap')));
+    }
+    await verifyFloatingActions(page, listing);
+    await listing.getByRole('button', { name: 'Halaman berikutnya' }).click();
+    await results.getByText('11–12 dari 12 mutasi').waitFor();
+    await filter.locator('#inventory-type').selectOption('keluar');
+    await results.getByText('0 mutasi', { exact: true }).waitFor();
+    await filter.locator('#inventory-type').selectOption('masuk');
+    await filter.locator('#inventory-source').selectOption('stok_awal');
+    await results.getByText('0 mutasi', { exact: true }).waitFor();
+    await filter.locator('#inventory-source').selectOption('pembelian');
+    await results.getByText('1–10 dari 12 mutasi', { exact: true }).waitFor();
+    await records.first().locator('summary').click();
+    await page.getByRole('button', { name: 'Detail', exact: true }).click();
+    const detail = page.getByRole('dialog', { name: 'Detail Mutasi' });
+    await detail.getByText('Administrator', { exact: true }).waitFor();
+    await detail.getByRole('button', { name: 'Lihat Batch' }).click();
+    await page.getByRole('dialog', { name: 'Detail Batch' }).getByText('Jumlah Tersisa').waitFor();
+    await page.getByRole('dialog').getByRole('button', { name: 'Tutup', exact: true }).click();
+
+    await filter.getByRole('link', { name: 'Reset Filter' }).click();
+    await page.waitForFunction(() => !document.querySelector('[data-live-filter]').hasAttribute('data-loading'));
+    assert.equal(await search.inputValue(), '');
+    assert.equal(await filter.locator('#inventory-date-awal').inputValue(), '');
+    assert.equal(await filter.locator('#inventory-date-akhir').inputValue(), '');
+    await page.getByRole('link', { name: 'Batch Persediaan', exact: true }).click();
+    await page.getByRole('heading', { name: 'Batch Persediaan', exact: true }).waitFor();
+    await overflow();
+    assert.equal(await page.getByRole('link', { name: 'Batch Persediaan', exact: true }).getAttribute('aria-current'), 'page');
+    await page.getByRole('link', { name: 'Mutasi Stok', exact: true }).click();
+    await page.getByRole('heading', { name: 'Mutasi Stok', exact: true }).waitFor();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: fileURLToPath(new URL(width + '-' + theme + '.png', screenshots)) });
+
+    const add = page.getByRole('button', { name: 'Stok Masuk', exact: true });
+    const loadKey = page.waitForResponse((response) => response.url() === base + route + '/formulir');
+    await add.click();
+    await loadKey;
+    const modal = page.getByRole('dialog', { name: 'Stok Masuk' });
+    const selector = modal.getByRole('combobox', { name: 'Suku Cadang' });
+    await selector.fill(prefix + 'INACTIVE');
+    await modal.getByText('Suku cadang aktif tidak ditemukan.', { exact: true }).waitFor();
+    await selector.fill(prefix + 'BROWSER');
+    await modal.getByRole('option', { name: /Dummy BROWSER/ }).waitFor();
+    await selector.press('ArrowDown');
+    assert.ok(await selector.getAttribute('aria-activedescendant'));
+    await selector.press('Enter');
+    await modal.getByText('Harga Beli Terbaru', { exact: true }).waitFor();
+    await modal.getByText('Rp80.000', { exact: true }).waitFor();
+    const codeLabel = modal.locator('[data-receipt-part] dt').filter({ hasText: /^Kode$/ });
+    assert.ok(await codeLabel.evaluate((label) => label.getBoundingClientRect().height <= parseFloat(getComputedStyle(label).lineHeight)));
+    await modal.locator('#receipt-source').selectOption('stok_awal');
+    await modal.getByText(/tidak tercatat sebagai kas keluar/i).waitFor();
+    assert.equal(await modal.locator('#receipt-payment').isVisible(), false);
+    await modal.locator('#receipt-source').selectOption('pembelian');
+    await modal.locator('#receipt-quantity').fill('2');
+    await modal.locator('#receipt-cost').fill('5000,50');
+    await modal.getByText('Rp10.002', { exact: true }).waitFor();
+    assert.match(await modal.locator('[data-receipt-stock]').textContent(), /^\d+ pcs$/);
+    const submit = modal.getByRole('button', { name: 'Simpan', exact: true });
+    await submit.click();
+    await modal.getByText('Pilih Tunai atau Transfer.', { exact: true }).waitFor();
+    assert.equal(await modal.locator('#receipt-payment').getAttribute('aria-invalid'), 'true');
+    await modal.locator('#receipt-payment').selectOption('transfer');
+    assert.equal(await modal.locator('#receipt-payment').getAttribute('aria-invalid'), null);
+    await modal.locator('#receipt-date').fill('2025-04-01T09:00');
+    const header = await modal.locator('.dialog-header').boundingBox();
+    const box = await modal.boundingBox();
+    assert.ok(header.y >= box.y && header.y + header.height <= height);
+    await overflow();
+    await page.screenshot({ path: fileURLToPath(new URL(width + '-' + theme + '-receipt.png', screenshots)) });
+    const recover = width === 1440 && theme === 'light';
+    let calls = 0;
+    let release;
+    const hold = new Promise((resolve) => { release = resolve; });
+    await page.route(base + route, async (request) => {
+        if (request.request().method() !== 'POST') return request.continue();
+        calls++;
+        await hold;
+        if (recover && calls === 1) {
+            const response = await request.fetch();
+            assert.equal(response.status(), 201);
+            await request.abort();
+            return;
+        }
+        await request.continue();
+    });
+    await submit.click();
+    const busy = modal.locator('button[aria-busy="true"]');
+    await busy.waitFor();
+    assert.equal(await busy.isDisabled(), true);
+    assert.equal(await page.locator('.toast').filter({ hasText: 'Stok masuk berhasil dicatat.' }).count(), 0);
+    await page.keyboard.press('Escape');
+    assert.equal(await modal.isVisible(), true);
+    release();
+    if (recover) {
+        await modal.getByText(/Hasil penyimpanan belum diketahui/).waitFor();
+        const replay = page.waitForResponse((response) => response.url() === base + route && response.request().method() === 'POST');
+        await modal.getByRole('button', { name: 'Coba Simpan Lagi' }).click();
+        assert.equal((await replay).status(), 200);
+    }
+    await page.locator('.toast').filter({ hasText: 'Stok masuk berhasil dicatat.' }).waitFor();
+    await modal.waitFor({ state: 'hidden' });
+    assert.equal(calls, recover ? 2 : 1);
+    await overflow();
+    assert.deepEqual(errors, []);
+    console.log('[PASS] Chrome Persediaan ' + width + ' × ' + height + ' ' + theme);
+}

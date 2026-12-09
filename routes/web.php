@@ -90,6 +90,27 @@ return [
     '/jasa-servis/status' => [
         'methods' => ['PATCH' => $serviceItems->status(...)],
     ],
+    '/persediaan' => [
+        'methods' => ['GET' => $inventory->index(...), 'HEAD' => $inventory->index(...), 'POST' => $inventory->receive(...)],
+    ],
+    '/persediaan/cari' => [
+        'methods' => ['POST' => $inventory->search(...)],
+    ],
+    '/persediaan/batch/cari' => [
+        'methods' => ['POST' => $inventory->searchBatches(...)],
+    ],
+    '/persediaan/mutasi' => [
+        'methods' => ['GET' => $inventory->movement(...), 'HEAD' => $inventory->movement(...)],
+    ],
+    '/persediaan/batch' => [
+        'methods' => ['GET' => $inventory->batch(...), 'HEAD' => $inventory->batch(...)],
+    ],
+    '/persediaan/suku-cadang' => [
+        'methods' => ['POST' => $inventory->parts(...)],
+    ],
+    '/persediaan/formulir' => [
+        'methods' => ['POST' => $inventory->issueKey(...)],
+    ],
     '/logout' => [
         'methods' => ['POST' => $authController->logout(...)],
     ],

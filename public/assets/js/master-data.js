@@ -43,11 +43,13 @@ export function setupListing(id) {
     const form = listing.querySelector('[data-live-filter]');
     const search = form.querySelector('input[type="search"]');
     const selects = [...form.querySelectorAll('select')];
+    const filtersOnChange = [...selects, ...form.querySelectorAll('input[type="date"]')];
+    const fields = [search, ...filtersOnChange];
     const content = listing.querySelector('[data-list-content]');
     const status = listing.querySelector('[data-list-status]');
     const failure = listing.querySelector('[data-list-error]');
     const errorMessage = failure.querySelector('[data-list-error-message]');
-    const readFilters = () => Object.fromEntries([search, ...selects].map((field) => [field.name, field.value]));
+    const readFilters = () => Object.fromEntries(fields.map((field) => [field.name, field.value]));
     const currentPage = () => content.querySelector('[data-page-current]').textContent;
     let page = currentPage();
     let applied = JSON.stringify(readFilters());
@@ -147,7 +149,7 @@ export function setupListing(id) {
         void update();
     });
     form.addEventListener('change', (event) => {
-        if (!selects.includes(event.target)) return;
+        if (!filtersOnChange.includes(event.target)) return;
         page = '1';
         void update();
     });
@@ -159,7 +161,7 @@ export function setupListing(id) {
     form.querySelector('[data-list-reset]').addEventListener('click', (event) => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        for (const field of [search, ...selects]) field.value = '';
+        for (const field of fields) field.value = '';
         page = '1';
         void update();
     });

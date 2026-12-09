@@ -624,6 +624,58 @@ Smoke memakai `curl.exe --noproxy '*' -sS --max-time 5 -I -o NUL -w '%{http_code
 
 Perangkat fisik, pembaca layar dan browser selain Chrome belum diuji. Jalur pemilihan dan validasi jasa aktif pada penyimpanan POS menunggu Phase 07.
 
+## Phase 06.1 — Persediaan dan stok masuk
+
+Pengujian pada 9 Desember 2026 (WIB) memakai PHP 8.3.37 NTS, MySQL 8.0.30 dan Chrome 158.0.8127.108. Runner membuat SKU dan akun dummy beridentitas acak hanya pada `total_motor_service_2_test`. Pembersihan fixture diverifikasi dengan jumlah baris awal dan akhir. Audit lokal menjalankan `InventoryRepository::summary()` dalam transaksi baca-saja dan menemukan 2 SKU dengan saldo 0, nilai persediaan Rp0, dan nol selisih saldo.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| Penerimaan dan validasi | Stok awal mencatat tanpa metode, sekali per SKU sebelum mutasi pertama. Pembelian Tunai dan Transfer lulus. Qty nol, negatif, pecahan, melebihi INT, atau menyebabkan saldo meluap ditolak. Harga negatif, tipe float JSON, harga atau total di luar DECIMAL, metode/sumber invalid, tanggal mustahil atau mendatang dan SKU hilang/nonaktif ditolak. Rp0 dan pembulatan Rp10,50 menjadi Rp11 diterima. | PASS |
+| Batch dan harga | Batch A 2 × Rp50.000 dan B 5 × Rp60.000 menghasilkan stok 7, 2 batch, nilai Rp400.000 dan harga beli terbaru Rp60.000. Harga jual tetap Rp80.000. Kedua modal batch tetap sama. Pembelian historis dengan tanggal lebih lama mempertahankan harga master. Pembelian pertama menggantikan modal stok awal meski tanggal lebih lama. Pada waktu sama ID mutasi yang lebih besar berlaku. Harga sama melewati penulisan riwayat. | PASS |
+| Batas pencatatan dan integrasi | Simulasi menghasilkan kas keluar pembelian Rp300.000, tanpa penambahan baris pengeluaran operasional dan tanpa alokasi. SKU yang dinonaktifkan tetap menyumbang nilai batch Rp400.000. Detail Data Suku Cadang menampilkan harga, kondisi dan ringkasan riwayat dari data aktual. Fixture dengan saldo master 3 dan sisa batch 0 ditolak, serta saldo tetap 3. | PASS |
+| Rollback dan konkurensi | Injeksi kegagalan PDO pada insert batch, update master, insert riwayat, dan sebelum commit mengembalikan seluruh nilai awal pada MySQL. ID yang sempat dipersiapkan sebelum rollback dapat dipulihkan dengan percobaan ulang. Dua sesi menunggu kunci SKU yang sama dan menyimpan qty 2 dan 5 dengan saldo akhir 7. Dua pencatatan stok awal serentak dengan kunci berbeda menghasilkan satu mutasi. Dua proses dengan sesi dan kunci sama menghasilkan HTTP 201 dan 200 untuk satu ID. Kunci yang tergeser, dengan isi berbeda, atau dari sesi lain ditolak. | PASS |
+| Daftar dan keamanan | Guest dialihkan pada halaman dan menerima 401 pada API. CSRF kosong/salah, ID invalid, serta atribut tambahan seperti ID administrator, total, harga jual, dan stok ditolak. Pencarian metakarakter SQL dan wildcard tetap literal. Nama dan catatan fixture ter-escape. Filter kode/nama, jenis, sumber, periode inklusif, empty state dan paginasi 10 hasil lulus. Batch diurutkan dengan tanggal masuk dan ID. | PASS |
+| Chrome Persediaan | Empat viewport 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844 dalam dua tema. Tabel 44 px, kartu, menu aktif, fokus, pilihan dengan keyboard, dropdown mengambang, filter 350 ms, reset, paginasi, dialog, validasi inline, pemuatan dan toast setelah commit lulus. Uji sengaja memutus respons setelah MySQL commit. Tombol Coba Simpan Lagi memperoleh HTTP 200 dari kunci yang sama. | PASS |
+| Fondasi dan proteksi Laragon | Environment 9/9, lint PHP 125/125, lint JavaScript dan build Tailwind lulus. Verifikasi migrasi lokal dan uji menemukan 15 tabel sesuai dan 0 tabel baru. Uji database mengonfirmasi 122 atribut, 22 FK, constraint dan locking. Smoke HEAD 32/32 di vhost serta default localhost port 80 dan 443. | PASS |
+| Regresi Phase 01–05 | Autentikasi dan keempat modul Master Data lulus HTTP/MySQL serta Chrome pada delapan kombinasi viewport/tema per modul. Pengujian mencakup selector kendaraan, Rupiah pada master Suku Cadang/Jasa, dan perlindungan histori. Showcase, kontras, reduced motion, indikator pemuatan, alignment shell, dan fokus field lulus. | PASS |
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+npm.cmd run build
+npm.cmd run check:js
+node --check tests/inventory.mjs
+node --check tests/inventory-browser.mjs
+rg --files -g '*.php' -g '!storage/**' -g '!node_modules/**' | ForEach-Object { & $tmsPhp -l $_ }
+& $tmsPhp tests/environment.php
+& $tmsPhp database/migrate.php --verify
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/database.php
+Remove-Item Env:APP_ENV
+node tests/authentication.mjs --inventory --browser
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --vehicles --browser
+node tests/authentication.mjs --spareparts --browser
+node tests/authentication.mjs --service-items --browser
+node tests/authentication.mjs --browser
+node storage/ui-testing/phase03.mjs
+node storage/ui-testing/contrast.mjs
+node storage/ui-testing/spinner.mjs
+node storage/ui-testing/shell-alignment.mjs
+node tests/field-focus-browser.mjs --standalone
+```
+
+Smoke memakai `curl.exe --noproxy '*' -sS --max-time 5 -I -o NUL -w '%{http_code}'` untuk halaman login, rute internal, aset CSS/JS, dan berkas privat. Default localhost mengembalikan 403 untuk prefiks proyek yang diuji.
+
+### Review manual Phase 06.1
+
+1. Masuk sebagai administrator. Buka **Operasional → Persediaan**. Periksa ringkasan dan pilih tab **Batch Persediaan**. Coba pencarian, filter sumber dan periode, paginasi, lalu **Reset Filter**. [Persediaan](http://total-motor-service-2.test/persediaan)
+2. Untuk mencoba penerimaan, gunakan akun dummy dan skema uji. Ikuti petunjuk seeder dengan `APP_ENV=test`. Dengan variabel itu aktif, jalankan `& $tmsPhp -S 127.0.0.1:8086 -t public` dari root proyek. Buka Persediaan melalui server uji. [Seeder administrator](../README.md#membuat-administrator-awal) · [Persediaan pada server uji](http://127.0.0.1:8086/persediaan)
+3. Buat SKU dummy aktif dengan harga jual Rp80.000. Di Persediaan, pilih SKU tersebut melalui keyboard, catat stok awal 2 unit dengan modal Rp50.000, kemudian pembelian 5 unit dengan harga Rp60.000. Pilih Tunai atau Transfer untuk pembelian.
+4. Buka **Aksi → Detail** untuk kedua mutasi dan telusuri ke detail batch. Periksa saldo SKU 7 unit, kontribusi nilai batch Rp400.000, harga beli Rp60.000 serta harga jual Rp80.000 di Data Suku Cadang. Periksa bahwa pengulangan stok awal ditolak.
+
+Tangkapan layar Chrome tersedia di `storage/ui-testing/phase06-1/`. Perangkat fisik, pembaca layar dan browser selain Chrome belum diuji.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

@@ -54,7 +54,7 @@ final class ServiceItemController
             'appName' => $this->appName,
             'navigation' => require dirname(__DIR__, 2) . '/config/navigation.php',
             'active' => 'jasa-servis',
-            'navigationUrls' => ['dashboard' => '/dashboard', 'pelanggan' => '/pelanggan', 'kendaraan' => '/kendaraan', 'suku-cadang' => '/suku-cadang', 'jasa-servis' => '/jasa-servis'],
+            'navigationUrls' => ['dashboard' => '/dashboard', 'pelanggan' => '/pelanggan', 'kendaraan' => '/kendaraan', 'suku-cadang' => '/suku-cadang', 'jasa-servis' => '/jasa-servis', 'persediaan' => '/persediaan'],
             'page' => 'pages/service-items',
             'script' => '/assets/js/service-items.js',
             'pageData' => ['listing' => $listing],

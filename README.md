@@ -222,6 +222,24 @@ Semua rute memerlukan sesi administrator. Pencarian POST dan perubahan data meme
 
 Jalankan `node tests/authentication.mjs --service-items --browser` dengan skema `total_motor_service_2_test` yang telah dimigrasi dan tabel `jasa` kosong. Gunakan konfigurasi browser yang sama dengan pengujian autentikasi. [Hasil uji dan langkah review](docs/TESTING.md#phase-054--data-jasa-servis)
 
+### Persediaan
+
+Buka **Operasional → Persediaan** setelah masuk sebagai administrator. Ringkasan global menghitung seluruh SKU, unit tersisa, nilai sisa batch dan jumlah SKU aktif bersaldo 0–5. Nilai persediaan menjumlahkan sisa unit × modal per batch, termasuk SKU nonaktif. Daftar mutasi dan batch memakai pencarian kode/nama, filter sumber dan tanggal, reset, serta paginasi 10 hasil. Daftar mutasi juga menyediakan filter jenis. Detail mutasi dan batch dapat dibuka dari menu Aksi.
+
+| Metode | Rute | Aksi |
+|---|---|---|
+| GET, HEAD | `/persediaan` | Ringkasan dan daftar mutasi. Gunakan `?tab=batch` untuk daftar batch. |
+| POST | `/persediaan/cari`, `/persediaan/batch/cari` | Cari, filter dan ambil halaman hasil. |
+| GET, HEAD | `/persediaan/mutasi?id=…`, `/persediaan/batch?id=…` | Baca detail dan buka catatan terkait. |
+| POST | `/persediaan/suku-cadang`, `/persediaan/formulir` | Cari SKU aktif dan minta kunci penerimaan untuk sesi saat ini. |
+| POST | `/persediaan` | Simpan stok masuk. Semua POST memakai CSRF. |
+
+**Stok Awal** dapat dicatat sekali per SKU sebelum mutasi pertama, modal wajib dan tanpa metode pembayaran atau kas keluar. **Pembelian** wajib memilih Tunai atau Transfer dan akan menjadi sumber kas keluar persediaan pada Phase 11. Harga beli terbaru mengikuti tanggal pembelian, dengan ID mutasi sebagai pembeda jika waktu sama. Jika belum ada pembelian, harga master mengikuti modal stok awal. Tanggal penerimaan menerima waktu lampau hingga saat ini dalam WIB. Kolom tanggal kosong memakai waktu pencatatan. Satu transaksi mengunci SKU, memeriksa kesesuaian saldo, menyimpan mutasi, membentuk batch, memperbarui saldo dan mencatat perubahan harga beli. Harga jual dan modal batch lama tetap dipertahankan.
+
+Jika koneksi terputus ketika menyimpan, pilih **Coba Simpan Lagi** di dialog untuk mengulang permintaan dengan kunci yang sama. Jika kunci tidak tersedia atau sesi berakhir, periksa riwayat sebelum membuka formulir baru. Jika saldo master berselisih dengan sisa batch, penerimaan untuk SKU tersebut ditolak agar mutasi dan batch terkait dapat ditelusuri.
+
+Untuk review dengan data dummy, jalankan `node tests/authentication.mjs --inventory --browser` dengan konfigurasi Chrome dan skema `total_motor_service_2_test` yang sama seperti runner autentikasi. Rincian hasil dan langkah review ada di dokumentasi. [Pengujian Phase 06.1](docs/TESTING.md#phase-061--persediaan-dan-stok-masuk)
+
 ### Filter langsung master data
 
 Pelanggan, Kendaraan, Suku Cadang, dan Jasa Servis memakai pencarian otomatis setelah jeda 350 ms. Perubahan pilihan dan **Reset Filter** langsung mengambil halaman pertama. Navigasi halaman mempertahankan filter yang sedang tampil. Parameter dikirim lewat badan POST ke rute `/cari`, sehingga kata kunci seperti nomor WhatsApp tetap di luar URL.

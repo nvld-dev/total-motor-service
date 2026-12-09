@@ -24,4 +24,9 @@ final class Rupiah
         $grouped = preg_replace('/\B(?=(?:[0-9]{3})+(?![0-9]))/', '.', $whole);
         return 'Rp' . $grouped . ($fraction === '00' ? '' : ',' . $fraction);
     }
+
+    public static function wholeProductFits(string $unitPrice, int $quantity): bool
+    {
+        return (int) $unitPrice <= intdiv(self::MAX_WHOLE, $quantity);
+    }
 }

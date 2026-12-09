@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 use App\Helpers\View;
 ?>
-<form id="<?= View::e($id) ?>" action="<?= View::e($path) ?>/cari" method="post" class="live-filter" data-live-filter>
+<form id="<?= View::e($id) ?>" action="<?= View::e($action ?? $path . '/cari') ?>" method="post" class="live-filter" data-live-filter>
     <input type="hidden" name="_csrf" value="<?= View::e($token) ?>">
     <?php View::render('components/filter-bar', compact('label', 'fields')); ?>
     <div class="live-filter-actions">
