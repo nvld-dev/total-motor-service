@@ -327,7 +327,17 @@ foreach ($tmsPath in @('docs/PRD.md', 'storage/auth/local/sessions/')) {
 3. Masuk dengan akun aktif. Pastikan shell menampilkan nama pada tabel `users` dan pemberitahuan dashboard sementara. Pilih **Keluar** lewat dropdown atau sidebar, batalkan sekali, lalu konfirmasi. Buka kembali `/dashboard` dan gunakan tombol Back untuk memastikan browser kembali ke login.
 4. Tinjau `/dev/ui` dalam mode `local` untuk memeriksa komponen Phase 03. Gunakan runner untuk skenario rate limit dan timeout supaya percobaan uji terpisah dari akun Laragon.
 
-Tangkapan layar delapan kombinasi viewport/tema tersimpan lokal di `storage/ui-testing/phase04/`. Akun administrator aktif di skema Laragon belum tersedia, sehingga login memakai akun operator belum diuji. Pemeriksaan cookie Secure memakai sinyal server yang disimulasikan. TLS deployment, perangkat fisik, dan pembaca layar belum diuji pada Phase 04.
+Tangkapan layar delapan kombinasi viewport/tema tersimpan lokal di `storage/ui-testing/phase04/`. Pemeriksaan cookie Secure memakai sinyal server yang disimulasikan. TLS deployment, perangkat fisik, dan pembaca layar belum diuji pada Phase 04.
+
+### Penyiapan akun administrator lokal
+
+| Perintah | Hasil aktual | Status |
+|---|---|---|
+| PHP 8.3.37 `-l` pada `database/seed-admin.php`, `database/seeders/administrator.php`, dan `tests/database.php` | Ketiga berkas lolos lint. | PASS |
+| `APP_ENV=test` dan `tests/database.php` | Fixture yang sudah ada membuktikan nama kustom tersimpan, password terverifikasi sebagai hash, akun aktif, dan pemanggilan ulang mempertahankan akun. Rollback mengembalikan jumlah baris. | PASS |
+| `APP_ENV=local` dan `database/migrate.php --verify` | Skema `total_motor_service_2` memuat 15 tabel yang cocok dan 0 tabel baru. | PASS |
+| `GET /login` dengan `curl.exe` | Halaman login merespons 200. | PASS |
+| Review operator pada 9 Desember 2026 | Pengguna mengonfirmasi pembuatan akun lokal, login, akses ke dashboard sementara, dan logout. | PASS (konfirmasi pengguna) |
 
 ## Rencana pengujian phase berikutnya
 

@@ -99,13 +99,13 @@ try {
         $seed = require dirname(__DIR__) . '/database/seeders/administrator.php';
         $username = 'fixture-' . $tag;
         $password = bin2hex(random_bytes(20));
-        $created = $seed($pdo, $username, $password);
-        $admin = query($pdo, 'SELECT id_user, password, is_active FROM users WHERE username = ?', [$username])->fetch();
-        $repeat = $seed($pdo, $username, bin2hex(random_bytes(20)));
-        $adminAfter = query($pdo, 'SELECT id_user, password, is_active FROM users WHERE username = ?', [$username])->fetch();
-        expect($created && !$repeat && $admin === $adminAfter && (int) $admin['is_active'] === 1
+        $created = $seed($pdo, $username, $password, ' Admin Fixture ');
+        $admin = query($pdo, 'SELECT id_user, nama, password, is_active FROM users WHERE username = ?', [$username])->fetch();
+        $repeat = $seed($pdo, $username, bin2hex(random_bytes(20)), 'Nama Pengganti');
+        $adminAfter = query($pdo, 'SELECT id_user, nama, password, is_active FROM users WHERE username = ?', [$username])->fetch();
+        expect($created && !$repeat && $admin === $adminAfter && $admin['nama'] === 'Admin Fixture' && (int) $admin['is_active'] === 1
             && $admin['password'] !== $password && password_verify($password, $admin['password']),
-            'Seeder administrator menyimpan hash aktif dan pengulangan mempertahankan akun');
+            'Seeder menyimpan nama, hash dan status aktif; pengulangan mempertahankan akun');
         unset($password);
         $user = (int) $admin['id_user'];
         rejects(fn () => insert($pdo, 'users', ['nama' => 'Dummy', 'username' => strtoupper($username),

@@ -8,7 +8,7 @@
 | 01 — Project Setup | Selesai untuk lingkungan lokal dan siap ditinjau. Fondasi dan dokumentasi tersedia, pemeriksaan lokal lulus, dan akses langsung melalui HTTP port 80/443 diblokir. TLS lokal belum dikonfigurasi. |
 | 02 — Database MySQL | Selesai untuk cakupan database lokal dan siap ditinjau. Koneksi PDO, migrasi, seeder, DBML, constraint, fixture FIFO, locking dan regresi HTTP lulus. |
 | 03 — Design System & Layout | Selesai dan disetujui pengguna setelah perbaikan loading indicator dan alignment header shell. |
-| 04 — Authentication & Security | Implementasi dan pengujian HTTP, MySQL, keamanan, serta Chrome lulus. Siap review pengguna. Pembuatan akun administrator Laragon menunggu input privat operator. |
+| 04 — Authentication & Security | Selesai dan ditinjau pengguna. Pengujian HTTP, MySQL, keamanan, dan Chrome lulus. Pengguna mengonfirmasi akun lokal, login, akses dashboard, dan logout. |
 | 05–15 | Belum dimulai. |
 
 ## Audit awal Phase 01
@@ -52,4 +52,4 @@ D09 tuntas untuk fondasi skema. Uji aturan lintas tabel pada jalur aplikasi, ide
 - Cakupan mengikuti KF-01, KNF-02, U01 dan U27 pada PRD. Tambahkan login administrator dari MySQL, sesi dengan dua batas waktu, middleware autentikasi dan tamu, CSRF, pembatas login persisten, serta logout POST.
 - Gunakan shell Phase 03 untuk `/dashboard` dan komponen konfirmasi untuk tombol Keluar di sidebar, drawer, serta dropdown akun. Halaman login memakai formulir Phase 03, ilustrasi otomotif lokal, dan tema terang/gelap.
 - Tambahkan regresi autentikasi HTTP dengan akun dummy terisolasi, uji konkurensi pembatas, dan skenario Chrome untuk login serta logout. Bukti pengujian dan langkah review tersedia di [TESTING](TESTING.md#phase-04--authentication--security).
-- Skema MySQL lokal belum memiliki administrator aktif. Jalankan seeder dengan kredensial pilihan operator melalui prompt privat PowerShell. Foto bengkel dengan izin penggunaan dapat menggantikan ilustrasi saat tersedia. [Penyiapan administrator](../README.md#membuat-administrator-awal)
+- Seeder menerima nama tampilan opsional melalui `ADMIN_NAME` dan membuat akun baru sebagai aktif. Regresi skema dan seeder lulus. Pada 9 Desember 2026 pengguna mengonfirmasi pembuatan akun administrator lokal, login, akses ke dashboard sementara, dan logout. Phase 04 selesai ditinjau. [Bukti penyiapan akun](TESTING.md#penyiapan-akun-administrator-lokal)

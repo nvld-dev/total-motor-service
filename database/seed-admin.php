@@ -12,18 +12,19 @@ $config = require dirname(__DIR__) . '/app/bootstrap.php';
 
 try {
     if ($argc !== 1) {
-        throw new RuntimeException('Gunakan environment proses untuk ADMIN_USERNAME dan ADMIN_PASSWORD.');
+        throw new RuntimeException('Gunakan environment proses untuk ADMIN_USERNAME, ADMIN_PASSWORD, dan ADMIN_NAME opsional.');
     }
     $settings = Database::settingsForLocalTools($config['environment']);
     $username = getenv('ADMIN_USERNAME');
     $password = getenv('ADMIN_PASSWORD');
+    $name = getenv('ADMIN_NAME');
     if ($username === false || $password === false) {
         throw new RuntimeException('Isi ADMIN_USERNAME dan ADMIN_PASSWORD pada environment proses.');
     }
 
     $pdo = Database::connect($settings);
     $seed = require __DIR__ . '/seeders/administrator.php';
-    echo $seed($pdo, $username, $password)
+    echo $seed($pdo, $username, $password, $name === false ? null : $name)
         ? "Administrator awal dibuat.\n"
         : "Username sudah tersedia. Akun yang ada dipertahankan.\n";
 } catch (PDOException $error) {

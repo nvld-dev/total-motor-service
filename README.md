@@ -77,21 +77,24 @@ Remove-Item Env:APP_ENV
 
 ### Membuat administrator awal
 
-Dari root workspace, tentukan username dan password melalui prompt lokal. Username menerima 1–50 huruf Latin, angka, titik, garis bawah, atau tanda hubung. Password baru memakai 12–72 byte. Seeder Phase 02 tersedia untuk `local` dan `test`, menyimpan hash, dan mempertahankan akun yang username-nya sudah ada. PowerShell menghapus variabel proses setelah seeder selesai.
+Dari root workspace, tentukan nama, username, dan password melalui prompt lokal. Username menerima 1–50 huruf Latin, angka, titik, garis bawah, atau tanda hubung. Nama memakai 1–100 karakter dan password baru memakai 12–72 byte. Seeder tersedia untuk `local` dan `test`. Seeder membuat akun aktif dengan hash password dan mempertahankan akun yang username-nya sudah ada. Pemanggil yang tidak memberikan `ADMIN_NAME` tetap memakai nama `Administrator`. PowerShell menghapus variabel proses setelah seeder selesai.
 
 ```powershell
 $tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
-$env:APP_ENV = 'local'
-$env:ADMIN_USERNAME = Read-Host 'Username administrator'
+$tmsName = Read-Host 'Nama administrator'
+$tmsUsername = Read-Host 'Username administrator'
 $tmsSecurePassword = Read-Host 'Password administrator (12–72 byte)' -AsSecureString
 $tmsPasswordBuffer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($tmsSecurePassword)
 try {
+    $env:APP_ENV = 'local'
+    $env:ADMIN_NAME = $tmsName
+    $env:ADMIN_USERNAME = $tmsUsername
     $env:ADMIN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($tmsPasswordBuffer)
     & $tmsPhp database/seed-admin.php
 } finally {
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($tmsPasswordBuffer)
     $tmsSecurePassword.Dispose()
-    Remove-Item Env:ADMIN_PASSWORD, Env:ADMIN_USERNAME, Env:APP_ENV
+    Remove-Item Env:ADMIN_PASSWORD, Env:ADMIN_USERNAME, Env:ADMIN_NAME, Env:APP_ENV -ErrorAction SilentlyContinue
 }
 ```
 
