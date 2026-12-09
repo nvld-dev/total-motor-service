@@ -676,6 +676,26 @@ Smoke memakai `curl.exe --noproxy '*' -sS --max-time 5 -I -o NUL -w '%{http_code
 
 Tangkapan layar Chrome tersedia di `storage/ui-testing/phase06-1/`. Perangkat fisik, pembaca layar dan browser selain Chrome belum diuji.
 
+## Penyesuaian filter bar bersama
+
+Pemeriksaan Chrome mengukur font dan bobot label/Reset Filter, tinggi, radius dan border input, ukuran ikon pencarian, serta ruang teks untuk seluruh opsi tetap di filter Persediaan. Regresi visual memakai 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 pada kedua tema, serta menguji pencarian, perubahan filter, periode, paginasi dan reset. Pemeriksaan awal di 390 px menemukan aturan font dan tinggi input mobile yang menimpa filter. Selektor aturan mobile diperbaiki agar berlaku pada field lain.
+
+Pemeriksaan terfokus dengan Playwright pada `/dev/ui` di 320 px lulus dalam kedua tema. Kontrol membungkus ke beberapa baris tanpa overflow halaman dan border fokus cocok dengan warna oranye tema pada ketebalan 1 px.
+
+Build Tailwind, lint JavaScript, dan regresi Chrome untuk Persediaan, Pelanggan, Kendaraan, Suku Cadang, dan Jasa Servis lulus. Skenario filter tetap berjalan pada seluruh kombinasi viewport dan tema yang diuji.
+
+```powershell
+npm.cmd run build
+npm.cmd run check:js
+node --check tests/inventory-browser.mjs
+node tests/authentication.mjs --inventory --browser
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --vehicles --browser
+node tests/authentication.mjs --spareparts --browser
+node tests/authentication.mjs --service-items --browser
+node storage/ui-testing/phase03.mjs
+```
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

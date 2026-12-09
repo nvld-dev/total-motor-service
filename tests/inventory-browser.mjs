@@ -61,6 +61,30 @@ async function review(context, base, { username, password, prefix }, width, heig
     await overflow();
 
     const filter = page.locator('[data-live-filter]');
+    const filterLayout = await filter.evaluate((form) => {
+        const style = (element) => getComputedStyle(element);
+        const labels = [...form.querySelectorAll('label')];
+        const controls = [...form.querySelectorAll('input:not([type="hidden"]), select')];
+        const reset = style(form.querySelector('[data-list-reset]'));
+        const canvas = document.createElement('canvas').getContext('2d');
+        return {
+            labels: labels.every((label) => style(label).fontSize === '13px' && style(label).fontWeight === '500'),
+            controls: controls.every((control) => {
+                const css = style(control);
+                return css.fontSize === '14px' && css.height === '40px' && css.borderRadius === '8px'
+                    && css.borderTopWidth === '1px';
+            }),
+            options: controls.filter((control) => control.matches('select')).every((select) => {
+                const css = style(select);
+                canvas.font = css.fontSize + ' ' + css.fontFamily;
+                const available = select.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+                return [...select.options].every((option) => canvas.measureText(option.label).width <= available);
+            }),
+            icon: style(form.querySelector('.field-prefix svg')).width,
+            reset: [reset.fontSize, reset.fontWeight],
+        };
+    });
+    assert.deepEqual(filterLayout, { labels: true, controls: true, options: true, icon: '16px', reset: ['14px', '500'] });
     const listing = page.locator('.inventory-list');
     const results = listing.locator('[data-list-content]');
     const records = listing.locator('[data-record]:visible');

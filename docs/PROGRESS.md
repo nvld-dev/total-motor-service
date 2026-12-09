@@ -118,3 +118,7 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 - Pencatatan stok masuk menyimpan mutasi dan batch, memperbarui saldo dan mencatat perubahan harga beli di MySQL dalam satu transaksi. Sistem menggunakan kunci baris master dan memeriksa saldo sebelum menulis. Data Suku Cadang menampilkan saldo, kondisi stok, harga beli serta hitungan mutasi, batch, dan riwayat dari data yang sama. [Keputusan Phase 06.1](DECISIONS.md#keputusan-phase-061--persediaan-dan-stok-masuk)
 - Uji penerimaan, rekonsiliasi, konkurensi, rollback, idempotensi, Chrome dan regresi Phase 01–05 lulus. Pemeriksaan baca-saja pada skema lokal menemukan nol SKU dengan selisih antara master dan total sisa batch. Fixture pengujian hanya memakai skema uji. [Hasil pengujian dan review](TESTING.md#phase-061--persediaan-dan-stok-masuk)
 - Phase 06.2 akan mencakup stok keluar, FIFO, pengembalian, dan pengelolaan harga jual setelah review pengguna.
+
+## Penyesuaian filter bar bersama
+
+- Standarkan label filter menjadi 13 px medium serta kontrol dan Reset Filter menjadi 14 px. Kontrol setinggi 40 px memakai radius 8 px dan border fokus oranye 1 px. Field dan tombol berpindah baris sesuai ruang agar teks dan ikon tetap terbaca. [Bukti pengujian](TESTING.md#penyesuaian-filter-bar-bersama)

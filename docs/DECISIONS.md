@@ -145,3 +145,9 @@ Catat setiap perubahan berikutnya beserta alasan, status persetujuan, dan dampak
 | T54 | Ringkasan global, hitungan hasil dan paginasi dibaca dari satu snapshot. Total SKU mencakup seluruh master. Total unit dan nilai membaca `jumlah_sisa` dan `jumlah_sisa × harga_modal` setiap batch, termasuk SKU nonaktif. Hitungan stok menipis/habis mencakup SKU aktif bersaldo 0–5. Batch berurutan `tanggal_masuk, id_batch`. Mutasi dan batch historis dapat ditelusuri dalam dua arah. |
 
 Phase 06.2 mencakup stok keluar, penguncian dan alokasi FIFO, pengembalian, serta pengelolaan harga jual. Definisi kas keluar pembelian dipakai pada Phase 11.
+
+## Penyesuaian filter bar bersama
+
+| ID | Keputusan dan dampak |
+|---|---|
+| T55 | Gunakan ukuran tipografi dan kontrol yang sama pada komponen filter. Lebar minimum fleksibel dan pembungkusan baris mengikuti ruang tiap kartu sehingga modul memakai aturan CSS bersama. Select menyisihkan ruang untuk indikator dropdown, dan date input mempertahankan tombol kalender bawaan browser. |
