@@ -182,10 +182,14 @@
         position: absolute; inset: 2px 2px auto auto; width: 44px; height: 44px; color: var(--muted);
     }
 
-    .app-shell { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
-    [data-sidebar="collapsed"] .app-shell { grid-template-columns: var(--sidebar-compact) minmax(0, 1fr); }
+    .app-shell {
+        --current-sidebar-width: var(--sidebar-width);
+        display: grid; grid-template-columns: var(--current-sidebar-width) minmax(0, 1fr);
+    }
+    [data-sidebar="collapsed"] .app-shell { --current-sidebar-width: var(--sidebar-compact); }
+    .app-workspace { grid-column: 2; min-width: 0; }
     .sidebar {
-        position: sticky; top: 0; height: 100dvh; z-index: 5;
+        position: fixed; inset: 0 auto auto 0; width: var(--current-sidebar-width); height: 100dvh; z-index: 5;
         display: flex; flex-direction: column;
     }
     .sidebar, .mobile-drawer {
@@ -205,6 +209,7 @@
     }
     .wordmark-text { font-weight: 700; line-height: 1.22; letter-spacing: .055em; text-transform: uppercase; }
     .module-navigation { padding: 14px 12px; overflow: auto; }
+    .sidebar .module-navigation { flex: 1; min-height: 0; overscroll-behavior: contain; }
     .module-group + .module-group { margin-top: 13px; }
     .module-heading {
         color: var(--sidebar-muted); margin: 0 10px 4px; font-size: 11px;
@@ -370,14 +375,17 @@
     .data-state p { color: var(--muted); font-size: 12px; }
     .data-state .button { margin-top: 6px; }
 
-    .dropdown { position: relative; min-width: 0; }
+    .dropdown { min-width: 0; }
     .dropdown summary { list-style: none; }
     .dropdown summary::-webkit-details-marker { display: none; }
     .dropdown-panel {
-        position: absolute; z-index: 2; inset: calc(100% + 8px) 0 auto auto; width: min(264px, calc(100vw - 32px));
+        display: none; position: fixed; z-index: 7; inset: auto; margin: 0; width: 264px;
+        overflow: auto; overscroll-behavior: contain;
         color: var(--text); background: var(--surface); border: 1px solid var(--border);
         border-radius: var(--card-radius); box-shadow: var(--shadow); padding: 6px;
     }
+    .dropdown-panel:popover-open { display: block; }
+    .dropdown-panel[data-floating] { display: block; }
     .dropdown-heading {
         padding: 8px 10px; border-bottom: 1px solid var(--border);
         font-size: 13px; font-weight: 600; overflow-wrap: anywhere;
@@ -390,8 +398,6 @@
         white-space: nowrap; text-overflow: ellipsis; font-size: 13px;
     }
     .button-row { position: relative; }
-    .section-panel .dropdown { position: static; }
-    .section-panel .dropdown-panel { inset-inline: 0 auto; width: min(264px, 100%); }
 
     .dialog {
         margin: auto; width: min(480px, calc(100% - 32px)); max-height: calc(100dvh - 32px);
@@ -426,7 +432,6 @@
     .customer-filters { display: flex; align-items: end; flex-wrap: wrap; }
     .customer-filters .filter-bar { flex: 1 1 360px; }
     .customer-filter-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 18px 14px; }
-    :is(.customer-list, .vehicle-list) .table-wrap { overflow: visible; }
     :is(.customer-list, .vehicle-list) .data-table { table-layout: fixed; }
     :is(.customer-list, .vehicle-list) th:first-child { width: 49px; }
     .customer-list th:nth-child(2) { width: 21%; }
@@ -439,7 +444,6 @@
     :is(.customer-list, .vehicle-list) td:last-child { padding-block: 0; }
     :is(.customer-list, .vehicle-list) .data-table .dropdown > summary { min-height: calc(var(--table-row-height) - 1px); }
     :is(.customer-list, .vehicle-list) .record-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    :is(.customer-list, .vehicle-list) .dropdown-panel { z-index: 5; }
     .customer-form fieldset, .customer-detail { display: grid; gap: 12px; min-width: 0; }
     #customer-form-dialog [data-customer-error]:not([hidden]) { margin-bottom: 10px; }
     .customer-detail h3 { margin-bottom: 6px; }
@@ -487,7 +491,7 @@
 
 @media (max-width: 1023px) {
     :root { --content-padding: 16px; --button-height: 44px; }
-    .app-shell, [data-sidebar="collapsed"] .app-shell { display: block; }
+    .app-shell { display: block; }
     .sidebar, .desktop-toggle, .topbar-start .topbar-divider { display: none !important; }
     .topbar-brand { display: grid; width: 34px; height: 34px; }
     .topbar {
@@ -496,8 +500,6 @@
     }
     .topbar-start, .topbar-actions { gap: 4px; }
     .topbar-actions .dropdown-trigger { padding-inline: 6px; }
-    .topbar .dropdown { position: static; }
-    .topbar .dropdown-panel { inset: calc(100% + 8px) var(--content-padding) auto auto; }
     .app-content { padding-bottom: calc(var(--bottom-height) + var(--safe-bottom) + 24px); }
     .module-link, .dropdown-item, .choice { min-height: 44px; }
     .bottom-navigation {

@@ -1,3 +1,5 @@
+import { closeDropdown } from './dropdowns.js';
+
 const dialogs = document.querySelectorAll('dialog[data-overlay]');
 const dialogTriggers = new WeakMap();
 
@@ -6,19 +8,10 @@ function openDialog(dialog, trigger) {
 
     const dropdown = trigger.closest('details[data-dropdown]');
     const returnFocus = dropdown?.querySelector('summary') ?? trigger;
-    if (dropdown) dropdown.open = false;
+    if (dropdown) closeDropdown(dropdown, true);
 
     dialogTriggers.set(dialog, returnFocus);
     dialog.showModal();
-}
-
-function closeDropdowns(except, restoreFocus = false) {
-    document.querySelectorAll('details[data-dropdown][open]').forEach((dropdown) => {
-        if (dropdown === except) return;
-        const shouldFocus = restoreFocus || dropdown.contains(document.activeElement);
-        dropdown.open = false;
-        if (shouldFocus) dropdown.querySelector('summary').focus();
-    });
 }
 
 dialogs.forEach((dialog) => {
@@ -33,7 +26,7 @@ dialogs.forEach((dialog) => {
 
     dialog.addEventListener('close', () => {
         const trigger = dialogTriggers.get(dialog);
-        if (trigger?.getClientRects().length) trigger.focus();
+        if (trigger?.getClientRects().length) trigger.focus({ preventScroll: true });
         dialogTriggers.delete(dialog);
     });
 
@@ -45,7 +38,7 @@ dialogs.forEach((dialog) => {
         const last = controls.at(-1);
         if (!first || (event.shiftKey ? document.activeElement === first : document.activeElement === last)) {
             event.preventDefault();
-            (event.shiftKey ? last : first)?.focus();
+            (event.shiftKey ? last : first)?.focus({ preventScroll: true });
         }
     });
 });
@@ -67,13 +60,6 @@ document.addEventListener('click', (event) => {
         if (dialog && !dialog.hasAttribute('data-overlay-static')) dialog.close();
     }
 
-    const dropdown = event.target.closest('[data-dropdown]');
-    if (!event.target.closest('[data-toast]')) closeDropdowns(dropdown);
-});
-
-document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-    closeDropdowns(null, true);
 });
 
 const desktop = matchMedia('(min-width: 1024px)');
@@ -85,6 +71,6 @@ desktop.addEventListener('change', (event) => {
         document.getElementById('logout-confirmation')?.close();
         placeholder?.close();
         drawer.close();
-        document.getElementById('sidebar-toggle')?.focus();
+        document.getElementById('sidebar-toggle')?.focus({ preventScroll: true });
     }
 });

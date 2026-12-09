@@ -89,4 +89,11 @@ Rujukan resmi adalah [PRD v1.1 §11](PRD.md). Phase 01 tidak menetapkan perubaha
 | T32 | Kebijakan pengingat untuk review. Menonaktifkan kendaraan hanya mengubah status kendaraan dan mempertahankan status jadwal. Pengaktifan kendaraan dapat dilakukan dengan pemilik nonaktif karena status dikelola terpisah. Phase transaksi dan pengingat harus memeriksa kendaraan serta pemilik aktif saat seleksi dan pada server saat menyimpan atau mengonfirmasi tindakan. Jadwal yang sebelumnya dinonaktifkan tetap nonaktif ketika kendaraan diaktifkan atau pemilik lama kembali. Jadwal yang masih berstatus aktif baru layak dipertimbangkan untuk pengingat ketika kendaraan dan pemiliknya sama-sama aktif. |
 | T33 | Hapus permanen memerlukan konfirmasi dan kunci baris kendaraan, pemeriksaan referensi transaksi, serta FK NO ACTION. Detail menjelaskan alasan jika penghapusan terhalang dan menunjukkan penonaktifan sebagai alternatif. Form menahan submit selama request aktif dan server menyimpan 64 kunci tambah terakhir per sesi. Seluruh pencarian dan mutasi POST memerlukan CSRF. |
 
+## Keputusan teknis perbaikan shell dan dropdown
+
+| ID | Keputusan dan dampak |
+|---|---|
+| T34 | Sidebar desktop memakai posisi tetap dan tinggi viewport dinamis. Grid shell menyisihkan kolom sesuai lebar sidebar. Hanya navigasi di bawah logo yang dapat digulir. Header logo dan topbar berbagi token tinggi 64 px. |
+| T35 | Komponen dropdown mempertahankan semantik disclosure native dan menempatkan panel dengan Popover API. Penempatan memakai batas viewport, topbar dan navigasi bawah untuk menu dalam konten. Jika kedua sisi sempit, panel memakai sisi dengan ruang lebih besar dan bergulir secara internal. CSS menyediakan posisi tetap sebagai fallback. Pemulihan fokus menggunakan preventScroll. Komponen ini dipakai oleh menu aksi pelanggan, kendaraan, dropdown topbar dan showcase. |
+
 Catat setiap perubahan berikutnya beserta alasan, status persetujuan, dan dampaknya pada skema, UI, pengujian serta dokumen KP. Amandemen acuan yang disetujui memerlukan persetujuan pengguna.

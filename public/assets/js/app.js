@@ -1,4 +1,5 @@
 import './overlays.js';
+import { closeDropdown } from './dropdowns.js';
 import { initShowcase } from './showcase.js';
 
 if (document.querySelector('meta[name="csrf-token"]')) {
@@ -49,10 +50,7 @@ document.addEventListener('click', (event) => {
     if (!trigger) return;
 
     const dropdown = trigger.closest('details[data-dropdown]');
-    if (dropdown) {
-        dropdown.open = false;
-        dropdown.querySelector('summary').focus();
-    }
+    if (dropdown) closeDropdown(dropdown, true);
     showToast(trigger.dataset.toast, trigger.dataset.message);
 });
 

@@ -77,3 +77,8 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 - Transfer mengunci pelanggan tujuan dan kendaraan, lalu memperbarui pemilik dan menonaktifkan jadwal aktif dalam satu transaksi. Detail pelanggan membaca relasi pemilik terkini. Transaksi, snapshot dan riwayat pengingat tetap mengikuti catatan historis.
 - Uji HTTP, MySQL, transfer dan hapus bersamaan, serta delapan kombinasi Chrome lulus. Regresi Phase 01–05.1 lulus. Skema tetap 15 tabel, 122 atribut dan 22 FK. Seluruh fixture dijalankan di skema uji. [Hasil aktual dan review manual](TESTING.md#phase-052--data-kendaraan)
 - Kebijakan status kendaraan dan penyaringan pengingat mendatang tercatat untuk review. Penerapan guard pada form serta penyimpanan transaksi dan pengingat mengikuti phase pemakainya. [Keputusan teknis](DECISIONS.md#keputusan-teknis-phase-052)
+
+## Perbaikan shell dan dropdown
+
+- Pasang sidebar desktop pada viewport dengan area gulir navigasi tersendiri. Header logo dan topbar menggunakan tinggi 64 px pada lebar sidebar 256 dan 72 px.
+- Komponen dropdown bersama memilih arah berdasarkan ruang yang tersedia dan memosisikan panel ulang saat viewport atau konten digulir. Panel aksi memakai lapisan atas browser agar dapat tampil melewati batas container tabel. Fokus kembali ke pemicu tanpa menggeser halaman saat menu atau modal aksi ditutup. [Hasil pengujian](TESTING.md#perbaikan-shell-dan-dropdown)

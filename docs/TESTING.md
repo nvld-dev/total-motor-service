@@ -441,6 +441,31 @@ Tangkapan layar daftar dan transfer dari delapan kombinasi viewport/tema tersimp
 
 Perangkat fisik dan pembaca layar belum diuji. Guard pemilihan kendaraan/pemilik untuk transaksi serta pengingat mengikuti phase saat fitur tersebut tersedia.
 
+## Perbaikan shell dan dropdown
+
+Pengujian pada 9 Desember 2026 (WIB) memakai Chrome 158.0.8127.108 dan Windows/Laragon. Pada reproduksi awal di 1440 × 1024, menu menambah tinggi gulir halaman dari 1.024 menjadi 1.062 px ketika dibuka. Pengukuran yang sama menjadi pemeriksaan regresi.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| Dropdown pelanggan dan kendaraan | Chrome menguji baris atau kartu pertama, tengah, serta terakhir pada 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 dalam kedua tema. Panel dapat membuka ke bawah atau ke atas dan mengikuti baris saat halaman digulir. Membuka atau menutup menu mempertahankan posisi gulir serta tinggi halaman dan tabel. Item tetap dapat diklik saat sel tabel diberi batas paint. | PASS |
+| Fokus dan interaksi | Tab dan tombol panah dapat mencapai aksi. Escape menutup panel dan mengembalikan fokus tanpa menggeser halaman. Klik di luar menutup panel. Membuka Detail dari aksi baris terakhir dan menutupnya dengan Escape juga mengembalikan fokus dan posisi gulir. Perangkat emulasi sentuh dapat membuka menu. | PASS |
+| Shell | Sidebar desktop memenuhi viewport pada lebar 256 dan 72 px. Logo dan topbar sejajar di y=0 dengan tinggi 64 px sebelum dan sesudah halaman digulir. Pengguliran navigasi terpisah dari posisi gulir halaman. Topbar, drawer, dan navigasi bawah pada tablet serta ponsel lulus regresi. | PASS |
+| Regresi pelanggan, kendaraan, autentikasi, dan showcase | Pengujian HTTP dan Chrome untuk kedua modul lulus menggunakan fixture pada skema uji. Autentikasi HTTP dan delapan kombinasi Chrome lulus, termasuk logout dari dropdown akun. Showcase lulus pada empat viewport, termasuk dropdown aksi, dropdown topbar dan toast. | PASS |
+| Build, sintaks, environment dan smoke HTTP | Build Tailwind, sintaks JavaScript dan PHP komponen, serta 9 pemeriksaan environment lulus. Aset CSS dan JS baru memberi 200. Daftar pelanggan dan kendaraan mengarahkan guest ke login. Template privat memberi 404 melalui vhost dan 403 melalui default localhost di port 80 dan 443. | PASS |
+
+```powershell
+npm.cmd run build
+npm.cmd run check:js
+node --check tests/dropdown-browser.mjs
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --vehicles --browser
+node tests/authentication.mjs --browser
+node storage/ui-testing/shell-alignment.mjs
+node storage/ui-testing/phase03.mjs
+```
+
+Pengujian browser memakai emulasi tablet dan ponsel Chrome. Perangkat fisik, pembaca layar, dan browser selain Chrome belum diuji.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

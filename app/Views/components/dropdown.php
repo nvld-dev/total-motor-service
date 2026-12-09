@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 use App\Helpers\View;
 ?>
-<details class="dropdown" data-dropdown>
+<details class="dropdown" data-dropdown<?= empty($iconOnly) && !isset($avatar) ? ' data-dropdown-align="start"' : '' ?>>
     <summary class="button <?= !empty($iconOnly) ? 'button--icon' : 'button--ghost dropdown-trigger' ?>"
         <?= !empty($iconOnly) || isset($avatar) ? 'aria-label="' . View::e($label) . '"' : '' ?>>
         <?php if (isset($avatar)): ?><span class="avatar" aria-hidden="true"><?= View::e($avatar) ?></span><?php endif; ?>
@@ -13,7 +13,7 @@ use App\Helpers\View;
             <?php View::icon('chevron-down', 15); ?>
         <?php endif; ?>
     </summary>
-    <div class="dropdown-panel">
+    <div class="dropdown-panel" popover="manual">
         <?php if (isset($heading)): ?><p class="dropdown-heading"><?= View::e($heading) ?></p><?php endif; ?>
         <ul>
             <?php foreach ($items as $item): ?>

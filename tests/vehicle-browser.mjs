@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { verifyFloatingActions } from './dropdown-browser.mjs';
 
 export async function vehicleBrowserTests(base, credentials) {
     const library = process.env.TMS_PLAYWRIGHT_PATH
@@ -74,6 +75,7 @@ async function review(context, base, credentials, theme, width, height, screensh
     if (width >= 768) assert.equal(Math.round((await table.locator('tbody tr').first().boundingBox()).height), 44);
     await overflow();
     await screenshot('daftar');
+    await verifyFloatingActions(page, page.locator('.vehicle-list'));
 
     const search = page.getByRole('searchbox', { name: 'Cari kendaraan' });
     const filter = page.getByRole('combobox', { name: 'Status', exact: true });

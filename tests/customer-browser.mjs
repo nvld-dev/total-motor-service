@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { verifyFloatingActions } from './dropdown-browser.mjs';
 
 export async function customerBrowserTests(base, credentials) {
     const library = process.env.TMS_PLAYWRIGHT_PATH
@@ -67,6 +68,7 @@ async function review(context, base, credentials, theme, width, height, screensh
     if (width >= 768) assert.equal(Math.round((await table.locator('tbody tr').first().boundingBox()).height), 44);
     const screenshot = fileURLToPath(new URL(width + '-' + theme + '.png', screenshots));
     await page.screenshot({ path: screenshot, animations: 'disabled' });
+    await verifyFloatingActions(page, page.locator('.customer-list'));
 
     const search = page.getByRole('searchbox', { name: 'Cari pelanggan' });
     const filter = page.getByRole('combobox', { name: 'Status' });
