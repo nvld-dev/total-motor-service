@@ -9,5 +9,5 @@ use App\Helpers\View;
         <span class="kpi-icon tone-<?= View::e($tone ?? 'neutral') ?>"><?php View::icon($icon, 19); ?></span>
     </div>
     <p class="kpi-value"><?= View::e($value) ?></p>
-    <p class="caption"><?= View::e($caption) ?></p>
+    <?php if (isset($caption)): ?><p class="caption"><?= View::e($caption) ?></p><?php endif; ?>
 </article>

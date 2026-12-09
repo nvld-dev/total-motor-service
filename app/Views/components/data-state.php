@@ -12,6 +12,6 @@ $icon = match ($state) {
 <div class="data-state" <?= $state === 'loading' ? 'role="status"' : '' ?>>
     <span class="data-state-icon <?= $state === 'error' ? 'tone-danger' : 'tone-neutral' ?> <?= $state === 'loading' ? 'spinner' : '' ?>"><?php View::icon($icon); ?></span>
     <h3><?= View::e($title) ?></h3>
-    <p><?= View::e($message) ?></p>
+    <?php if (isset($message)): ?><p><?= View::e($message) ?></p><?php endif; ?>
     <?php if (isset($action)): ?><?php View::render('components/button', $action); ?><?php endif; ?>
 </div>

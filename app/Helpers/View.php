@@ -22,6 +22,17 @@ final class View
         return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
+    public static function capture(string $template, array $data): string
+    {
+        ob_start();
+        try {
+            self::render($template, $data);
+            return (string) ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
+    }
+
     public static function icon(string $name, int $size = 20): void
     {
         $fragment = self::e($name);

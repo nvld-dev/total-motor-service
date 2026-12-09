@@ -9,7 +9,8 @@
 | 02 — Database MySQL | Selesai untuk cakupan database lokal dan siap ditinjau. Koneksi PDO, migrasi, seeder, DBML, constraint, fixture FIFO, locking dan regresi HTTP lulus. |
 | 03 — Design System & Layout | Selesai dan disetujui pengguna setelah perbaikan loading indicator dan alignment header shell. |
 | 04 — Authentication & Security | Selesai dan ditinjau pengguna. Pengujian HTTP, MySQL, keamanan, dan Chrome lulus. Pengguna mengonfirmasi akun lokal, login, akses dashboard, dan logout. |
-| 05–15 | Belum dimulai. |
+| 05.1 — Data Pelanggan | Implementasi dan pengujian lulus. Siap ditinjau pengguna. |
+| 05 — Master Data lainnya, 06–15 | Menunggu phase dan instruksi berikutnya. |
 
 ## Audit awal Phase 01
 
@@ -53,3 +54,13 @@ D09 tuntas untuk fondasi skema. Uji aturan lintas tabel pada jalur aplikasi, ide
 - Gunakan shell Phase 03 untuk `/dashboard` dan komponen konfirmasi untuk tombol Keluar di sidebar, drawer, serta dropdown akun. Halaman login memakai formulir Phase 03, ilustrasi otomotif lokal, dan tema terang/gelap.
 - Tambahkan regresi autentikasi HTTP dengan akun dummy terisolasi, uji konkurensi pembatas, dan skenario Chrome untuk login serta logout. Bukti pengujian dan langkah review tersedia di [TESTING](TESTING.md#phase-04--authentication--security).
 - Seeder menerima nama tampilan opsional melalui `ADMIN_NAME` dan membuat akun baru sebagai aktif. Regresi skema dan seeder lulus. Pada 9 Desember 2026 pengguna mengonfirmasi pembuatan akun administrator lokal, login, akses ke dashboard sementara, dan logout. Phase 04 selesai ditinjau. [Bukti penyiapan akun](TESTING.md#penyiapan-akun-administrator-lokal)
+
+Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
+
+## Perubahan Phase 05.1
+
+- Implementasikan KF-03 dan bagian master pelanggan dari KF-31 pada `/pelanggan`. Daftar memakai MySQL aktual dengan ringkasan global, pencarian nama/WhatsApp, filter status, reset, dan paginasi server-side.
+- Pisahkan request dan response di `CustomerController`, aturan validasi dan transaksi di `CustomerService`, serta query PDO di `CustomerRepository`. Gunakan template PHP dan Fetch API untuk tambah, edit, detail, perubahan status, serta konfirmasi hapus aman.
+- Tampilkan jumlah dan daftar kendaraan saat ini, total transaksi, servis selesai, dan pengingat terkonfirmasi dari transaksi asal pelanggan. Penonaktifan mempertahankan relasi. Penghapusan bersyarat diuji dengan kendaraan atau transaksi terkait serta dengan penambahan referensi bersamaan.
+- Regresi HTTP, MySQL, Phase 01–04, dan delapan kombinasi viewport/tema di Chrome lulus. Fixture hanya dijalankan pada `total_motor_service_2_test` dan dibersihkan. [Hasil aktual dan review manual](TESTING.md#phase-051--data-pelanggan)
+- Implementasi modul kendaraan dan guard pemilihan pelanggan/kendaraan untuk transaksi baru mengikuti phase terkait setelah review pengguna. [Keputusan dan dampak](DECISIONS.md#keputusan-teknis-phase-051)

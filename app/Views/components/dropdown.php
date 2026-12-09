@@ -18,7 +18,15 @@ use App\Helpers\View;
         <ul>
             <?php foreach ($items as $item): ?>
                 <li>
-                    <?php if (isset($item['dialog'], $item['form'])): ?>
+                    <?php if (isset($item['dialog'], $item['controls'])): ?>
+                        <button type="button" class="dropdown-item"
+                            data-open-dialog="<?= View::e($item['dialog']) ?>" aria-haspopup="dialog"
+                            <?php foreach ($item['controls'] as $key => $value): ?>
+                                <?php if (preg_match('/\A[a-z][a-z0-9-]*\z/', $key)): ?>data-<?= $key ?>="<?= View::e($value) ?>"<?php endif; ?>
+                            <?php endforeach; ?>>
+                            <?php View::icon($item['icon'], 17); ?><?= View::e($item['text']) ?>
+                        </button>
+                    <?php elseif (isset($item['dialog'], $item['form'])): ?>
                         <button type="submit" form="<?= View::e($item['form']) ?>" class="dropdown-item"
                             data-open-dialog="<?= View::e($item['dialog']) ?>" aria-haspopup="dialog">
                             <?php View::icon($item['icon'], 17); ?><?= View::e($item['text']) ?>

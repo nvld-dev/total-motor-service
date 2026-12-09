@@ -339,6 +339,51 @@ Tangkapan layar delapan kombinasi viewport/tema tersimpan lokal di `storage/ui-t
 | `GET /login` dengan `curl.exe` | Halaman login merespons 200. | PASS |
 | Review operator pada 9 Desember 2026 | Pengguna mengonfirmasi pembuatan akun lokal, login, akses ke dashboard sementara, dan logout. | PASS (konfirmasi pengguna) |
 
+## Phase 05.1 — Data Pelanggan
+
+Pengujian pada 9 Desember 2026 (WIB) memakai PHP 8.3.37 NTS, MySQL 8.0.30, Node.js 24.18.0, dan Chrome 158.0.8127.108 di Windows/Laragon. Runner membuka PHP loopback menggunakan `APP_ENV=test` dan `total_motor_service_2_test`. Fixture beridentitas acak dibersihkan dan tabel pelanggan uji kembali kosong.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `node tests/authentication.mjs --customers --browser` | Guest dialihkan ke login atau memperoleh 401 untuk JSON. Akun administrator dummy membuka modul, ringkasan nol dan empty state. | PASS |
+| Validasi dan keamanan HTTP | Nama kosong, tipe salah, panjang berlebih, WhatsApp kosong atau salah, alamat berkarakter kontrol, ID tidak valid atau pelanggan yang tidak ditemukan, metode salah, JSON rusak dan CSRF kosong/salah ditolak. Pengujian karakter SQL, wildcard literal dan markup membuktikan pencarian tetap literal serta output ter-escape. | PASS |
+| Tambah, daftar, cari dan filter | Nama dinormalisasi. Format 08, 62 dan +62 menghasilkan nomor yang setara. Alamat kosong tersimpan sebagai `NULL`. Pelanggan baru aktif, nomor yang sama boleh dipakai, dan dua POST bersamaan dengan kunci sama menghasilkan satu ID. Ringkasan, pencarian nama/WhatsApp, filter status, reset dan paginasi konsisten. | PASS |
+| Detail, edit dan perubahan status | Kendaraan aktual dan hitungan riwayat muncul. Edit dengan versi kedaluwarsa ditolak. Nonaktif dan aktif kembali memperbarui daftar dan ringkasan. Kendaraan, transaksi, serta snapshot nomor dan pesan pengingat fixture tetap identik. | PASS |
+| Hapus dan konkurensi | Konfirmasi eksplisit wajib. Hapus tanpa referensi berhasil dan halaman kembali ke halaman terakhir yang valid. Kendaraan atau transaksi menghalangi hapus. Saat koneksi lain menyimpan kendaraan bersamaan, permintaan hapus menunggu lalu ditolak dengan 409. | PASS |
+| Gangguan layanan | Koneksi uji ke port MySQL yang salah menghasilkan 500 generik. Simulasi respons 500 di Chrome mempertahankan nilai isian, menyediakan pesan kesalahan, dan hanya menampilkan toast setelah penyimpanan berikutnya berhasil. | PASS |
+| Browser desktop, laptop, tablet dan ponsel | Chrome 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844, masing-masing light/dark. Delapan kombinasi lulus uji tabel 44 px atau kartu ponsel, sidebar/Menu, dropdown, fokus dan Escape, dialog scroll, spinner ikon, toast, submit tunggal, serta overflow. | PASS |
+| `npm.cmd run build`, `npm.cmd run check:js`, `node --check` skrip tes, dan PHP `-l` | Aset Tailwind/Lucide berhasil dibangun, sintaks JavaScript lulus, dan 77 file PHP aplikasi dan tes lolos lint. | PASS |
+| Phase 01, `tests/environment.php` dan smoke `curl.exe` | PHP, PDO, WIB, IDR dan direktori log lulus. Vhost memberi 302 menuju login dari root dan pelanggan untuk guest, 200 pada login dan JS pelanggan, 404 untuk controller internal. Jalur controller melalui default localhost port 80 dan 443 memberi 403. | PASS |
+| Phase 02, `database/migrate.php --verify` dan `tests/database.php` | Skema lokal dan test cocok dengan 15 tabel baseline. Regresi seeder, relasi, FIFO, pembayaran, locking dan rollback lulus di skema test. | PASS |
+| Phase 03, skrip showcase, spinner dan alignment di `storage/ui-testing/` | Showcase lulus di empat viewport. Spinner, pembungkus statis dan reduced motion lulus di kedua tema. Topbar/sidebar 64 px, sidebar 256/72 px, drawer dan navigasi bawah sesuai baseline. | PASS |
+| Phase 04, `node tests/authentication.mjs --browser` | Regresi autentikasi, sesi, CSRF, rate limit, deployment, serta delapan kombinasi login/logout Chrome lulus. | PASS |
+
+### Menjalankan ulang
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+& $tmsPhp tests/environment.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/database.php
+Remove-Item Env:APP_ENV
+npm.cmd run build
+npm.cmd run check:js
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --browser
+node storage/ui-testing/phase03.mjs
+node storage/ui-testing/spinner.mjs
+node storage/ui-testing/shell-alignment.mjs
+```
+
+### Review manual Phase 05.1
+
+1. Masuk dengan akun administrator lokal, lalu pilih **Pelanggan** atau buka `http://total-motor-service-2.test/pelanggan`. Pada ponsel buka melalui **Menu**.
+2. Periksa ringkasan, daftar atau empty state, filter dan Reset Filter. Gunakan daftar yang tersedia untuk meninjau nomor, status, detail kendaraan, dan riwayat. Bergerak dengan Tab dan tutup modal dengan Escape. Ganti tema melalui kontrol topbar.
+3. Jalankan runner Chrome untuk mengulang tambah dengan validasi, edit, nonaktif, aktif kembali, dan hapus dengan fixture terisolasi. Untuk review hasil visual, gunakan tangkapan layar di `storage/ui-testing/phase05-1/`.
+
+Perangkat fisik dan pembaca layar belum diuji. Kata kunci pencarian dikirim dalam badan permintaan dan filter direset saat halaman dibuka ulang. Validasi WhatsApp memeriksa format nomor. Penerapan guard pemilihan pelanggan dan kendaraan untuk transaksi baru mengikuti phase yang menyediakan transaksi.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

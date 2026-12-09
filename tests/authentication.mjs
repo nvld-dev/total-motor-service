@@ -325,13 +325,18 @@ try {
     fixturesCreated = true;
     pass('Seeder Phase 02 membuat tiga akun dummy dan menyimpan hash pada database uji');
     const base = await server();
-    await requestTests(base);
-    await rateTests();
-    await expiryTests();
-    await deploymentTests();
-    if (process.argv.includes('--browser')) {
-        const { browserTests } = await import('./auth-browser.mjs');
-        await browserTests(base, { username, password });
+    if (process.argv.includes('--customers')) {
+        const { customerTests } = await import('./customers.mjs');
+        await customerTests({ base, client, login, server, php, root, tag, username, password });
+    } else {
+        await requestTests(base);
+        await rateTests();
+        await expiryTests();
+        await deploymentTests();
+        if (process.argv.includes('--browser')) {
+            const { browserTests } = await import('./auth-browser.mjs');
+            await browserTests(base, { username, password });
+        }
     }
 } finally {
     try {

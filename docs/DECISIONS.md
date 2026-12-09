@@ -69,4 +69,14 @@ Rujukan resmi adalah [PRD v1.1 §11](PRD.md). Phase 01 tidak menetapkan perubaha
 | T22 | Bukti Phase 04 untuk laporan KP memakai akun dummy yang dibuat di skema test, proses PHP loopback, dan tangkapan layar login. PRD, DESIGN, ERD dan DDL 15 tabel tetap menjadi baseline yang disetujui. |
 | T23 | Seeder administrator menerima `ADMIN_NAME` opsional melalui environment proses untuk menyimpan nama tampilan saat INSERT. Akun baru aktif dan akun dengan username yang sudah ada dipertahankan. Verifikasi akun operator cukup membaca nama, username, dan status. |
 
+## Keputusan teknis Phase 05.1
+
+| ID | Keputusan dan dampak |
+|---|---|
+| T24 | KF-03 dan KF-31 memakai tabel `pelanggan` yang tersedia. Nama dipangkas dan spasi antarkata diringkas dengan batas 100 karakter. Terima nomor seluler Indonesia berawalan 08, 62, atau +62, dengan spasi, titik, tanda kurung, atau tanda hubung sebagai pemisah. Simpan `628` diikuti digit 1–9 dan 7–10 digit berikutnya, siap dipakai sebagai bagian nomor pada URL `wa.me`. Validasi memeriksa format. Nomor boleh dipakai oleh lebih dari satu pelanggan. Simpan alamat kosong sebagai `NULL`. |
+| T25 | Daftar mengurutkan nama lalu ID, dengan 10 pelanggan per halaman. Ringkasan global, hitungan hasil filter dan baris halaman memakai satu snapshot baca MySQL. Pencarian dan paginasi mengirim parameter lewat badan POST agar kata kunci WhatsApp tidak ikut dalam URL. |
+| T26 | Edit, status, dan hapus memeriksa data aktual di bawah kunci baris InnoDB. Versi yang diterima modal mendeteksi edit yang sudah kedaluwarsa. Hapus memerlukan konfirmasi dan hanya tersedia tanpa kendaraan dan referensi transaksi. Pemeriksaan server dan FK RESTRICT/NO ACTION menjaga referensi yang masuk bersamaan. Penonaktifan hanya memperbarui `is_active` pelanggan. Riwayat transaksi dan pengingat mengikuti transaksi asal sehingga pergantian pemilik kendaraan tidak memindahkan atribusi riwayat. |
+| T27 | Selama penyimpanan modal menahan submit ganda. Server mengingat 64 kunci tambah terakhir per sesi PHP dan mengembalikan ID semula untuk permintaan ulang dengan kunci yang sama. Pencegahan pengulangan ini bergantung pada sesi dan hasil penyimpanan sesi pada host yang sama. |
+| T28 | Penerapan KF-31 pada modul kendaraan dan transaksi berikutnya perlu membatasi pemilihan transaksi baru ke pelanggan aktif serta kendaraan aktif milik pelanggan aktif yang dipilih. Kendaraan milik pelanggan nonaktif tetap dapat dibaca dari master dan riwayat. Status kendaraan tetap dikelola tersendiri. Guard harus berlaku juga saat validasi server menyimpan transaksi. |
+
 Catat setiap perubahan berikutnya beserta alasan, status persetujuan, dan dampaknya pada skema, UI, pengujian serta dokumen KP. Amandemen acuan yang disetujui memerlukan persetujuan pengguna.

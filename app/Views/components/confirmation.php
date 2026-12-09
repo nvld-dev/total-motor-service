@@ -5,7 +5,8 @@ use App\Helpers\View;
 
 ob_start();
 ?>
-<p id="<?= View::e($id) ?>-description"><?= View::e($message) ?></p>
+<p id="<?= View::e($id) ?>-description" data-confirm-message><?= View::e($message) ?></p>
+<?= $extra ?? '' ?>
 <?php
 View::render('components/dialog', [
     'id' => $id,

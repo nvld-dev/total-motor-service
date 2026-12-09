@@ -9,6 +9,7 @@ $busy = $busy ?? false;
 ?>
 <button type="<?= $type ?>" class="button button--<?= View::e($variant) ?>"
     <?= isset($form) ? 'form="' . View::e($form) . '"' : '' ?>
+    <?= isset($name, $value) ? 'name="' . View::e($name) . '" value="' . View::e($value) . '"' : '' ?>
     <?= ($disabled ?? false) || $busy ? 'disabled' : '' ?>
     <?= !empty($autofocus) ? 'autofocus' : '' ?>
     <?= $busy ? 'aria-busy="true"' : '' ?>

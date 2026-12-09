@@ -23,7 +23,7 @@ function closeDropdowns(except, restoreFocus = false) {
 
 dialogs.forEach((dialog) => {
     dialog.addEventListener('pointerdown', (event) => {
-        if (event.target !== dialog) return;
+        if (event.target !== dialog || dialog.hasAttribute('data-overlay-static')) return;
         const bounds = dialog.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right
             || event.clientY < bounds.top || event.clientY > bounds.bottom) {
@@ -35,6 +35,18 @@ dialogs.forEach((dialog) => {
         const trigger = dialogTriggers.get(dialog);
         if (trigger?.getClientRects().length) trigger.focus();
         dialogTriggers.delete(dialog);
+    });
+
+    dialog.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') return;
+        const controls = [...dialog.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+            .filter((control) => control.tabIndex >= 0 && !control.matches(':disabled') && control.getClientRects().length);
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (!first || (event.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+        }
     });
 });
 
@@ -51,7 +63,8 @@ document.addEventListener('click', (event) => {
             openDialog(dialog, trigger);
         }
     } else if (trigger?.hasAttribute('data-close-dialog')) {
-        trigger.closest('dialog')?.close();
+        const dialog = trigger.closest('dialog');
+        if (dialog && !dialog.hasAttribute('data-overlay-static')) dialog.close();
     }
 
     const dropdown = event.target.closest('[data-dropdown]');

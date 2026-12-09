@@ -20,7 +20,8 @@ use App\Helpers\View;
             <span><?php View::icon($icon); ?></span> <?= View::e($label) ?>
         </<?= $tag ?>>
     <?php endforeach; ?>
-    <button type="button" aria-haspopup="dialog" aria-controls="mobile-drawer" data-open-dialog="mobile-drawer">
+    <button type="button" aria-haspopup="dialog" aria-controls="mobile-drawer" data-open-dialog="mobile-drawer"
+        <?= in_array($active, ['dashboard', 'transaksi', 'transaksi-baru', 'pengingat'], true) ? '' : 'aria-current="page"' ?>>
         <?php View::icon('menu'); ?> Menu
     </button>
 </nav>

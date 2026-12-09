@@ -1,6 +1,6 @@
 # Total Motor Service 2
 
-Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.1 dan spesifikasi desain menjadi acuan pengembangan. Phase 04 menyediakan autentikasi administrator dan dashboard sementara untuk memeriksa akses internal.
+Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.1 dan spesifikasi desain menjadi acuan pengembangan. Administrator dapat masuk, membuka dashboard sementara, dan mengelola pelanggan pada Phase 05.1.
 
 ## Menjalankan di Laragon
 
@@ -147,6 +147,24 @@ Jika sesi berakhir, rute internal mengarahkan permintaan HTML ke login dan membe
 ### Pengujian autentikasi
 
 Jalankan `node tests/authentication.mjs` dari root setelah skema test termigrasi. Runner membuka server PHP loopback terisolasi dan menggunakan `DB_TEST_*`. Tambahkan `--browser` untuk menjalankan Chrome dengan Playwright Core. Runner memakai instalasi dari `storage/ui-testing/node_modules` atau path `TMS_PLAYWRIGHT_PATH` ke `playwright-core/index.mjs`. Atur `TMS_CHROME_PATH` atau `TMS_PHP` jika lokasi executable berbeda. Bukti hasil serta langkah review manual ada di [TESTING](docs/TESTING.md#phase-04--authentication--security).
+
+## Data Pelanggan
+
+Buka [Data Pelanggan](http://total-motor-service-2.test/pelanggan) setelah login. Di desktop pilih **Pelanggan** pada sidebar. Di tablet dan ponsel pilih **Menu**, lalu **Pelanggan**. Ringkasan mencakup semua pelanggan. Daftar menampilkan 10 hasil per halaman dan mendukung pencarian nama atau WhatsApp, filter status, serta Reset Filter.
+
+| Metode dan rute | Kegunaan |
+|---|---|
+| `GET /pelanggan` | Membuka daftar dan ringkasan. |
+| `POST /pelanggan/cari` | Menjalankan pencarian, filter dan paginasi di server. Kata kunci dikirim dalam badan permintaan. |
+| `POST /pelanggan` | Menambah pelanggan aktif. |
+| `GET /pelanggan/rekaman?id=…` | Membaca data pelanggan, kendaraan terkait dan ringkasan riwayat. |
+| `PATCH /pelanggan/rekaman?id=…` | Mengedit nama, WhatsApp, dan alamat. |
+| `PATCH /pelanggan/status?id=…` | Menetapkan status Aktif atau Nonaktif. |
+| `DELETE /pelanggan/rekaman?id=…` | Menghapus pelanggan secara permanen dengan konfirmasi dan pemeriksaan referensi. |
+
+Nama dan nomor WhatsApp wajib. Nomor seluler Indonesia dengan awalan 08, 62 atau +62 disimpan sebagai digit berawalan 62. Alamat boleh kosong dan dua pelanggan boleh memakai nomor yang sama. Pelanggan dengan kendaraan atau referensi transaksi dapat dinonaktifkan untuk mempertahankan riwayat.
+
+Jalankan `node tests/authentication.mjs --customers --browser` untuk pengujian HTTP dan Chrome dengan skema `total_motor_service_2_test` yang sudah dimigrasi dan tabel pelanggan uji kosong. Gunakan konfigurasi browser yang sama dengan pengujian autentikasi. [Hasil uji dan langkah review](docs/TESTING.md#phase-051--data-pelanggan)
 
 ## DocumentRoot dan perlindungan localhost
 

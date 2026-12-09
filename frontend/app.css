@@ -425,6 +425,46 @@
     }
     .toast { padding: 13px; border: 1px solid var(--border); border-inline-start: 4px solid var(--tone-text); border-radius: var(--control-radius); color: var(--tone-text); background: var(--tone-bg); box-shadow: var(--shadow); }
     .toast p { margin-top: 3px; font-size: 13px; }
+
+    .customer-results { display: grid; min-width: 0; gap: 16px; }
+    .customer-results[aria-busy="true"] { opacity: .65; }
+    #customer-refresh-error .button { margin-top: 8px; }
+    .customer-filters { display: flex; align-items: end; flex-wrap: wrap; }
+    .customer-filters .filter-bar { flex: 1 1 360px; }
+    .customer-filter-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 18px 14px; }
+    .customer-list .table-wrap { overflow: visible; }
+    .customer-list .data-table { table-layout: fixed; }
+    .customer-list th:first-child { width: 49px; }
+    .customer-list th:nth-child(2) { width: 21%; }
+    .customer-list th:nth-child(3) { width: 145px; }
+    .customer-list th:nth-child(5) { width: 152px; }
+    .customer-list th:nth-child(6) { width: 98px; }
+    .customer-list th:last-child { width: 66px; }
+    .customer-list td:last-child { padding-block: 0; }
+    .customer-list .data-table .dropdown > summary { min-height: calc(var(--table-row-height) - 1px); }
+    .customer-list .record-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .customer-list .dropdown-panel { z-index: 5; }
+    .customer-form fieldset, .customer-detail { display: grid; gap: 12px; min-width: 0; }
+    #customer-form-dialog [data-customer-error]:not([hidden]) { margin-bottom: 10px; }
+    .customer-detail h3 { margin-bottom: 6px; }
+    .customer-detail-values, .customer-vehicles { display: grid; gap: 8px; }
+    .customer-detail-values div, .customer-vehicles li {
+        display: flex; justify-content: space-between; align-items: start; gap: 10px; overflow-wrap: anywhere;
+    }
+    .customer-detail-values dt { color: var(--muted); font-size: 13px; }
+    .customer-detail-values dd { text-align: right; min-width: 0; }
+    .customer-address { white-space: pre-wrap; }
+    .customer-vehicles li { border: 1px solid var(--border); border-radius: var(--control-radius); padding: 8px; }
+}
+
+@media (max-width: 767px) {
+    .customer-list .table-wrap { display: none; }
+    .customer-list .record-cards { display: grid; gap: 8px; padding: 0 14px 8px; }
+    .customer-list .record-card { min-width: 0; overflow-wrap: anywhere; }
+    .customer-list .record-card dd { min-width: 0; }
+    .customer-list .record-text { white-space: normal; }
+    .customer-list .record-card-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+    .customer-filter-actions { padding-inline: 14px; }
 }
 
 @media (max-width: 1230px) {

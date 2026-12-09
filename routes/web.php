@@ -24,6 +24,21 @@ return [
     '/dashboard' => [
         'methods' => ['GET' => $dashboard->show(...), 'HEAD' => $dashboard->show(...)],
     ],
+    '/pelanggan' => [
+        'methods' => ['GET' => $customers->index(...), 'HEAD' => $customers->index(...), 'POST' => $customers->create(...)],
+    ],
+    '/pelanggan/cari' => [
+        'methods' => ['POST' => $customers->search(...)],
+    ],
+    '/pelanggan/rekaman' => [
+        'methods' => [
+            'GET' => $customers->detail(...), 'HEAD' => $customers->detail(...),
+            'PATCH' => $customers->update(...), 'DELETE' => $customers->delete(...),
+        ],
+    ],
+    '/pelanggan/status' => [
+        'methods' => ['PATCH' => $customers->status(...)],
+    ],
     '/logout' => [
         'methods' => ['POST' => $authController->logout(...)],
     ],
