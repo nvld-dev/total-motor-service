@@ -60,6 +60,21 @@ return [
     '/kendaraan/status' => [
         'methods' => ['PATCH' => $vehicles->status(...)],
     ],
+    '/suku-cadang' => [
+        'methods' => ['GET' => $spareparts->index(...), 'HEAD' => $spareparts->index(...), 'POST' => $spareparts->create(...)],
+    ],
+    '/suku-cadang/cari' => [
+        'methods' => ['POST' => $spareparts->search(...)],
+    ],
+    '/suku-cadang/rekaman' => [
+        'methods' => [
+            'GET' => $spareparts->detail(...), 'HEAD' => $spareparts->detail(...),
+            'PATCH' => $spareparts->update(...), 'DELETE' => $spareparts->delete(...),
+        ],
+    ],
+    '/suku-cadang/status' => [
+        'methods' => ['PATCH' => $spareparts->status(...)],
+    ],
     '/logout' => [
         'methods' => ['POST' => $authController->logout(...)],
     ],

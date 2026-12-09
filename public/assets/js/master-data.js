@@ -22,22 +22,21 @@ export function messageFor(error) {
     return error.status ? error.message : 'Koneksi ke server terputus. Coba lagi.';
 }
 
-export function setupListing(prefix, path, loadingMessage) {
+export function setupListing(prefix, path, loadingMessage, filterNames = ['q', 'status']) {
     const results = document.getElementById(prefix + '-results');
     const listError = document.getElementById(prefix + '-refresh-error');
     const listStatus = document.getElementById(prefix + '-results-status');
     let listRequest;
 
-    function readFilters() {
-        const filters = results.querySelector('form');
-        return {
-            q: filters.elements.q.value,
-            status: filters.elements.status.value,
-            page: results.querySelector('[data-page-current]').textContent,
-        };
+    function readFilters(form, page) {
+        return { ...Object.fromEntries(filterNames.map((name) => [name, form.elements[name].value])), page };
     }
 
-    let applied = readFilters();
+    function readAppliedFilters() {
+        return readFilters(results.querySelector('form'), results.querySelector('[data-page-current]').textContent);
+    }
+
+    let applied = readAppliedFilters();
 
     async function update(filters, focus) {
         listRequest?.abort();
@@ -51,7 +50,7 @@ export function setupListing(prefix, path, loadingMessage) {
             const data = await request(path + '/cari', 'POST', filters, controller.signal);
             if (listRequest !== controller) return;
             results.innerHTML = data.html;
-            applied = readFilters();
+            applied = readAppliedFilters();
             listStatus.textContent = results.querySelector('[data-page-summary]').textContent;
         } catch (error) {
             if (listRequest !== controller || error.name === 'AbortError') return;
@@ -77,9 +76,7 @@ export function setupListing(prefix, path, loadingMessage) {
         if (event.target.id !== prefix + '-filters') return;
         event.preventDefault();
         const page = event.submitter?.name === 'page' ? event.submitter.value : null;
-        const data = page ? { ...applied, page } : {
-            q: event.target.elements.q.value, status: event.target.elements.status.value, page: '1',
-        };
+        const data = page ? { ...applied, page } : readFilters(event.target, '1');
         void update(data, page ? 'page' : 'filters');
     });
 

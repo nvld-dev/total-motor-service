@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Controllers\AuthController;
 use App\Controllers\CustomerController;
 use App\Controllers\DashboardController;
+use App\Controllers\SparepartController;
 use App\Controllers\VehicleController;
 use App\Helpers\WebRouter;
 use App\Middleware\AuthMiddleware;
@@ -38,5 +39,6 @@ $authController = new AuthController($config['name'], $session, new AuthService(
 $dashboard = new DashboardController($config['name'], $csrf);
 $customers = new CustomerController($config['name'], $environment, $csrf, $session);
 $vehicles = new VehicleController($config['name'], $environment, $csrf, $session);
+$spareparts = new SparepartController($config['name'], $environment, $csrf, $session);
 $router = new WebRouter($session, new AuthMiddleware($session, $users), new GuestMiddleware(), new CsrfMiddleware($csrf));
 $router->dispatch(require $root . '/routes/web.php', $environment, $https);

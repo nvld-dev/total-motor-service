@@ -494,6 +494,57 @@ node tests/authentication.mjs --browser
 
 Perangkat fisik dan pembaca layar belum diuji.
 
+## Phase 05.3 — Data Suku Cadang
+
+Pengujian pada 9 Desember 2026 (WIB) memakai Windows/Laragon, PHP 8.3.37 NTS, MySQL 8.0.30, Node.js 24.18.0 dan Chrome 158.0.8127.108. Runner HTTP/Chrome memakai server loopback dengan `APP_ENV=test` pada `total_motor_service_2_test`. Fixture beridentitas acak dibersihkan setelah runner selesai.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| Autentikasi dan daftar | Guest memperoleh 302 untuk halaman atau 401 untuk JSON di seluruh rute. Administrator membuka empty state dari MySQL. Pencarian kode dan nama, filter kategori, kondisi stok dan status dapat digabung. Dua halaman filter berisi 10 dan 2 hasil. Permintaan halaman berlebih dibatasi dan Reset Filter mengembalikan daftar lengkap. | PASS |
+| Validasi, harga dan konkurensi kode | Kode, nama dan satuan kosong ditolak. Kategori kosong menjadi `NULL`. Harga negatif, float JSON, nilai melewati kapasitas dan pembulatan yang melampaui kapasitas ditolak. `57500.50` tersimpan sebagai `57501.00`. Normalisasi menggabungkan varian kapitalisasi dan mendeteksi kode lama dengan spasi di tepi. INSERT menunggu indeks UNIQUE pada koneksi lain lalu mengembalikan error inline. Dua POST identik dengan kunci sama mendapat 201 dan 200 untuk satu ID. | PASS |
+| Integritas stok dan histori | Master baru menyimpan stok 0 dan harga beli `0.00` tanpa baris mutasi, batch, alokasi, item transaksi atau riwayat harga. Detail membedakan harga beli belum tercatat dari penerimaan aktual Rp0. Saldo master 0, 1, 5 dan 6 cocok dengan jumlah sisa batch fixture. Edit menjaga stok dan harga. Atribut tambahan ditolak. Perubahan satuan pada SKU dengan mutasi atau item transaksi ditolak. Edit identitas menjaga snapshot item transaksi. | PASS |
+| Status dan penghapusan | Nonaktif/aktif kembali hanya mengubah `is_active`. Ringkasan operasional mengecualikan SKU nonaktif, daftar tetap bisa menemukannya lewat filter. Saldo, batch, mutasi dan alokasi tetap identik. Hapus sah pada saldo nol tanpa referensi setelah konfirmasi. Referensi mutasi, transaksi dan harga masing-masing menolak hapus. Dua DELETE bersamaan menghasilkan 200 dan 404. DELETE yang menunggu kunci untuk insert referensi menghasilkan 409 dan referensi tersimpan. | PASS |
+| Keamanan HTTP | CSRF kosong atau salah pada POST, PATCH dan DELETE ditolak. ID invalid, record hilang, metode salah, JSON rusak atau berbentuk array ditolak. Input mirip SQL dan wildcard literal tidak memperluas hasil pencarian. Markup HTML tampil ter-escape. Permintaan yang menyisipkan stok, status, harga atau ID di luar atribut sah ditolak. | PASS |
+| Chrome | 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844, masing-masing light/dark. Tabel 44 px atau kartu tampil sesuai viewport. Dropdown baris/kartu pertama, tengah dan terakhir bisa naik/turun dengan posisi sidebar, topbar, gulir dan dimensi konten stabil. Filter, reset, paginasi, keyboard, dialog dengan ruang pendek, input Rp, validasi, toast, serta CRUD lulus. Simulasi 500 menjaga isian dan klik ulang saat loading tetap hanya mengirim sekali. | PASS |
+| Fondasi, build dan smoke | PHP lint 101 file, environment 9/9, build Tailwind serta sintaks JavaScript lulus. Smoke Laragon 24/24 sesuai ekspektasi. Guest dialihkan dari modul, aset memberi 200, berkas internal memberi 404 di vhost dan 403 lewat default localhost port 80 dan 443. | PASS |
+| Regresi Phase 02 | Verifikasi baca-saja lokal dan uji mencocokkan 15 tabel, 0 tabel baru. Uji database mencakup baseline 122 atribut dan 22 FK, constraint, rekonsiliasi, locking dan rollback. | PASS |
+| Regresi Phase 03–05.2 | Showcase, spinner, alignment shell dan fokus field lulus. Autentikasi dan latar login lulus HTTP dan Chrome. Runner pelanggan dan kendaraan lulus kembali pada HTTP dan delapan kombinasi viewport/tema. | PASS |
+
+Jalankan dari root workspace dengan konfigurasi browser yang sama seperti Phase 04.
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+npm.cmd run build
+npm.cmd run check:js
+node --check tests/spareparts.mjs
+node --check tests/sparepart-browser.mjs
+rg --files app config database public routes tests -g '*.php' | ForEach-Object { & $tmsPhp -l $_ }
+& $tmsPhp tests/environment.php
+& $tmsPhp database/migrate.php --verify
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/database.php
+Remove-Item Env:APP_ENV
+node tests/authentication.mjs --spareparts --browser
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --vehicles --browser
+node tests/authentication.mjs --browser
+node storage/ui-testing/phase03.mjs
+node storage/ui-testing/spinner.mjs
+node storage/ui-testing/shell-alignment.mjs
+node tests/field-focus-browser.mjs --standalone
+```
+
+Smoke HTTP memakai `curl.exe --noproxy '*' -sS --max-time 5 -o NUL -w '%{http_code}'` pada root, login, dashboard, pelanggan, kendaraan, modul suku cadang dan detail guest, aset CSS/JS/WebP, serta URL privat `app`, `config`, `tests`, `database`, dan `docs`. Prefiks proyek diuji pada `localhost` port 80 dan 443.
+
+### Review manual Phase 05.3
+
+1. Masuk sebagai administrator lokal. Pilih **Suku Cadang** dari sidebar atau **Menu** dan tinjau ringkasan, tabel/kartu, pencarian, filter serta Reset Filter pada kedua tema. [Data Suku Cadang](http://total-motor-service-2.test/suku-cadang)
+2. Buka **Tambah Suku Cadang**. Periksa field wajib, awalan Rp, dan informasi pencatatan stok awal. Pada data yang tersedia, buka **Edit** untuk meninjau field identitas serta **Detail** untuk harga, saldo dan ringkasan riwayat. Periksa dropdown dan perpindahan fokus dengan Tab dan Escape.
+3. Gunakan runner `--spareparts --browser` untuk meninjau tambah, edit, status dan hapus memakai fixture terisolasi. Tangkapan layar delapan kombinasi viewport/tema tersimpan di `storage/ui-testing/phase05-3/`.
+
+Perangkat fisik, pembaca layar dan browser selain Chrome belum diuji. Pengujian seleksi dan penyimpanan penjualan baru menunggu POS. Persediaan, FIFO dan perubahan harga di luar master diuji pada phase terkait.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

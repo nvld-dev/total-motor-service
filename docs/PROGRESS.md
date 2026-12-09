@@ -11,7 +11,8 @@
 | 04 — Authentication & Security | Selesai dan ditinjau pengguna. Pengujian HTTP, MySQL, keamanan, dan Chrome lulus. Pengguna mengonfirmasi akun lokal, login, akses dashboard, dan logout. |
 | 05.1 — Data Pelanggan | Implementasi dan pengujian lulus. Siap ditinjau pengguna. |
 | 05.2 — Data Kendaraan | Implementasi KF-04 dan bagian kendaraan dari KF-31 selesai dan lulus pengujian. Siap ditinjau pengguna. |
-| 05.3–05.4 — Master Data lainnya, 06–15 | Menunggu phase dan instruksi berikutnya. |
+| 05.3 — Data Suku Cadang | Implementasi KF-05 dan bagian suku cadang dari KF-31 tersedia untuk review. |
+| 05.4 — Data Jasa, 06–15 | Menunggu phase dan instruksi berikutnya. |
 
 ## Audit awal Phase 01
 
@@ -88,3 +89,10 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 - Field reusable menggunakan satu border Automotive Orange saat fokus pada tema terang dan gelap. Indikator validasi tetap tersedia.
 - Kendaraan menyimpan nomor polisi pada format yang mudah dibaca. Pencarian dan duplikat tetap memakai representasi tanpa spasi. Tampilan kendaraan dan detail pelanggan merapikan format lama saat dibaca.
 - Audit lokal baca-saja menemukan satu kendaraan yang perlu dirapikan dan nol konflik. Normalisasi massal menunggu persetujuan pengguna. [Hasil pengujian](TESTING.md#finalisasi-ui-dan-nomor-polisi-phase-052)
+
+## Perubahan Phase 05.3
+
+- Tambahkan `/suku-cadang` dengan daftar MySQL, ringkasan global, pencarian kode/nama, filter kategori, kondisi stok dan status, serta paginasi 10 hasil. Desktop memakai tabel 44 px. Tablet dan ponsel memakai kartu. Modal, badge dan dropdown memakai komponen bersama yang sudah diuji pada checkpoint `59b4e62`.
+- Tambah master aktif dengan harga jual awal dan stok nol. Edit dibatasi pada identitas. Detail menampilkan kondisi stok, status, ketersediaan harga beli aktual dan ringkasan riwayat yang tersedia. Penonaktifan mempertahankan saldo dan riwayat. Hapus memerlukan saldo nol, konfirmasi, dan pemeriksaan referensi di bawah kunci baris.
+- Uji HTTP dan MySQL membuktikan integritas stok, perlindungan snapshot, validasi dan konkurensi. Uji Chrome lulus pada empat viewport dengan dua tema. Fixture dimasukkan dan dibersihkan hanya di skema uji. [Hasil dan langkah review](TESTING.md#phase-053--data-suku-cadang)
+- Phase 06 menangani Persediaan dan Pengelolaan Harga. Guard penjualan baru berlaku ketika POS diimplementasikan. [Aturan dan dependensi](DECISIONS.md#keputusan-teknis-phase-053)

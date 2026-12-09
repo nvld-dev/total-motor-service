@@ -19,7 +19,7 @@ final class DashboardController
             'appName' => $this->appName,
             'navigation' => require dirname(__DIR__, 2) . '/config/navigation.php',
             'active' => 'dashboard',
-            'navigationUrls' => ['dashboard' => '/dashboard', 'pelanggan' => '/pelanggan', 'kendaraan' => '/kendaraan'],
+            'navigationUrls' => ['dashboard' => '/dashboard', 'pelanggan' => '/pelanggan', 'kendaraan' => '/kendaraan', 'suku-cadang' => '/suku-cadang'],
             'page' => 'pages/dashboard',
             'accountName' => $account['nama'],
             'csrfToken' => $this->csrf->token(),

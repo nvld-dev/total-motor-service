@@ -123,7 +123,7 @@ export async function verifyFloatingActions(page, listing) {
         assert.deepEqual(await page.evaluate(snapshot), after);
     }
 
-    if (page.viewportSize().width >= 768) {
+    if (await listing.locator('.data-table').isVisible()) {
         const trigger = submitters.first();
         const cell = trigger.locator('xpath=ancestor::td');
         try {

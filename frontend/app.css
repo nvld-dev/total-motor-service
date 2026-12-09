@@ -470,6 +470,25 @@
     .customer-options small, .customer-selector-feedback { color: var(--muted); font-size: 12px; }
     .customer-selector-feedback:has(p:empty):has(a[hidden]) { display: none; }
     .customer-selector-feedback a { color: var(--brand-text); text-decoration: underline; }
+
+    .sparepart-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .sparepart-filters .filter-bar { grid-template-columns: minmax(170px, 1.35fr) repeat(3, minmax(115px, 1fr)); }
+    .sparepart-list .table-wrap { min-width: 0; }
+    .sparepart-list .data-table { min-width: 995px; table-layout: fixed; }
+    .sparepart-list th:first-child { width: 48px; }
+    .sparepart-list th:nth-child(2) { width: 104px; }
+    .sparepart-list th:nth-child(4) { width: 10%; }
+    .sparepart-list th:nth-child(5), .sparepart-list th:nth-child(6) { width: 145px; }
+    .sparepart-list th:nth-child(7) { width: 110px; }
+    .sparepart-list th:nth-child(8) { width: 103px; }
+    .sparepart-list th:nth-child(9) { width: 91px; }
+    .sparepart-list th:last-child { width: 60px; }
+    .sparepart-list td:last-child { padding-block: 0; }
+    .sparepart-list .data-table .dropdown > summary { min-height: calc(var(--table-row-height) - 1px); }
+    .sparepart-list .data-table .record-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sparepart-note, #sparepart-refresh-error .button { margin-top: 8px; }
+    .sparepart-feedback:not([hidden]) { margin-bottom: 10px; }
+    .sparepart-detail dd { overflow-wrap: anywhere; }
 }
 
 @media (max-width: 767px) {
@@ -517,6 +536,13 @@
     .bottom-navigation [aria-current="page"] { color: var(--brand-text); }
     .nav-new > span { display: grid; place-items: center; width: 32px; height: 32px; color: var(--white); background: var(--action); border-radius: var(--control-radius); }
     .toast-region { inset: auto 16px calc(var(--bottom-height) + var(--safe-bottom) + 12px) auto; }
+    .sparepart-list .table-wrap { display: none; }
+    .sparepart-list .record-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 14px 8px; }
+    .sparepart-list .record-card { min-width: 0; overflow-wrap: anywhere; }
+    .sparepart-list .record-card dt { flex-shrink: 0; }
+    .sparepart-list .record-card dd { min-width: 0; text-align: right; }
+    .sparepart-list .record-card-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+    .sparepart-filters .filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 900px) {
@@ -551,6 +577,8 @@
     .form-grid, .state-grid { grid-template-columns: 1fr; }
     .state-grid > * + * { border-inline-start: 0; border-top: 1px solid var(--border); }
     .field :is(input, textarea, select) { font-size: 16px; min-height: 44px; }
+    .sparepart-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sparepart-list .record-cards, .sparepart-filters .filter-bar { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (forced-colors: active) {

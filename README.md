@@ -188,6 +188,24 @@ Jalankan `& $tmsPhp database/audit-license-plates.php --dry-run` untuk memeriksa
 
 Gunakan `node tests/authentication.mjs --vehicles --browser` untuk verifikasi dengan Chrome dan skema `total_motor_service_2_test` yang telah dimigrasi. Runner memerlukan tabel pelanggan dan kendaraan uji kosong. Pengaturan browser sama dengan runner autentikasi. [Hasil uji dan langkah review](docs/TESTING.md#phase-052--data-kendaraan)
 
+## Data Suku Cadang
+
+Masuk sebagai administrator lalu buka [Data Suku Cadang](http://total-motor-service-2.test/suku-cadang). Pilih **Suku Cadang** dari sidebar desktop atau dari **Menu** pada tablet dan ponsel. Daftar menampilkan 10 hasil per halaman dengan pencarian kode atau nama, filter kategori, kondisi stok dan status, serta Reset Filter. Total menghitung semua SKU. Ketiga kartu kondisi stok hanya menghitung SKU aktif.
+
+| Rute | Fungsi |
+|---|---|
+| `GET /suku-cadang` | Membuka daftar dan ringkasan global. |
+| `POST /suku-cadang/cari` | Mencari, memfilter dan mengambil halaman hasil dari server. |
+| `POST /suku-cadang` | Membuat master aktif dengan harga jual awal dan stok nol. |
+| `GET /suku-cadang/rekaman?id=…` | Membaca detail dan ringkasan riwayat yang tersedia. |
+| `PATCH /suku-cadang/rekaman?id=…` | Mengedit kode, nama, kategori dan satuan yang masih dapat diubah. |
+| `PATCH /suku-cadang/status?id=…` | Menetapkan status Aktif atau Nonaktif. |
+| `DELETE /suku-cadang/rekaman?id=…` | Menghapus master bersaldo nol tanpa riwayat setelah konfirmasi. |
+
+Kode dipangkas di kedua ujung dan disimpan dalam huruf kapital. Kode, nama, satuan, dan harga jual awal wajib. Kategori boleh kosong. Harga jual awal diisi dalam rupiah utuh. Detail menampilkan harga beli aktual setelah ada penerimaan stok tercatat. Penonaktifan mempertahankan saldo dan riwayat. Persediaan dan Pengelolaan Harga dijadwalkan untuk Phase 06.
+
+Jalankan `node tests/authentication.mjs --spareparts --browser` dengan konfigurasi Chrome yang sama seperti runner autentikasi. Runner membutuhkan `total_motor_service_2_test` yang telah dimigrasi dan tabel suku cadang serta riwayat terkait yang kosong. [Hasil uji dan langkah review](docs/TESTING.md#phase-053--data-suku-cadang)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.
