@@ -254,6 +254,15 @@ Skrip browser dan tangkapan layar merupakan artefak lokal di `storage/ui-testing
 
 Skrip uji spinner dijalankan di Chrome headless dan disimpan sebagai artefak lokal di `storage/ui-testing/`.
 
+### Perbaikan alignment shell Phase 03
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| `npm.cmd run build` | Lulus. CSS produksi berhasil dibangun ulang. |
+| `node storage/ui-testing/shell-alignment.mjs` | Lulus di Chrome pada 1440 × 1024 dan 1366 × 768 untuk tema terang/gelap dan sidebar 256/72 px. Kedua header diukur 64 px dengan batas bawah identik saat halaman di posisi awal dan setelah digulir. Ikon dan wordmark dua baris terpusat vertikal pada sidebar expanded. Ikon terpusat pada sidebar collapsed. |
+| Perbandingan layout tablet/mobile dengan CSS dari `f79993f` | Lulus pada 768 × 1024 dan 390 × 844 untuk kedua tema. Posisi dan dimensi topbar, drawer, konten, dan navigasi bawah cocok dengan baseline. Tangkapan layar shell dan drawer ditinjau dari artefak lokal `storage/ui-testing/shell-*.png`. |
+| `node storage/ui-testing/spinner.mjs` dan `node storage/ui-testing/phase03.mjs` | Lulus pada empat viewport acuan. Perbaikan spinner dan perilaku showcase lulus uji ulang setelah perubahan shell. |
+
 ### Review manual Phase 03
 
 1. Buka `http://total-motor-service-2.test/dev/ui` pada perangkat fisik dengan `APP_ENV=local`. Ulangi di kedua tema dan muat ulang untuk memeriksa persistensi.
