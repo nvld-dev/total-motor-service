@@ -206,9 +206,25 @@ Kode dipangkas di kedua ujung dan disimpan dalam huruf kapital. Kode, nama, satu
 
 Jalankan `node tests/authentication.mjs --spareparts --browser` dengan konfigurasi Chrome yang sama seperti runner autentikasi. Runner membutuhkan `total_motor_service_2_test` yang telah dimigrasi dan tabel suku cadang serta riwayat terkait yang kosong. [Hasil uji dan langkah review](docs/TESTING.md#phase-053--data-suku-cadang)
 
+### Data Jasa Servis
+
+Buka **Data Master → Jasa Servis** setelah masuk sebagai administrator. Daftar, ringkasan, pencarian nama, filter status, dan paginasi memakai data MySQL. Desktop dan tablet memakai tabel ringkas. Ponsel memakai kartu. Detail menampilkan tarif, status, dan jumlah transaksi yang merujuk ke jasa.
+
+| Metode | Rute | Aksi |
+|---|---|---|
+| GET, HEAD | `/jasa-servis` | Daftar dan ringkasan |
+| POST | `/jasa-servis/cari` | Cari nama, filter status, dan paginasi 10 hasil |
+| POST | `/jasa-servis` | Tambah jasa aktif |
+| GET, HEAD, PATCH, DELETE | `/jasa-servis/rekaman?id=…` | Detail, edit, atau hapus permanen dengan konfirmasi |
+| PATCH | `/jasa-servis/status?id=…` | Ubah status |
+
+Semua rute memerlukan sesi administrator. Pencarian POST dan perubahan data memerlukan CSRF. Kelola nama dan harga berlaku melalui dialog Edit. Tarif baru dibulatkan half-up ke rupiah utuh dan berlaku untuk transaksi baru. Transaksi lama mempertahankan snapshot nama dan tarif. Jasa yang sudah dirujuk transaksi dapat dinonaktifkan.
+
+Jalankan `node tests/authentication.mjs --service-items --browser` dengan skema `total_motor_service_2_test` yang telah dimigrasi dan tabel `jasa` kosong. Gunakan konfigurasi browser yang sama dengan pengujian autentikasi. [Hasil uji dan langkah review](docs/TESTING.md#phase-054--data-jasa-servis)
+
 ### Filter langsung master data
 
-Pelanggan, Kendaraan, dan Suku Cadang memakai pencarian otomatis setelah jeda 350 ms. Perubahan pilihan dan **Reset Filter** langsung mengambil halaman pertama. Navigasi halaman mempertahankan filter yang sedang tampil. Parameter dikirim lewat badan POST ke rute `/cari`, sehingga kata kunci seperti nomor WhatsApp tetap di luar URL.
+Pelanggan, Kendaraan, Suku Cadang, dan Jasa Servis memakai pencarian otomatis setelah jeda 350 ms. Perubahan pilihan dan **Reset Filter** langsung mengambil halaman pertama. Navigasi halaman mempertahankan filter yang sedang tampil. Parameter dikirim lewat badan POST ke rute `/cari`, sehingga kata kunci seperti nomor WhatsApp tetap di luar URL.
 
 Untuk daftar master berikutnya, render `components/live-filter` dengan input pencarian, opsi kosong pada setiap filter, dan token CSRF. Tandai ringkasan dengan `data-list-summary` dan bungkus daftar serta paginasi server dengan `data-list-content`. Kembalikan markup yang sama melalui respons JSON `html` dan inisialisasi `setupListing(id)` dari `public/assets/js/master-data.js`. Fungsi yang dikembalikan memuat ulang hasil setelah CRUD dengan filter yang sedang dipakai.
 

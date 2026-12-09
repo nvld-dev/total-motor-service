@@ -75,6 +75,21 @@ return [
     '/suku-cadang/status' => [
         'methods' => ['PATCH' => $spareparts->status(...)],
     ],
+    '/jasa-servis' => [
+        'methods' => ['GET' => $serviceItems->index(...), 'HEAD' => $serviceItems->index(...), 'POST' => $serviceItems->create(...)],
+    ],
+    '/jasa-servis/cari' => [
+        'methods' => ['POST' => $serviceItems->search(...)],
+    ],
+    '/jasa-servis/rekaman' => [
+        'methods' => [
+            'GET' => $serviceItems->detail(...), 'HEAD' => $serviceItems->detail(...),
+            'PATCH' => $serviceItems->update(...), 'DELETE' => $serviceItems->delete(...),
+        ],
+    ],
+    '/jasa-servis/status' => [
+        'methods' => ['PATCH' => $serviceItems->status(...)],
+    ],
     '/logout' => [
         'methods' => ['POST' => $authController->logout(...)],
     ],

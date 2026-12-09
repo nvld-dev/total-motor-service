@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Helpers\Rupiah;
 use App\Repositories\SparepartRepository;
 use PDO;
 use PDOException;
@@ -10,7 +11,6 @@ use PDOException;
 final class SparepartService
 {
     private const PAGE_SIZE = 10;
-    private const MAX_RUPIAH = 9999999999999;
     private const IDENTITY = [
         'kode_sparepart' => [50, 'kode suku cadang'],
         'nama_sparepart' => [100, 'nama suku cadang'],
@@ -147,7 +147,7 @@ final class SparepartService
             $data[$field] = $value === '' ? null : $value;
         }
         if ($create) {
-            $data['harga_jual'] = self::price($input['harga_jual'] ?? null);
+            $data['harga_jual'] = Rupiah::wholeDecimal($input['harga_jual'] ?? null);
             if ($data['harga_jual'] === null) {
                 $errors['harga_jual'] = 'Masukkan harga jual awal antara Rp0 dan Rp9.999.999.999.999.';
             }
@@ -156,16 +156,6 @@ final class SparepartService
             throw new SparepartProblem(422, 'Periksa kembali data suku cadang.', $errors);
         }
         return $data;
-    }
-
-    private static function price(mixed $value): ?string
-    {
-        if ((!is_string($value) && !is_int($value))
-            || !preg_match('/\A0*([0-9]{1,13})(?:\.([0-9]{1,2}))?\z/', (string) $value, $matches)) {
-            return null;
-        }
-        $amount = (int) $matches[1] + (int) (($matches[2][0] ?? '0') >= '5');
-        return $amount <= self::MAX_RUPIAH ? $amount . '.00' : null;
     }
 
     private static function allowFields(array $input, array $allowed): void

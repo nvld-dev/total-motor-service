@@ -12,7 +12,9 @@
 | 05.1 — Data Pelanggan | Implementasi dan pengujian lulus. Siap ditinjau pengguna. |
 | 05.2 — Data Kendaraan | Implementasi KF-04 dan bagian kendaraan dari KF-31 selesai dan lulus pengujian. Siap ditinjau pengguna. |
 | 05.3 — Data Suku Cadang | Implementasi dan perbaikan UI lulus pengujian. Siap ditinjau kembali. |
-| 05.4 — Data Jasa, 06–15 | Menunggu phase dan instruksi berikutnya. |
+| 05.4 — Data Jasa Servis | KF-06 dan bagian jasa dari KF-31 diimplementasikan. Uji HTTP, MySQL dan Chrome lulus. Siap ditinjau pengguna. |
+| 05 — Master Data | Keempat modul selesai diimplementasikan dan lulus regresi. Penutupan phase menunggu review pengguna. |
+| 06–15 | Menunggu instruksi berikutnya. |
 
 ## Audit awal Phase 01
 
@@ -102,3 +104,9 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 - Beri ruang tetap untuk kategori dan ruang minimum untuk nama suku cadang. Sejajarkan header dengan isi, pertahankan tinggi baris dan font, serta buat kolom Aksi tetap terlihat saat tabel perlu digulir horizontal.
 - Ganti tombol Terapkan di tiga daftar master dengan pencarian otomatis dan filter langsung. Komponen bersama menangani reset, paginasi, indikator pemuatan, fokus, pembatalan request dan percobaan ulang. [Keputusan dan dampak](DECISIONS.md#perbaikan-ui-phase-053)
 - Regresi HTTP/MySQL dan browser lulus di ketiga modul. Uji mencakup respons yang datang terbalik, fokus pencarian, gulir tabel dan dropdown di desktop sempit. [Hasil aktual](TESTING.md#perbaikan-ui-phase-053)
+
+## Perubahan Phase 05.4
+
+- Tambahkan `/jasa-servis` untuk daftar, ringkasan global, pencarian, filter status, paginasi 10 hasil, tambah, edit tarif, detail, status dan hapus aman. Gunakan layout, live filter POST, tabel/kartu, dropdown dan dialog bersama.
+- Simpan nama dan tarif di tabel `jasa` baseline. Edit mempertahankan snapshot transaksi. Penghapusan memeriksa referensi transaksi dengan kunci baris dan FK. Jasa bersejarah dapat dinonaktifkan. Ketentuan pemilihan dan validasi jasa aktif pada transaksi baru dicatat untuk POS. [Keputusan dan dampak](DECISIONS.md#keputusan-teknis-phase-054)
+- Uji HTTP dan MySQL lulus di skema uji. Seluruh fixture dibersihkan. Chrome lulus pada empat viewport di kedua tema untuk Jasa Servis, Pelanggan, Kendaraan, dan Suku Cadang. Regresi fondasi, keamanan, autentikasi dan nomor polisi lulus. [Bukti uji dan review manual](TESTING.md#phase-054--data-jasa-servis)

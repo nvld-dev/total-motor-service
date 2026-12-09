@@ -434,18 +434,21 @@
     .live-filter-spinner { display: inline-flex; visibility: hidden; color: var(--brand-text); }
     .live-filter[data-loading] .live-filter-spinner { visibility: visible; }
     .live-filter-error { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 18px 12px; }
-    :is(.customer-list, .vehicle-list) .data-table { table-layout: fixed; }
-    :is(.customer-list, .vehicle-list) th:first-child { width: 49px; }
+    :is(.customer-list, .vehicle-list, .service-item-list) .data-table { table-layout: fixed; }
+    :is(.customer-list, .vehicle-list, .service-item-list) th:first-child { width: 49px; }
     .customer-list th:nth-child(2) { width: 21%; }
     .customer-list th:nth-child(3) { width: 145px; }
     .customer-list th:nth-child(5) { width: 152px; }
     .vehicle-list th:nth-child(2) { width: 124px; }
     .vehicle-list th:nth-child(4) { width: 76px; }
     :is(.customer-list, .vehicle-list) th:nth-child(6) { width: 98px; }
-    :is(.customer-list, .vehicle-list) th:last-child { width: 66px; }
-    :is(.customer-list, .vehicle-list) td:last-child { padding-block: 0; }
-    :is(.customer-list, .vehicle-list) .data-table .dropdown > summary { min-height: calc(var(--table-row-height) - 1px); }
-    :is(.customer-list, .vehicle-list) .record-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .service-item-list th[data-column="price"] { width: 175px; }
+    .service-item-list th[data-column="status"] { width: 98px; }
+    .service-item-detail dd { overflow-wrap: anywhere; }
+    :is(.customer-list, .vehicle-list, .service-item-list) th:last-child { width: 66px; }
+    :is(.customer-list, .vehicle-list, .service-item-list) td:last-child { padding-block: 0; }
+    :is(.customer-list, .vehicle-list, .service-item-list) .data-table .dropdown > summary { min-height: calc(var(--table-row-height) - 1px); }
+    :is(.customer-list, .vehicle-list, .service-item-list) .record-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .customer-form fieldset, .customer-detail { display: grid; gap: 12px; min-width: 0; }
     #customer-form-dialog [data-customer-error]:not([hidden]) { margin-bottom: 10px; }
     .customer-detail h3 { margin-bottom: 6px; }
@@ -494,17 +497,17 @@
     .sparepart-list .data-table .dropdown > summary { min-height: calc(var(--table-row-height) - 1px); }
     .sparepart-list .data-table .record-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sparepart-note { margin-top: 8px; }
-    .sparepart-feedback:not([hidden]) { margin-bottom: 10px; }
+    :is(.sparepart-feedback, .service-item-feedback):not([hidden]) { margin-bottom: 10px; }
     .sparepart-detail dd { overflow-wrap: anywhere; }
 }
 
 @media (max-width: 767px) {
-    :is(.customer-list, .vehicle-list) .table-wrap { display: none; }
-    :is(.customer-list, .vehicle-list) .record-cards { display: grid; gap: 8px; padding: 0 14px 8px; }
-    :is(.customer-list, .vehicle-list) .record-card { min-width: 0; overflow-wrap: anywhere; }
-    :is(.customer-list, .vehicle-list) .record-card dd { min-width: 0; }
-    :is(.customer-list, .vehicle-list) .record-text { white-space: normal; }
-    :is(.customer-list, .vehicle-list) .record-card-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+    :is(.customer-list, .vehicle-list, .service-item-list) .table-wrap { display: none; }
+    :is(.customer-list, .vehicle-list, .service-item-list) .record-cards { display: grid; gap: 8px; padding: 0 14px 8px; }
+    :is(.customer-list, .vehicle-list, .service-item-list) .record-card { min-width: 0; overflow-wrap: anywhere; }
+    :is(.customer-list, .vehicle-list, .service-item-list) .record-card dd { min-width: 0; }
+    :is(.customer-list, .vehicle-list, .service-item-list) .record-text { white-space: normal; }
+    :is(.customer-list, .vehicle-list, .service-item-list) .record-card-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
     .live-filter, .live-filter-error { padding-inline: 14px; }
 }
 

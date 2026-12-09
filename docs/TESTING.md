@@ -573,6 +573,57 @@ Smoke memakai `curl.exe --noproxy '*' -sS --max-time 5 -o NUL -w '%{http_code}'`
 
 Untuk review manual, ketik pada pencarian dan ubah pilihan filter di ketiga modul. Pindah halaman, ubah satu kriteria, lalu gunakan **Reset Filter**. Pada Suku Cadang, periksa header Nama Suku Cadang dan Kategori di laptop. Persempit jendela desktop untuk mencoba gulir tabel dan menu Aksi. Tangkapan layar terbaru tersedia di `storage/ui-testing/phase05-3/`. Pengujian viewport memakai emulasi Chrome. Perangkat fisik dan pembaca layar belum diuji pada perbaikan ini.
 
+## Phase 05.4 — Data Jasa Servis
+
+Pengujian pada 9 Desember 2026 (WIB) memakai PHP 8.3.37 NTS, MySQL 8.0.30 dan Chrome 158.0.8127.108. Fixture beridentitas acak hanya digunakan di `total_motor_service_2_test`. Runner memeriksa bahwa jumlah baris kembali ke kondisi awal setelah pembersihan.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| HTTP, akses dan validasi | Tamu dialihkan ke login dan ditolak pada rute JSON. Administrator mendapat daftar kosong awal dan data MySQL setelah tambah. Nama kosong atau >100 karakter, harga kosong, negatif, melebihi DECIMAL, pecahan JSON bertipe float, ID invalid, CSRF hilang/salah dan atribut tambahan ditolak. Harga maksimum dan Rp0 diterima. Kunci tambah yang diulang melalui dua proses menghasilkan satu ID. | PASS |
+| Daftar dan keamanan output | Hasil nama diurutkan stabil, filter Aktif/Nonaktif, 10 baris per halaman, batas halaman, dan reset lulus. Pola SQL dan wildcard literal tidak memperluas hasil. HTML tersimpan sebagai teks ter-escape pada daftar dan detail. | PASS |
+| Integritas MySQL | Konfirmasi wajib untuk hapus. Baris tanpa referensi dapat dihapus. DELETE menunggu insert dua referensi pada satu transaksi dan ditolak setelah commit. Detail menghitung satu transaksi. Dua edit bersamaan dengan versi awal menghasilkan 200 dan 409. Aktivasi dan penonaktifan lulus. Snapshot nama dan tarif tetap identik setelah edit dan perubahan status. Nilai pecahan lama tersimpan saat hanya nama diubah. Jumlah riwayat harga suku cadang tetap sama. | PASS |
+| Fondasi dan skema | Environment lulus 9/9, PHP lint lulus untuk 113 file, build Tailwind dan lint JavaScript lulus. Verifikasi migrasi lokal dan uji melaporkan 15 tabel cocok dan 0 tabel baru. Uji database mengonfirmasi 122 atribut, 22 FK, constraint, locking dan rollback. | PASS |
+| Smoke Laragon | 30/30 pemeriksaan HEAD. Rute internal mengalihkan tamu ke login, halaman login dan aset memberi 200, berkas internal memberi 404 atau 403 di vhost. Default localhost memberi 403 untuk prefiks `/public/` dan berkas internal pada port 80 dan 443. | PASS |
+| Chrome Jasa Servis | Delapan kombinasi 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 dalam tema light/dark. Tabel 44 px dengan lima kolom atau kartu ponsel tampil tanpa overflow halaman. Menu Aksi mengambang. Modal detail, tambah, edit, status dan hapus lulus. Validasi inline, fokus 1 px, indikator pemuatan, satu submit dan toast setelah sukses lulus. | PASS |
+| Live search dan filter | Perubahan status dan reset memperbarui hasil serta mengembalikan halaman ke 1 tanpa reload. Pengetikan cepat mengirim satu permintaan baru. Pada 1440 light dan 390 dark, respons lama dilepas sesudah respons baru tampil. Fokus, kursor, dan hasil terbaru bertahan, dengan posisi kontrol tetap selama loading. | PASS |
+| Regresi Master Data dan autentikasi | Pelanggan, Kendaraan, dan Suku Cadang lulus HTTP/MySQL dan delapan kombinasi Chrome per modul. Verifikasi mencakup tabel/kartu, modal, dropdown, filter, paginasi, status, proteksi histori dan format nomor polisi. Autentikasi lulus HTTP dan delapan kombinasi Chrome. | PASS |
+| Regresi design system | Showcase lulus pada empat viewport. Kontras, reduced motion, spinner, alignment shell dan fokus field lulus. | PASS |
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+npm run build
+npm run check:js
+node --check tests/service-items.mjs
+node --check tests/service-item-browser.mjs
+rg --files -g '*.php' -g '!storage/**' -g '!node_modules/**' | ForEach-Object { & $tmsPhp -l $_ }
+& $tmsPhp tests/environment.php
+& $tmsPhp database/migrate.php --verify
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/database.php
+Remove-Item Env:APP_ENV
+node tests/authentication.mjs --service-items --browser
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --vehicles --browser
+node tests/authentication.mjs --spareparts --browser
+node tests/authentication.mjs --browser
+node storage/ui-testing/phase03.mjs
+node storage/ui-testing/contrast.mjs
+node storage/ui-testing/spinner.mjs
+node storage/ui-testing/shell-alignment.mjs
+node tests/field-focus-browser.mjs --standalone
+```
+
+Smoke memakai `curl.exe --noproxy '*' -sS --max-time 5 -I -o NUL -w '%{http_code}'` untuk 20 URL vhost aplikasi dan lima path melalui masing-masing port default localhost.
+
+### Review manual Phase 05.4
+
+1. Masuk dengan akun administrator lokal dan buka **Data Master → Jasa Servis** melalui sidebar atau Menu. Periksa ringkasan, tampilan tabel/kartu, serta tema terang dan gelap. [Data Jasa Servis](http://total-motor-service-2.test/jasa-servis)
+2. Pada daftar berisi data, ketik nama, ubah filter status, pindah halaman bila tersedia, lalu gunakan **Reset Filter**. Buka menu Aksi dan modal Detail. Periksa fokus menggunakan Tab dan Escape.
+3. Untuk review mutasi dengan data dummy, jalankan runner `--service-items --browser` pada skema uji. Periksa tambah, edit nama dan tarif, aktivasi, penonaktifan, serta penghapusan jasa yang bebas referensi.
+
+Perangkat fisik, pembaca layar dan browser selain Chrome belum diuji. Jalur pemilihan dan validasi jasa aktif pada penyimpanan POS menunggu Phase 07.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

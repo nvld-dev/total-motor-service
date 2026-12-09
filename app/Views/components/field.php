@@ -30,7 +30,9 @@ $invalidAttribute = isset($error) ? ' aria-invalid="true" aria-describedby="' . 
             <input id="<?= View::e($id) ?>" name="<?= View::e($name ?? $id) ?>" type="<?= View::e($type === 'currency' ? 'text' : $type) ?>"
                 value="<?= View::e($value) ?>" placeholder="<?= View::e($placeholder ?? '') ?>"
                 <?= isset($autocomplete) ? 'autocomplete="' . View::e($autocomplete) . '"' : '' ?>
-                <?= $type === 'currency' ? 'inputmode="numeric" pattern="[0-9]*"' : '' ?>
+                <?php if ($type === 'currency'): ?>
+                    <?= !empty($allowFraction) ? 'inputmode="decimal"' : 'inputmode="numeric" pattern="[0-9]*"' ?>
+                <?php endif; ?>
                 <?= $disabledAttribute . $requiredAttribute . $invalidAttribute ?>>
             <?php if (!empty($passwordToggle)): ?>
                 <button type="button" class="button button--icon password-toggle" data-password-toggle

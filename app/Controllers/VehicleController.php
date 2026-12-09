@@ -54,7 +54,7 @@ final class VehicleController
             'appName' => $this->appName,
             'navigation' => require dirname(__DIR__, 2) . '/config/navigation.php',
             'active' => 'kendaraan',
-            'navigationUrls' => ['dashboard' => '/dashboard', 'pelanggan' => '/pelanggan', 'kendaraan' => '/kendaraan', 'suku-cadang' => '/suku-cadang'],
+            'navigationUrls' => ['dashboard' => '/dashboard', 'pelanggan' => '/pelanggan', 'kendaraan' => '/kendaraan', 'suku-cadang' => '/suku-cadang', 'jasa-servis' => '/jasa-servis'],
             'page' => 'pages/vehicles',
             'script' => '/assets/js/vehicles.js',
             'pageData' => ['listing' => $listing, 'maximumYear' => VehicleService::maximumYear()],
