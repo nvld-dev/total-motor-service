@@ -1,0 +1,22 @@
+# Roadmap pengembangan
+
+Urutan ini memecah tahap fondasi pada PRD §9 menjadi beberapa phase. Acuan penerimaan tetap [PRD](PRD.md) dan [DESIGN](DESIGN.md). Selesaikan dan uji phase aktif, catat hasilnya, lalu tinjau bersama pengguna sebelum pindah phase. Status aktual ada di [PROGRESS](PROGRESS.md).
+
+| Phase | Tahap | Kriteria keluar |
+|---|---|---|
+| 00 | Finalisasi PRD | Baseline kebutuhan dan keputusan bisnis disetujui. Keputusan terbuka dicatat dengan phase penanggung jawab. |
+| 01 | Project Setup | Fondasi PHP, struktur modular, batas DocumentRoot, Git dan dokumentasi tersedia. Uji CLI, lint, struktur, dan smoke HTTP di lingkungan yang tersedia dicatat. |
+| 02 | Database MySQL | Baseline divalidasi pada MySQL target. Migrasi, koneksi PDO dan fixture dummy diuji pada basis data terisolasi. Temuan D09 dicatat. |
+| 03 | Design System & Layout | Token, komponen dan shell reusable sesuai DESIGN. Responsive, light/dark, fokus, dan state utama diuji. |
+| 04 | Authentication & Security | Login/logout administrator, sesi, penjagaan rute, dan CSRF lulus uji, termasuk akses tanpa sesi. |
+| 05 | Master Data | Pelanggan, kendaraan, sparepart, dan jasa mendukung pengelolaan aman tanpa merusak histori. |
+| 06 | Inventory, FIFO & Pricing | Mutasi, batch, FIFO dan riwayat harga lulus uji saldo, HPP, dan konkurensi. |
+| 07 | Transaction & POS | Servis/retail, snapshot, diskon, status dan alokasi penggunaan/penyerahan lulus uji konsistensi. |
+| 08 | Payment, Refund & Receipt | Pembayaran bertahap, pembatalan, pengembalian/refund, dan preview/cetak nota 58 mm divalidasi. |
+| 09 | Service History & Scheduling | Riwayat servis dan aturan perhitungan, supersesi, serta penonaktifan jadwal tervalidasi. |
+| 10 | WhatsApp Reminder | H-7 sampai lewat jadwal, preview wa.me, konfirmasi manual, dan histori lulus uji. |
+| 11 | Finance & Reports | Pengeluaran, laporan transaksi/persediaan/keuangan, dan angka cutoff historis dapat direkonsiliasi. |
+| 12 | Dashboard Integration | Agregasi dashboard sesuai data sumber dan periode. Tautan perhatian operasional berfungsi. |
+| 13 | Testing & Bug Fixing | Uji penerimaan dan regresi lintas modul, keamanan, responsive, cetak, dan backup/restore pada lingkungan yang relevan tercatat. |
+| 14 | Deployment | D10 terverifikasi. Konfigurasi, backup, akses, HTTPS, dan smoke test lingkungan target tervalidasi. |
+| 15 | Dokumentasi Implementasi KP | Dokumen dan bukti pengujian konsisten dengan implementasi aktual serta membedakan rancangan, data dummy, dan hasil aktual. |

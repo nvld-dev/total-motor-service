@@ -1,0 +1,3 @@
+# Deny access through Laragon's shared DocumentRoot.
+# The dedicated virtual host grants access only to its public/ DocumentRoot.
+Require all denied

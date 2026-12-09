@@ -1,0 +1,71 @@
+# Total Motor Service 2
+
+Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.1 dan spesifikasi desain menjadi acuan pengembangan. Phase 01 menyediakan fondasi aplikasi dan halaman penyiapan untuk memeriksa runtime.
+
+## Menjalankan di Laragon
+
+1. Gunakan workspace `C:\laragon\www\total-motor-service-2`. Jalankan Apache dari Laragon dan gunakan PHP 8.3.37 NTS. MySQL 8.0.30 disiapkan untuk Phase 02.
+2. Jalankan pemeriksaan dengan executable PHP yang ditetapkan. PATH terminal pada saat audit masih mengarah ke PHP 8.1.
+
+   ```powershell
+   Set-Location 'C:\laragon\www\total-motor-service-2'
+   $tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+   & $tmsPhp -v
+   & $tmsPhp tests/environment.php
+   ```
+
+3. Buka `http://total-motor-service-2.test/`. Vhost Laragon yang terpasang saat Phase 01 sudah memakai `public/`. Halaman penyiapan seharusnya tampil dengan stylesheet diagnostik.
+
+`APP_ENV` bersifat opsional. Jika dibutuhkan, salin `.env.example` ke `.env` dari root dan pilih `local`, `test`, atau `production`. Gunakan sintaks INI `KEY=value`. Variabel proses `APP_ENV` mengungguli file `.env`, dan nilai default adalah `production`. Zona waktu WIB, bahasa Indonesia, dan mata uang IDR ditetapkan di `config/app.php`. Error ditampilkan secara generik dan metadata error PHP dicatat ke `storage/logs/app.log` setelah bootstrap. Pastikan akun yang menjalankan PHP dapat menulis ke `storage/logs/`.
+
+Untuk pengembangan lokal saat Apache berhenti, jalankan server bawaan PHP dari root proyek, lalu buka `http://127.0.0.1:8000/`.
+
+```powershell
+& $tmsPhp -S 127.0.0.1:8000 -t public
+```
+
+## DocumentRoot dan perlindungan localhost
+
+`localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.
+
+Contoh vhost untuk instalasi Laragon lain, bila perlu disiapkan dengan persetujuan pengguna. Gunakan satu definisi aktif untuk nama host ini dan verifikasi resolusi lokalnya ke loopback.
+
+```apache
+<VirtualHost *:80>
+    ServerName total-motor-service-2.test
+    DocumentRoot "C:/laragon/www/total-motor-service-2/public"
+
+    <Directory "C:/laragon/www/total-motor-service-2/public">
+        AllowOverride All
+        Require all granted
+    </Directory>
+</VirtualHost>
+```
+
+Pada default vhost port 80, `AllowOverride All` untuk `C:/laragon/www` membuat aturan penolakan root berlaku. Apache target juga mendengarkan HTTP biasa pada port 443 dengan `AllowOverride None`. Untuk menutup jalur tersebut, aturan berikut telah dipasang di konteks server utama, di luar blok `<VirtualHost>`, dalam `C:\laragon\etc\apache2\sites-enabled\total-motor-service-2-access.conf`. Aturan berlaku pada direktori proyek, sedangkan vhost khusus di atas memiliki grant eksplisit untuk `public/`.
+
+```apache
+<Directory "C:/laragon/www/total-motor-service-2">
+    Require all denied
+</Directory>
+```
+
+Jika aturan dipasang ulang dengan persetujuan pengguna, cadangkan konfigurasi Apache terkait, periksa sintaks dengan `httpd.exe -t`, lalu muat ulang Apache. Untuk Apache yang dijalankan sebagai proses Laragon, gunakan kontrol Apache di Laragon bila perintah restart service Windows tidak tersedia. Ulangi uji vhost serta jalur `localhost` pada kedua port.
+
+```powershell
+curl.exe --noproxy '*' -I http://total-motor-service-2.test/
+curl.exe --noproxy '*' -I http://total-motor-service-2.test/assets/css/setup.css
+curl.exe --noproxy '*' -I http://localhost/total-motor-service-2/public/
+curl.exe --noproxy '*' -I http://localhost/total-motor-service-2/docs/PRD.md
+curl.exe --noproxy '*' -I http://localhost:443/total-motor-service-2/docs/PRD.md
+```
+
+Hasil yang diharapkan adalah `200` pada halaman dan CSS vhost khusus serta `403` pada URL dengan prefiks proyek di `localhost`. Gunakan HTTP untuk lingkungan ini. Pemeriksaan HTTPS pada Phase 01 menghasilkan kegagalan handshake karena listener 443 tidak memakai TLS.
+
+## Dokumen proyek
+
+- [PRD](docs/PRD.md) dan [DESIGN](docs/DESIGN.md) memuat kebutuhan, aturan bisnis, serta spesifikasi UI/UX.
+- [DATABASE](docs/DATABASE.md) mendokumentasikan baseline 15 tabel sebelum validasi skema Phase 02.
+- [ROADMAP](docs/ROADMAP.md) dan [PROGRESS](docs/PROGRESS.md) memuat urutan phase dan progres aktual.
+- [TESTING](docs/TESTING.md) dan [DECISIONS](docs/DECISIONS.md) menyimpan bukti pengujian, kendala, serta keputusan.
+- [AGENTS](AGENTS.md) memuat instruksi kerja pengembangan modular.
