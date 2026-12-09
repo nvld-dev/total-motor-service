@@ -24,6 +24,36 @@ Untuk pengembangan lokal saat Apache berhenti, jalankan server bawaan PHP dari r
 & $tmsPhp -S 127.0.0.1:8000 -t public
 ```
 
+## Aset frontend dan UI Component Showcase
+
+Jalankan dari root proyek. Versi yang diuji adalah Node.js 24.18.0 dan npm 12.0.2.
+
+```powershell
+node --version
+npm.cmd --version
+npm.cmd ci
+npm.cmd run dev
+# Hentikan watcher dengan Ctrl+C, lalu jalankan build yang akan disimpan.
+npm.cmd run build
+npm.cmd run check:js
+```
+
+Build memakai Tailwind CSS dan CLI 4.3.2, Fontsource Poppins 5.3.1, serta Lucide Static 1.89.0. Versi dipatok di `package.json` dan `package-lock.json`. Sumber token dan style berada di `frontend/app.css`. `frontend/build-assets.mjs` menyalin empat bobot Poppins Latin, merakit sprite ikon dan favicon dari Lucide, serta menyalin lisensi dari paket sumber. Untuk menambah ikon, masukkan nama filenya ke daftar ikon build, lalu render dengan `View::icon()`.
+
+Simpan hasil `npm.cmd run build` di Git bersama perubahan sumber. PHP dapat menyajikan CSS, font, ikon, dan ES modules langsung dari `public/assets/`. `node_modules`, sumber build, dan konfigurasi npm berada di luar DocumentRoot. [Tailwind CLI](https://tailwindcss.com/docs/installation/tailwind-cli) · [Fontsource Poppins](https://fontsource.org/fonts/poppins/use)
+
+Atur `APP_ENV=local` di `.env` untuk membuka [UI Component Showcase](http://total-motor-service-2.test/dev/ui). Rute ini hanya tersedia pada mode `local` dan memakai data dummy. Jika memakai server PHP bawaan dari instruksi di atas, buka `http://127.0.0.1:8000/dev/ui`.
+
+| Bagian | Penggunaan |
+|---|---|
+| `app/Views/layouts/` | Controller merender `layouts/base` melalui `App\Helpers\View::render()`. Berikan judul, judul ringkas opsional, aplikasi, konfigurasi navigasi, menu aktif, URL modul yang tersedia, template halaman, dan data halaman. |
+| `app/Views/partials/` | Shell memuat wordmark, sidebar, topbar, navigasi bawah, drawer, placeholder modul, dan flash. Susunan menu bersumber dari `config/navigation.php`. |
+| `app/Views/components/` | Gunakan `button`, `field`, dan `choice` untuk input dan aksi. Gunakan `kpi`, `table`, `record-card`, `badge`, `filter-bar`, dan `pagination` untuk data. |
+| `app/Views/components/` | Gunakan `data-state`, `alert`, `dialog`, `confirmation`, `dropdown`, `tooltip`, dan `toast-region` untuk kondisi dan umpan balik. |
+| `public/assets/js/` | `preferences.js` menetapkan tema sebelum CSS dimuat. `app.js` menyambungkan toast dan tooltip, `overlays.js` menangani dialog/drawer/dropdown, dan `showcase.js` berisi perilaku demo. |
+
+Ikuti contoh di `app/Views/pages/showcase.php` untuk bentuk data komponen. Escape nilai yang dirender dengan `View::e()`. Isi `body` dialog dengan markup yang dibentuk template PHP dan escape nilai dinamis sebelum memasukkannya. Hubungkan tombol ke dialog melalui `data-open-dialog` berisi ID dialog. Untuk toast, gunakan `data-toast` dengan nilai `success` atau `error` dan isi `data-message`. Komponen tabel, filter, dan paginasi menerima data dari modul pemanggil. Filter dan paginasi klien di showcase bekerja pada fixture.
+
 ## Database lokal dan pengujian
 
 Salin `.env.example` ke `.env` bila konfigurasi lokal belum tersedia. Isi `DB_USER` dan `DB_PASSWORD` untuk skema `total_motor_service_2`. Untuk `APP_ENV=test`, isi `DB_TEST_USER` dan `DB_TEST_PASSWORD` secara terpisah untuk `total_motor_service_2_test`. Masing-masing profil memiliki `HOST`, `PORT`, dan `NAME`. Variabel proses mengungguli `.env`. Gunakan variabel proses bila kredensial memerlukan karakter yang sulit direpresentasikan dengan format INI. Simpan `.env` di root privat proyek.

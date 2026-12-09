@@ -7,7 +7,8 @@
 | 00 — Finalisasi PRD | Baseline PRD v1.1 disetujui. D09 (validasi database) dan D10 (identitas/praktik bengkel) tercatat terbuka. |
 | 01 — Project Setup | Selesai untuk lingkungan lokal dan siap ditinjau. Fondasi dan dokumentasi tersedia, pemeriksaan lokal lulus, dan akses langsung melalui HTTP port 80/443 diblokir. TLS lokal belum dikonfigurasi. |
 | 02 — Database MySQL | Selesai untuk cakupan database lokal dan siap ditinjau. Koneksi PDO, migrasi, seeder, DBML, constraint, fixture FIFO, locking dan regresi HTTP lulus. |
-| 03–15 | Belum dimulai. |
+| 03 — Design System & Layout | Siap review pengguna. Build lokal, regresi Phase 01–02, smoke HTTP, dan uji Chrome pada empat ukuran acuan lulus. Pemeriksaan perangkat fisik dan pembaca layar direkomendasikan saat review. |
+| 04–15 | Belum dimulai. |
 
 ## Audit awal Phase 01
 
@@ -35,3 +36,10 @@ Checkpoint Phase 01 tersimpan di commit lokal `c7447da`.
 - ERD dan kamus fisik siap dipakai sebagai sumber BAB IV laporan KP. Artefak Gambar 4.14 terdahulu belum tersedia untuk perbandingan langsung. [Skema dan dampak KP](DATABASE.md)
 
 D09 tuntas untuk fondasi skema. Uji aturan lintas tabel pada jalur aplikasi, idempotensi request, dan konkurensi alokasi akhir mengikuti modul penggunaannya. D10 tetap menunggu verifikasi sebelum deployment. [Keputusan](DECISIONS.md) · [Roadmap](ROADMAP.md)
+
+## Perubahan Phase 03
+
+- Terapkan token Automotive Industrial, Poppins lokal, Lucide lokal, CSS hasil build Tailwind, serta preferensi tema dan sidebar yang persisten.
+- Buat layout PHP, navigasi terpusat, sidebar, topbar, drawer, navigasi bawah, dan komponen reusable untuk formulir, data, status, dialog, serta umpan balik.
+- Sediakan `/dev/ui` pada `APP_ENV=local` dengan data dummy, filter/paginasi klien, dan placeholder modul. Halaman penyiapan tetap tersedia di `/`.
+- Uji Chrome pada 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844, keduanya dalam light/dark. Smoke HTTP, lint, build, dan pengujian MySQL terisolasi lulus. [Bukti pengujian dan skenario review manual](TESTING.md)

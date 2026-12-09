@@ -209,13 +209,55 @@ foreach ($tmsPath in $tmsPaths) {
 }
 ```
 
+## Phase 03 — Design System & Layout
+
+Pengujian pada 9 Desember 2026 (WIB) memakai PHP 8.3.37 NTS dan MySQL 8.0.30 di Laragon, Node.js 24.18.0, npm 12.0.2, Playwright Core 1.65.2, dan Chrome 158.0.8127.108.
+
+| ID | Pemeriksaan | Hasil aktual |
+|---|---|---|
+| UI01 | `node --version`, `npm.cmd --version`, `npm.cmd ci --no-audit --no-fund --cache storage/npm-cache --fetch-retries=0`, dan `npm.cmd ls --depth=0` | Lulus. Instalasi dari lockfile menambahkan 35 paket. npm memblokir skrip instalasi opsional `@parcel/watcher`. Aset berhasil dibangun dengan paket biner yang terpasang. Versi langsung adalah Tailwind CSS dan CLI 4.3.2, Poppins 5.3.1, dan Lucide Static 1.89.0. |
+| UI02 | `npm.cmd run build`, `npm.cmd run check:js`, lint PHP, dan `tests/environment.php` | Lulus. Build menghasilkan CSS minified dan aset lokal. Semua berkas JavaScript aplikasi, 47 berkas PHP, dan 8 pemeriksaan environment lulus. `npm.cmd run dev` mencapai startup CLI. Mode watch kontinu belum diuji pada terminal interaktif. |
+| UI03 | `APP_ENV=test`, `tests/database.php`, dan `database/migrate.php --verify` | Lulus. Constraint, snapshot, FIFO, locking dan rollback lulus pada `total_motor_service_2_test`. Verifikasi melaporkan `baru 0 \| sudah sesuai 15`. |
+| UI04 | Smoke HTTP di vhost Laragon | GET `/`, `/dev/ui`, versi dengan trailing slash/query, CSS setup dan app, empat modul/script JS, empat font, sprite, serta favicon menghasilkan 200. POST showcase menghasilkan 405. |
+| UI05 | Loopback server PHP port 18303 dan proteksi direktori internal | Mode `production` dan `test` memberi 200 untuk setup dan 404 untuk showcase, trailing slash, serta `/index.php/dev/ui`. Vhost Laragon memberi 403 untuk `.env` dan 404 untuk file privat yang diuji. Akses lewat prefiks proyek pada default `localhost` port 80 dan 443 memberi 403. |
+| UI06 | Chrome headless, viewport 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 | Keempat ukuran lulus. Tema sistem, toggle, reload, Poppins/Lucide, skip link, fokus, modal/Escape/validasi, konfirmasi, dropdown, toast, filter/paginasi dan empty state diperiksa. Sidebar 256/72 px, tooltip, dan persistensi lulus di desktop/laptop. Drawer dan fokus bertingkat, navigasi bawah, peralihan ke kartu pada 390 px, serta jarak konten terakhir lulus pada tablet/mobile. Tidak ada overflow horizontal, request gagal, error konsol atau JavaScript pada rangkaian akhir. |
+| UI07 | Kontras token, reduced motion, dan lebar tambahan 320 px | Lulus. Nilai minimum dari 12 pasangan teks/latar adalah 4,83:1 pada kedua tema. Chrome menerapkan satu iterasi animasi pada emulasi reduced motion. Halaman dan panel notifikasi berada dalam viewport 320 px. |
+| UI08 | Tinjauan tangkapan layar dan pemeriksaan manual perangkat | Tangkapan layar kedua tema tersedia secara lokal di `storage/ui-testing/` dan ditinjau pada viewport desktop, laptop, tablet, dan mobile. Perangkat fisik, safe area perangkat berponi, date picker native lintas browser, dan pembaca layar belum diuji. |
+
+Perintah CLI dan HTTP yang dipakai untuk verifikasi utama
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+rg --files -g '*.php' -g '!node_modules/**' -g '!storage/**' | ForEach-Object { & $tmsPhp -l $_ }
+& $tmsPhp tests/environment.php
+$env:APP_ENV = 'test'
+& $tmsPhp tests/database.php
+& $tmsPhp database/migrate.php --verify
+Remove-Item Env:APP_ENV
+
+curl.exe --noproxy '*' -sS -o NUL -w '%{http_code}' http://total-motor-service-2.test/dev/ui
+curl.exe --noproxy '*' -sS -X POST -o NUL -w '%{http_code}' http://total-motor-service-2.test/dev/ui
+curl.exe --noproxy '*' -sS -o NUL -w '%{http_code}' http://localhost:443/total-motor-service-2/frontend/app.css
+node storage/ui-testing/phase03.mjs
+node storage/ui-testing/contrast.mjs
+```
+
+Skrip browser dan tangkapan layar merupakan artefak lokal di `storage/ui-testing/`. npm memasang Playwright Core di direktori tersebut untuk mengendalikan Chrome yang sudah terpasang. Uji mode produksi memakai environment proses server PHP loopback agar konfigurasi Apache dan `.env` lokal tetap dapat dipakai selama pengujian.
+
+### Review manual Phase 03
+
+1. Buka `http://total-motor-service-2.test/dev/ui` pada perangkat fisik dengan `APP_ENV=local`. Ulangi di kedua tema dan muat ulang untuk memeriksa persistensi.
+2. Pada perangkat berponi, putar layar dan gulir hingga **Kondisi Data**. Periksa jarak topbar, navigasi bawah, posisi toast, dan keyboard saat fokus pada input.
+3. Buka drawer, pilih placeholder modul, tutup dialog, lalu tutup drawer. Coba tanggal di browser target dan amati keterbacaan kontrol asli perangkat.
+4. Dengan pembaca layar, periksa nama tautan dan tombol ikon, fokus awal/kembali pada dialog, pembacaan kesalahan formulir, ringkasan paginasi, dan pengumuman toast.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.
 
 | Phase | Fokus verifikasi |
 |---|---|
-| 03–04 | Alur responsive/tema/fokus/aksesibilitas, login dan logout, timeout/akses sesi, CSRF, SQL injection dan output escaping. |
+| 04 | Login dan logout, timeout dan akses sesi, CSRF, SQL injection, dan output escaping pada alur autentikasi. |
 | 05–08 | Validasi master serta histori, stok dan FIFO, jalur servis/retail, konkurensi/rollback, DP dan refund, nota dan cetak 58 mm. |
 | 09–12 | Clamp kalender, H-7 dan overdue, pindah pemilik, konfirmasi WhatsApp, laporan historis, rekonsiliasi kas/HPP/piutang, dan sumber angka dashboard. |
 | 13–15 | Regresi dan penerimaan PRD U01–U30, restore backup dummy, smoke deployment, validasi identitas resmi, dan kecocokan evidensi laporan KP dengan hasil aktual. |

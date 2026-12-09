@@ -1,0 +1,24 @@
+<?php
+declare(strict_types=1);
+
+use App\Helpers\View;
+
+$variant ??= 'primary';
+$type = ($type ?? 'button') === 'submit' ? 'submit' : 'button';
+$busy = $busy ?? false;
+?>
+<button type="<?= $type ?>" class="button button--<?= View::e($variant) ?>"
+    <?= ($disabled ?? false) || $busy ? 'disabled' : '' ?>
+    <?= !empty($autofocus) ? 'autofocus' : '' ?>
+    <?= $busy ? 'aria-busy="true"' : '' ?>
+    <?= $variant === 'icon' ? 'aria-label="' . View::e($label) . '"' : '' ?>
+    <?php foreach ($controls ?? [] as $key => $value): ?>
+        <?php if (preg_match('/\A[a-z][a-z0-9-]*\z/', $key)): ?>data-<?= $key ?>="<?= View::e($value) ?>"<?php endif; ?>
+    <?php endforeach; ?>>
+    <?php if ($busy): ?>
+        <span class="spinner"><?php View::icon('loader-circle', 17); ?></span>
+    <?php elseif (isset($icon)): ?>
+        <?php View::icon($icon, 17); ?>
+    <?php endif; ?>
+    <?php if ($variant !== 'icon'): ?><?= View::e($label) ?><?php endif; ?>
+</button>

@@ -1,0 +1,41 @@
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+
+const output = new URL('../public/assets/', import.meta.url);
+const dependencies = new URL('../node_modules/', import.meta.url);
+const icons = [
+    'bell', 'calendar-clock', 'car-front', 'chart-no-axes-column-increasing', 'check',
+    'chevron-down', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
+    'code-xml', 'history', 'house', 'inbox', 'info', 'layout-dashboard', 'loader-circle',
+    'log-out', 'menu', 'moon', 'package', 'panel-left', 'plus', 'receipt-text', 'rotate-ccw',
+    'search', 'sun', 'tags', 'trash-2', 'triangle-alert', 'users', 'wallet', 'warehouse',
+    'wrench', 'x',
+];
+
+const fonts = new URL('fonts/', output);
+const iconFolder = new URL('icons/', output);
+await Promise.all([mkdir(fonts, { recursive: true }), mkdir(iconFolder, { recursive: true })]);
+await Promise.all([400, 500, 600, 700].map((weight) => {
+    const filename = `poppins-latin-${weight}-normal.woff2`;
+    return copyFile(new URL('@fontsource/poppins/files/' + filename, dependencies), new URL(filename, fonts));
+}));
+
+const pathsByIcon = new Map(await Promise.all(icons.map(async (icon) => {
+    const svg = await readFile(new URL(`lucide-static/icons/${icon}.svg`, dependencies), 'utf8');
+    const paths = svg.slice(svg.indexOf('>', svg.indexOf('<svg')) + 1, svg.lastIndexOf('</svg>')).trim();
+    return [icon, paths.replace(/\r?\n\s*/g, '')];
+})));
+const symbols = [...pathsByIcon].map(([icon, paths]) => `  <symbol id="${icon}" viewBox="0 0 24 24">${paths}</symbol>`);
+const favicon = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">',
+    '  <rect width="32" height="32" rx="7" fill="#c2410c"/>',
+    '  <g transform="translate(4 4)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
+    '    ' + pathsByIcon.get('wrench'),
+    '  </g>',
+    '</svg>',
+].join('\n') + '\n';
+await Promise.all([
+    writeFile(new URL('lucide.svg', iconFolder), '<svg xmlns="http://www.w3.org/2000/svg">\n' + symbols.join('\n') + '\n</svg>\n'),
+    writeFile(new URL('favicon.svg', iconFolder), favicon),
+    copyFile(new URL('lucide-static/LICENSE', dependencies), new URL('LICENSE-lucide.txt', iconFolder)),
+    copyFile(new URL('@fontsource/poppins/LICENSE', dependencies), new URL('LICENSE-poppins.txt', fonts)),
+]);

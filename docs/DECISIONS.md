@@ -47,4 +47,14 @@ Rujukan resmi adalah [PRD v1.1 §11](PRD.md). Phase 01 tidak menetapkan perubaha
 | T10 | Koneksi PDO memakai konfigurasi sesuai environment, native prepared statements, exception mode, FK aktif, mode SQL ketat, charset utf8mb4, dan sesi WIB. Seeder hanya tersedia di local/test, mempertahankan username yang sudah ada, dan menerima rahasia admin dari proses. |
 | T11 | ERD pengganti untuk BAB IV bersumber dari DBML yang diselaraskan terhadap SQL aktual. Dokumentasi KP membedakan skema fisik, hasil fixture MySQL dan pengujian fitur aplikasi. Ketentuan D01–D08 dan spesifikasi desain tetap menjadi acuan fitur. |
 
+## Keputusan teknis Phase 03
+
+| ID | Keputusan dan dampak |
+|---|---|
+| T12 | Gunakan Tailwind CSS dan CLI 4.3.2, Poppins 5.3.1 melalui Fontsource, serta Lucide Static 1.89.0. Pin versi melalui lockfile dan simpan aset publik hasil build agar PHP dapat berjalan langsung dengan aset lokal. |
+| T13 | Layout PHP berbagi konfigurasi navigasi dan komponen. Sidebar desktop digunakan mulai 1024 px, tablet/mobile memakai drawer dan navigasi bawah, serta tabel beralih ke kartu pada 600 px ke bawah. Data dummy showcase dapat dipakai sebagai ilustrasi implementasi UI dalam laporan KP. |
+| T14 | Daftarkan `/dev/ui` melalui front controller dengan allowlist `APP_ENV=local`. Route hanya menerima GET dan HEAD. Notifikasi, akun, konfirmasi, dan menu bisnis adalah demonstrasi UI. |
+| T15 | Terapkan preferensi tema sebelum pemuatan CSS dan gunakan preferensi sistem sampai pengguna memilih tema. Simpan hanya nilai tema dan kondisi sidebar di localStorage. Gunakan dialog native untuk fokus, Escape, dan pemblokiran interaksi di latar. |
+| T16 | Badge Belum Bayar memakai varian danger dan label eksplisit. Label Dikonfirmasi Manual berfungsi sebagai contoh representasi konfirmasi pengiriman berdasarkan PRD. Komponen khusus modul pada DESIGN seperti combobox item, grafik, dan preview nota mengikuti phase pemakainya. |
+
 Catat setiap perubahan berikutnya beserta alasan, status persetujuan, dan dampaknya pada skema, UI, pengujian serta dokumen KP. Amandemen acuan yang disetujui memerlukan persetujuan pengguna.
