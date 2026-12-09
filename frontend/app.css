@@ -146,7 +146,8 @@
         display: grid; min-height: 100dvh; overflow: clip;
         background-color: var(--charcoal);
         background-image:
-            linear-gradient(180deg, rgb(9 9 11 / 55%), rgb(9 9 11 / 16%) 34%),
+            linear-gradient(90deg, rgb(9 9 11 / 7%), rgb(9 9 11 / 14%) 40%, rgb(9 9 11 / 54%) 76%, rgb(9 9 11 / 72%)),
+            linear-gradient(180deg, rgb(9 9 11 / 42%), transparent 20%),
             url('/assets/images/login-bg.webp');
         background-size: cover;
         background-position: 40% center;

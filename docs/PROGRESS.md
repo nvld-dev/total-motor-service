@@ -67,4 +67,4 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 
 ## Penyesuaian visual login
 
-- Gunakan gambar lokal `public/assets/images/login-bg.webp` sebagai latar layar penuh. Posisi fokus berbeda pada desktop dan ponsel. Overlay lebih pekat di area wordmark dan lebih ringan di bagian foto lainnya. [Hasil pengujian](TESTING.md#latar-foto-halaman-login)
+- Gunakan gambar lokal `public/assets/images/login-bg.webp` sebagai latar layar penuh. Posisi fokus berbeda pada desktop dan ponsel. Gradasi menggelapkan sisi kanan di sekitar form, sementara lapisan tipis di bagian atas menjaga keterbacaan wordmark. [Hasil pengujian](TESTING.md#latar-foto-halaman-login)

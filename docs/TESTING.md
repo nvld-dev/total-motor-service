@@ -394,6 +394,8 @@ Perangkat fisik dan pembaca layar belum diuji. Kata kunci pencarian dikirim dala
 
 Tangkapan layar tersedia di `storage/ui-testing/phase04/login-background/`. Perangkat fisik belum diuji pada perubahan ini.
 
+Penyesuaian gradasi horizontal lulus build Tailwind dan regresi `node tests/authentication.mjs --browser` pada kedelapan kombinasi viewport dan tema. Pemeriksaan visual pada 1440 × 1024 dan 390 × 844 menunjukkan foto tetap terlihat di kiri dan sisi kanan lebih gelap di sekitar form. Halaman login, CSS hasil build, dan WebP merespons HTTP 200 di Laragon.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.
