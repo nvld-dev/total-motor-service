@@ -244,6 +244,16 @@ node storage/ui-testing/contrast.mjs
 
 Skrip browser dan tangkapan layar merupakan artefak lokal di `storage/ui-testing/`. npm memasang Playwright Core di direktori tersebut untuk mengendalikan Chrome yang sudah terpasang. Uji mode produksi memakai environment proses server PHP loopback agar konfigurasi Apache dan `.env` lokal tetap dapat dipakai selama pengujian.
 
+### Perbaikan spinner Phase 03
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| `npm.cmd run build` dan `npm.cmd run check:js` | Lulus. CSS produksi berhasil dibangun ulang dan pemeriksaan sintaks JavaScript lulus. |
+| `node storage/ui-testing/spinner.mjs` | Lulus pada 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844, masing-masing dalam tema terang dan gelap. Browser memverifikasi rotasi 360° hanya pada SVG, warna token `#EA580C`, durasi 900 ms, serta pengulangan linear. Pengukuran pada tujuh titik waktu menunjukkan pusat ikon tetap sejajar dengan pusat pembungkus dan posisi serta ukuran kedua komponen tetap sama. Reduced motion menonaktifkan animasi pada kedua ikon. |
+| `node storage/ui-testing/phase03.mjs` dan `node storage/ui-testing/contrast.mjs` | Regresi showcase lulus pada empat viewport acuan. Pemeriksaan token teks/latar, reduced motion, dan dropdown notifikasi pada lebar 320 px juga lulus. |
+
+Skrip uji spinner dijalankan di Chrome headless dan disimpan sebagai artefak lokal di `storage/ui-testing/`.
+
 ### Review manual Phase 03
 
 1. Buka `http://total-motor-service-2.test/dev/ui` pada perangkat fisik dengan `APP_ENV=local`. Ulangi di kedua tema dan muat ulang untuk memeriksa persistensi.

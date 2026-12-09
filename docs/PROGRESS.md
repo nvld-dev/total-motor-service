@@ -43,3 +43,4 @@ D09 tuntas untuk fondasi skema. Uji aturan lintas tabel pada jalur aplikasi, ide
 - Buat layout PHP, navigasi terpusat, sidebar, topbar, drawer, navigasi bawah, dan komponen reusable untuk formulir, data, status, dialog, serta umpan balik.
 - Sediakan `/dev/ui` pada `APP_ENV=local` dengan data dummy, filter/paginasi klien, dan placeholder modul. Halaman penyiapan tetap tersedia di `/`.
 - Uji Chrome pada 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844, keduanya dalam light/dark. Smoke HTTP, lint, build, dan pengujian MySQL terisolasi lulus. [Bukti pengujian dan skenario review manual](TESTING.md)
+- Tindak lanjut review visual memperbaiki spinner pada loading state dan loading button. Ikon memakai token Automotive Orange dan berputar linear setiap 900 ms dengan pembungkus tetap diam. Ikon tampil statis saat reduced motion aktif. Build dan pengujian ulang Chrome lulus. [Bukti uji perbaikan](TESTING.md#perbaikan-spinner-phase-03)

@@ -253,7 +253,13 @@
     .button:is(.button--ghost, .button--secondary, .button--icon):hover { background: var(--hover); }
     .button--icon { width: var(--button-height); padding: 0; }
     .button:disabled { background: var(--disabled); color: var(--disabled-text); border-color: transparent; }
-    .spinner { display: inline-flex; animation: spin 1.05s linear infinite; }
+    .button .spinner { display: inline-flex; }
+    .spinner > .icon {
+        color: var(--brand);
+        transform-box: view-box;
+        transform-origin: center;
+        animation: spin 900ms linear infinite;
+    }
     @keyframes spin { to { transform: rotate(1turn); } }
 
     .form-grid, .filter-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -438,5 +444,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .spinner > .icon { animation: none; }
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
