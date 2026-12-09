@@ -1,6 +1,8 @@
-# Baseline database
+# Skema database
 
-Dokumentasi Phase 01 untuk [PRD v1.1 §5–6](PRD.md). Sumber yang tersedia memuat **15 tabel, 122 atribut, dan 22 relasi FK** berdasarkan hitung ulang daftar PRD. Ini merupakan rancangan untuk MySQL 8, InnoDB dan `utf8mb4`. Validasi DBML, skema MySQL, dan migrasi termasuk D09 di Phase 02.
+Audit sebelum migrasi mencocokkan daftar tabel, kolom, enum, constraint, indeks, dependensi, dan keputusan D01–D08 dengan PRD v1.1. Baseline dan skema aktual sama-sama memuat **15 tabel bisnis, 122 atribut, dan 22 foreign key**. Server target MySQL 8.0.30 memakai InnoDB dan `utf8mb4_0900_ai_ci` pada seluruh tabel. DDL menambahkan 15 primary key, 6 unique key sesuai PRD, 23 CHECK aktif, dan 35 indeks sekunder termasuk unique key. [PRD v1.1 §5–6](PRD.md) · [SQL migrasi](../database/migrations/001_baseline.sql) · [DBML](../database/schema.dbml) · [Bukti pengujian](TESTING.md)
+
+Urutan migrasi fisik adalah `users`, `pelanggan`, `kendaraan`, `sparepart`, `jasa`, `transaksi`, `transaksi_detail`, `persediaan`, `jadwal_servis`, `pembayaran`, `pengeluaran`, `riwayat_pengingat`, `riwayat_harga`, `batch_stok`, dan `alokasi_stok`. Relasi mandiri `alokasi_stok.id_alokasi_asal` dibuat bersama tabel.
 
 ## Kamus tabel
 
@@ -81,16 +83,36 @@ Relasi N:1 wajib kecuali ditandai opsional. `0..1` menunjukkan maksimum satu bar
 | `pembayaran.jenis` | `pembayaran`, `refund` |
 | `riwayat_harga.jenis` | `beli`, `jual` |
 
-- `UNIQUE` untuk `users.username`, `sparepart.kode_sparepart`, `kendaraan.no_polisi`, `transaksi.no_nota`, `jadwal_servis.id_transaksi`, dan `batch_stok.id_persediaan`. Gunakan `RESTRICT` pada FK historis dan verifikasi indeks FK serta filter tanggal/status untuk query aktual.
+- `UNIQUE` berlaku untuk `users.username`, `sparepart.kode_sparepart`, `kendaraan.no_polisi`, `transaksi.no_nota`, `jadwal_servis.id_transaksi`, dan `batch_stok.id_persediaan`. Kolasi `utf8mb4_0900_ai_ci` membuat perbandingan kode, nomor polisi, dan username tidak peka kapitalisasi.
+- Semua relasi menghalangi penghapusan atau perubahan PK induk yang masih direferensikan. FK yang berbagi kolom dengan CHECK memakai aksi bawaan `NO ACTION`, yang untuk InnoDB setara dengan `RESTRICT`. FK lain memakai `ON DELETE RESTRICT`. [Rujukan MySQL tentang foreign key](https://dev.mysql.com/doc/refman/8.0/en/create-table-foreign-keys.html) · [Rujukan MySQL tentang CHECK](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html)
 - Default `0` untuk `stok`, `nilai_diskon`, `diskon`, `refund_disepakati`, `kembalian`, dan `total_hpp`. Default status `proses`, `belum_bayar`, dan `aktif` sesuai domain.
-- Kolom opsional yang disebutkan PRD mencakup alamat, tahun kendaraan, kategori sparepart, harga beli mutasi, tanggal selesai/batal, snapshot pelanggan/nopol bila tidak ada, tipe diskon, alasan/keterangan, dan uang diterima. Daftar lengkap `NULL`/`NOT NULL` perlu dicocokkan dengan DBML yang dirujuk PRD.
-- `sumber_mutasi` wajib. `metode_pembayaran` nullable dan wajib saat pembelian. `stok_awal`/`pembelian` dipetakan ke `masuk`, `transaksi`/`pengeluaran_manual` ke `keluar`, dan `pengembalian` ke jenis yang sama. Hanya pembelian stok memengaruhi kas keluar persediaan.
+- Kolom nullable adalah `pelanggan.alamat`, `kendaraan.tahun`, `sparepart.kategori`, FK opsional pada tabel relasi di atas, `persediaan.harga_beli`, `persediaan.metode_pembayaran`, `transaksi.tanggal_selesai`, `transaksi.nama_pelanggan`, `transaksi.no_polisi`, `transaksi.tipe_diskon`, `transaksi.alasan_batal`, `transaksi.tanggal_batal`, `pembayaran.uang_diterima`, dan semua kolom `keterangan`. Kolom lainnya `NOT NULL`. MySQL menyimpan `BOOLEAN` sebagai `tinyint(1)`.
+- `sumber_mutasi` wajib. Metode pembayaran persediaan hanya diisi saat pembelian. Mutasi masuk mewajibkan harga beli aktual dan penggunaan transaksi mewajibkan referensi ke detail. Hanya pembelian stok memengaruhi kas keluar persediaan.
+- Indeks mendukung penelusuran FK, riwayat kendaraan, status dan tanggal transaksi, mutasi per SKU dan tanggal, pembayaran, status dan jatuh tempo jadwal, serta urutan batch. Penilaian rencana query dengan volume produksi mengikuti modul pemakai.
 
-## Integritas yang harus diuji
+| Sumber mutasi | Jenis | Metode pembayaran | Kas keluar stok |
+|---|---|---|---|
+| `stok_awal` | `masuk` | Kosong | Tidak |
+| `pembelian` | `masuk` | Tunai atau transfer | Ya |
+| `transaksi` | `keluar` | Kosong | Tidak |
+| `pengeluaran_manual` | `keluar` | Kosong | Tidak |
+| `pengembalian` | `pengembalian` | Kosong | Tidak |
 
-- Stok master sama dengan jumlah sisa batch. Qty positif, harga dan stok tidak negatif, sisa batch berada dalam rentang awal. Mutasi masuk menghasilkan batch; alokasi FIFO keluar/pengembalian merekonsiliasi qty mutasi, SKU, dan HPP. Pengembalian menunjuk alokasi keluar asal, pada batch asal, tanpa melebihi qty yang pernah keluar.
-- Detail item memiliki tepat satu FK sesuai tipe; HPP jasa nol. Simpan snapshot nama, nopol, harga dan HPP historis. Perubahan harga atau pemilik mengikuti batasan PRD.
-- Kunci baris terkait untuk alokasi, pengembalian, pembayaran, refund, penyelesaian transaksi, dan pembentukan jadwal aktif. Uji rollback, konkurensi, nomor nota unik, pencegahan pemrosesan ganda, dan maksimum satu jadwal aktif per kendaraan. Pemindahan pemilik dan penonaktifan jadwal lama bersifat atomik.
-- Bedakan waktu transaksi, penyelesaian, pembatalan, mutasi, pembayaran/refund dan pengeluaran. Rekonstruksi posisi historis sampai cutoff WIB dari kejadian yang relevan.
+## Integritas data
 
-DBML/ERD Gambar 4.14 yang dirujuk PRD belum tersedia di workspace. Cocokkan artefak sumber bila tersedia dan selesaikan detail fisik seperti nullability lengkap, collation, indeks, dan pembagian constraint MySQL/validasi aplikasi di Phase 02. Catat dan ajukan setiap kebutuhan perubahan terhadap daftar kolom, relasi, atau aturan bisnis sebelum mengunci skema.
+CHECK MySQL memvalidasi qty positif, harga dan stok nonnegatif, serta sisa batch pada rentang 0 sampai qty awal. CHECK juga mencocokkan tipe detail dengan tepat satu FK, mengharuskan HPP jasa nol, memvalidasi subtotal dan diskon baris, membatasi identitas servis/retail berdasarkan status yang tersimpan, serta memeriksa tanggal/status transaksi, kondisi pembatalan, sumber mutasi, interval jadwal, dan kembalian tunai.
+
+Invariant lintas tabel memerlukan transaksi database dan validasi service layer sesuai modul.
+
+| Keputusan | Tanggung jawab service layer |
+|---|---|
+| D01 — Pemakaian stok | Kunci transaksi dan SKU, periksa qty neto yang sudah dialokasikan, lalu kunci dan ambil batch tersedia tertua menurut `tanggal_masuk, id_batch`. Simpan mutasi, alokasi, perbarui sisa batch, saldo master, HPP detail dan status dalam satu transaksi. Stok masuk membuat batch dan qty neto alokasi harus cocok dengan mutasi, SKU dan detail. Pengulangan request wajib menghitung kembali sisa qty setelah lock diperoleh. |
+| D02 — Pembatalan dan refund | Kunci transaksi dan alokasi asal. Validasi transisi, qty kumulatif yang dapat kembali, batch/SKU/modal asal, dan batas pembayaran/refund neto. Pisahkan dana ditahan, biaya pembatalan, dan arus kas refund. |
+| D03 — Servis/retail | Validasi pemilik dan item sesuai jenis, minimal satu item, jumlah detail sesuai subtotal, dan status pembayaran sesuai pembayaran tercatat. Retail anonim lunas menyimpan header, item dan pelunasan secara atomik. |
+| D04–D05 — Jadwal dan pemilik | Jadwal berasal dari servis selesai. Kunci kendaraan untuk memastikan hanya satu jadwal aktif, pertahankan jadwal saat servis baru tanpa interval, dan nonaktifkan jadwal lama saat transfer pemilik. Pertahankan snapshot transaksi. |
+| D06 — Waktu dan nominal | Simpan `DATETIME` dalam WIB, hitung akhir bulan jadwal dan cutoff historis, lalu bulatkan nominal ke rupiah utuh dengan aritmetika integer/decimal. |
+| D07–D08 — Persediaan dan laporan | Rekonsiliasi saldo per batch dan HPP dengan mutasinya. Gunakan sumber pembelian untuk kas keluar stok dan pisahkan biaya operasional, persediaan nonpenjualan, pembatalan, serta posisi historis menurut waktu kejadian. |
+
+## Dampak pada ERD dan laporan KP
+
+File DBML yang dirujuk sebagai Gambar 4.14 dalam PRD belum tersedia. Phase 02 memakai baseline tekstual untuk menetapkan tipe fisik dan nullability, lalu memvalidasi DBML terhadap metadata server. Gunakan DBML sebagai sumber gambar ERD BAB IV dan SQL migrasi sebagai acuan tabel fisik. Kemukakan `persediaan.sumber_mutasi` dan `persediaan.metode_pembayaran` sebagai dua atribut yang sudah disetujui pada PRD v1.1. Angka FIFO dan hasil uji berasal dari fixture, sehingga keterangannya dalam laporan KP mengikuti lingkup pengujian database. [PRD v1.1](PRD.md) · [DBML](../database/schema.dbml) · [Hasil pengujian](TESTING.md)

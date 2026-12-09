@@ -4,7 +4,7 @@ Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total M
 
 ## Menjalankan di Laragon
 
-1. Gunakan workspace `C:\laragon\www\total-motor-service-2`. Jalankan Apache dari Laragon dan gunakan PHP 8.3.37 NTS. MySQL 8.0.30 disiapkan untuk Phase 02.
+1. Gunakan workspace `C:\laragon\www\total-motor-service-2`. Jalankan Apache dan MySQL 8.0.30 dari Laragon. Gunakan PHP 8.3.37 NTS.
 2. Jalankan pemeriksaan dengan executable PHP yang ditetapkan. PATH terminal pada saat audit masih mengarah ke PHP 8.1.
 
    ```powershell
@@ -23,6 +23,46 @@ Untuk pengembangan lokal saat Apache berhenti, jalankan server bawaan PHP dari r
 ```powershell
 & $tmsPhp -S 127.0.0.1:8000 -t public
 ```
+
+## Database lokal dan pengujian
+
+Salin `.env.example` ke `.env` bila konfigurasi lokal belum tersedia. Isi `DB_USER` dan `DB_PASSWORD` untuk skema `total_motor_service_2`. Untuk `APP_ENV=test`, isi `DB_TEST_USER` dan `DB_TEST_PASSWORD` secara terpisah untuk `total_motor_service_2_test`. Masing-masing profil memiliki `HOST`, `PORT`, dan `NAME`. Variabel proses mengungguli `.env`. Gunakan variabel proses bila kredensial memerlukan karakter yang sulit direpresentasikan dengan format INI. Simpan `.env` di root privat proyek.
+
+Jalankan dari root proyek menggunakan akun MySQL yang memiliki visibilitas metadata dan izin membuat skema serta tabel target.
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php
+& $tmsPhp database/migrate.php --verify
+
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php
+& $tmsPhp tests/database.php
+& $tmsPhp database/migrate.php --verify
+Remove-Item Env:APP_ENV
+```
+
+`database/migrate.php` membuat skema jika diperlukan, memeriksa semua tabel yang sudah ada, lalu menjalankan DDL untuk tabel yang belum ada. Berkas bernomor di `database/migrations/` berisi `CREATE TABLE` dalam urutan dependensi. Gunakan bentuk kanonik MySQL dari `SHOW CREATE TABLE` dan pisahkan setiap definisi dengan titik koma. Mode `--verify` memeriksa skema tanpa DDL. Jika DDL gagal sebagian, periksa kode MySQL dan tabel yang gagal, selesaikan penyebabnya, lalu jalankan ulang. Jika ada schema drift, bandingkan `SHOW CREATE TABLE` dengan SQL migrasi dan tinjau perbedaannya sebelum mengubah skema yang sudah ada. Eksekusi bersamaan dikoordinasikan lewat advisory lock MySQL.
+
+Untuk membuat administrator awal, tentukan username dan password sendiri di environment proses. Contoh ini menggunakan prompt password tersembunyi pada PowerShell. Seeder tersedia untuk `local` dan `test`, menyimpan hash, dan mempertahankan akun yang username-nya sudah ada.
+
+```powershell
+$env:APP_ENV = 'local'
+$env:ADMIN_USERNAME = Read-Host 'Username administrator'
+$tmsSecurePassword = Read-Host 'Password administrator (12–72 byte)' -AsSecureString
+$tmsPasswordBuffer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($tmsSecurePassword)
+try {
+    $env:ADMIN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($tmsPasswordBuffer)
+    & $tmsPhp database/seed-admin.php
+} finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($tmsPasswordBuffer)
+    $tmsSecurePassword.Dispose()
+    Remove-Item Env:ADMIN_PASSWORD, Env:ADMIN_USERNAME, Env:APP_ENV
+}
+```
+
+Fixture pengujian memakai data dummy yang di-rollback. Gunakan [SQL migrasi](database/migrations/001_baseline.sql) untuk DDL fisik dan [DBML](database/schema.dbml) untuk ERD.
 
 ## DocumentRoot dan perlindungan localhost
 
@@ -65,7 +105,7 @@ Hasil yang diharapkan adalah `200` pada halaman dan CSS vhost khusus serta `403`
 ## Dokumen proyek
 
 - [PRD](docs/PRD.md) dan [DESIGN](docs/DESIGN.md) memuat kebutuhan, aturan bisnis, serta spesifikasi UI/UX.
-- [DATABASE](docs/DATABASE.md) mendokumentasikan baseline 15 tabel sebelum validasi skema Phase 02.
+- [DATABASE](docs/DATABASE.md) mendokumentasikan skema MySQL aktual, batas constraint, dan desain transaksi lintas tabel.
 - [ROADMAP](docs/ROADMAP.md) dan [PROGRESS](docs/PROGRESS.md) memuat urutan phase dan progres aktual.
 - [TESTING](docs/TESTING.md) dan [DECISIONS](docs/DECISIONS.md) menyimpan bukti pengujian, kendala, serta keputusan.
 - [AGENTS](AGENTS.md) memuat instruksi kerja pengembangan modular.

@@ -138,13 +138,83 @@ foreach ($tmsUrl in @('https://localhost/total-motor-service-2/docs/PRD.md','htt
 - `.htaccess` proyek berlaku pada default vhost port 80. Untuk port 443, include proyek menolak akses pada server utama dengan `AllowOverride None`. Ulangi F15–F16 jika vhost, listener atau aturan akses Apache berubah. Panduan tersedia di [README](../README.md).
 - Koneksi database, parser DBML, migrasi, locking dan integritas data belum diuji pada Phase 01. F02 menguji driver dan F12 memeriksa versi biner. Validasi D09 mengikuti Phase 02 dan modul terkait.
 
+## Hasil aktual Phase 02
+
+Pengujian pada 9 Desember 2026 (WIB) memakai Windows/Laragon, PHP CLI 8.3.37 NTS, MySQL Community Server 8.0.30 pada port 3306, dan Apache 2.4.54. Data fixture berada di `total_motor_service_2_test`. `PASS` untuk skenario negatif berarti operasi ditolak sesuai hasil yang diharapkan.
+
+| ID | Hasil yang diharapkan | Hasil aktual dan batas uji | Status |
+|---|---|---|---|
+| DB01 | PHP target, PDO MySQL, dan fondasi valid | Lint 13 file PHP tanpa error. `tests/environment.php` 8/8 PASS. Koneksi PDO ke server aktual berhasil dengan native prepared statements, exception mode, sesi `+07:00`, utf8mb4, mode ketat dan FK aktif. | PASS |
+| DB02 | Kedua skema tersedia dan migrasi dapat diulang | Awalnya kedua skema belum tersedia. DDL dijalankan pertama kali di skema uji dan diterima untuk 15 tabel. Runner membangun skema lokal dari kosong dengan 15 tabel baru. Pengulangan di kedua skema menghasilkan 0 tabel baru dan 15 sudah sesuai. `--verify` juga exit 0 sesudah fixture dan perubahan penghitung auto-increment. | PASS |
+| DB03 | Skema yang berbeda ditolak sebelum penulisan | Salinan SQL dengan `users.username VARCHAR(51)` dibandingkan dengan skema uji aktual `VARCHAR(50)`. Runner keluar 1 dan melaporkan drift pada `users`. Runner asli memverifikasi ulang 15 tabel. Uji ini memakai salinan definisi tanpa mengubah skema aktual. | PASS |
+| DB04 | Baseline MySQL, DBML dan dokumentasi selaras | 15 tabel, 122 kolom, 15 PK, 6 UNIQUE, 22 FK internal, 23 CHECK aktif, dan 35 indeks sekunder. Seluruh tabel InnoDB, `utf8mb4_0900_ai_ci`. Parser `@dbml/core 13.1.1` cocok dengan metadata MySQL, termasuk tipe, default, nullability, enum, kolom indeks, ekspresi CHECK, dan aksi FK. Nama tabel/kolom dan pasangan FK juga cocok dengan PRD dan DATABASE.md. DBML dipakai untuk ERD. | PASS |
+| DB05 | UNIQUE, FK, NOT NULL, enum, dan CHECK menolak data invalid | Enam duplikasi ditolak `1062`. FK yang tidak tersedia ditolak `1452`, penghapusan induk bersejarah ditolak `1451`, NOT NULL ditolak `1048`, dan enum invalid ditolak `1265`. CHECK menolak qty invalid, stok negatif, sisa batch invalid, identitas transaksi/detail yang salah, diskon di luar rentang, kembalian transfer, dan sumber mutasi tidak konsisten dengan kode `3819`. Bukti per skenario dicetak oleh fixture. | PASS |
+| DB06 | Relasi model data menyimpan kasus yang valid | Dua kendaraan untuk satu pelanggan, servis campuran, retail lunas tanpa kendaraan, dua pembayaran senilai Rp240.000, refund parsial, pengembalian ke alokasi asal, serta jadwal dan riwayat pengingat berhasil disimpan. Snapshot nama/nopol, harga jual Rp80.000 dan HPP Rp160.000 bertahan saat pemilik dan harga master berubah. Ini uji penyimpanan data. | PASS |
+| DB07 | FIFO dan klasifikasi kas keluar dapat direkonsiliasi | Dua batch bertanggal sama dipilih menurut `id_batch`. Penjualan 3 unit menghasilkan omzet Rp240.000, HPP Rp160.000, laba kotor Rp80.000, dan sisa 4 unit bernilai Rp240.000. Rekonsiliasi menunjukkan qty yang belum dialokasikan kembali = 0. Kas keluar pembelian Rp300.000. Stok awal dan pengembalian memiliki sumber terpisah. | PASS |
+| DB08 | Transaksi mencegah perubahan parsial dan mendukung locking | Dua sesi menguji row lock pada batch. Sesi kedua gagal dengan `1205` setelah batas tunggu 1 detik. Rollback mengembalikan jumlah baris pada seluruh 15 tabel. Pengujian ini memverifikasi mekanisme InnoDB. | PASS |
+| DB09 | Seeder dapat diulang dan perintah aman untuk target lokal/uji | Fixture menyimpan hash yang lolos `password_verify()`. Seeder yang diulang mempertahankan akun dan hash. Migrasi, seeder, dan fixture menolak `APP_ENV=production`. Nama skema uji yang salah dan kredensial dummy tidak valid ditolak. Pesan kegagalan koneksi bebas username/password. Administrator lokal belum dibuat. | PASS |
+| DB10 | Halaman dan CSS tetap dilayani. Berkas internal tertutup | GET halaman dan CSS `200`, dan isi memuat penanda yang diharapkan. 27/27 pemeriksaan internal ditolak. Vhost memberi `403` pada .env dan delapan `404` untuk berkas lainnya. Akses lewat prefiks proyek di localhost port 80 dan 443 masing-masing 9/9 `403`. Port 443 diperiksa melalui HTTP sesuai konfigurasi Phase 01. | PASS |
+| DB11 | Bukti pengujian modul dan pemulihan DDL terpisah dari baseline | Injeksi kegagalan DDL parsial belum dijalankan. Pemulihan per tabel didukung oleh preflight dan eksekusi ulang, yang sudah diverifikasi pada skema yang cocok. Pengujian konkurensi alokasi, idempotensi request pada alur aplikasi, status pembayaran, pembatasan refund kumulatif, supersesi jadwal dan backup/restore mengikuti fase modul tersebut. | Belum dijalankan |
+
+### Perintah Phase 02
+
+Jalankan perintah inti dari root proyek dengan konfigurasi privat sebagaimana dijelaskan di README. Fixture mencetak **45/45 PASS** dengan exit `0`.
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+$tmsMysql = 'C:\laragon\bin\mysql\mysql-8.0.30-winx64\bin\mysql.exe'
+& $tmsPhp -v
+& $tmsMysql --no-defaults --version
+& $tmsPhp tests/environment.php
+rg --files --hidden -g '*.php' -g '!storage/**' | ForEach-Object { & $tmsPhp -l $_ }
+
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php
+& $tmsPhp database/migrate.php --verify
+
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php
+& $tmsPhp tests/database.php
+& $tmsPhp database/migrate.php --verify
+Remove-Item Env:APP_ENV
+```
+
+DB03 menjalankan salinan `database/migrate.php` sebagai `storage/drift-test.php` dengan direktori migrasi `storage/drift-migrations/` dan perubahan panjang username pada salinan DDL. Guard DB09 diuji dengan mengulangi command CLI pada `APP_ENV=production`, memakai `DB_TEST_NAME=total_motor_service_2` untuk uji isolasi, serta memakai kredensial dummy invalid pada profil uji. Tiap uji negatif keluar 1.
+
+DB04 memakai metadata `information_schema.COLUMNS`, `STATISTICS`, `TABLE_CONSTRAINTS`, `CHECK_CONSTRAINTS`, `KEY_COLUMN_USAGE` dan `REFERENTIAL_CONSTRAINTS`. Parser dan hasil export dipasang/disimpan di `storage/dbml-validation/`, di luar DocumentRoot dan Git. Bentuk parse minimum dapat diulang dengan perintah berikut. [Sintaks resmi DBML](https://dbml.dbdiagram.io/docs/)
+
+```powershell
+npm.cmd install --prefix storage/dbml-validation --no-save --ignore-scripts --no-audit --no-fund @dbml/core@13.1.1
+@'
+const fs = require('node:fs');
+const { Parser } = require('./storage/dbml-validation/node_modules/@dbml/core');
+const { tables, refs } = new Parser().parse(fs.readFileSync('database/schema.dbml', 'utf8'), 'dbmlv2').schemas[0];
+console.log(tables.length, tables.reduce((sum, table) => sum + table.fields.length, 0), refs.length);
+'@ | node.exe
+```
+
+DB10 memakai GET pada vhost khusus dan prefiks localhost. Pengecekan isi memakai penanda HTML `<h1>Penyiapan Proyek</h1>` dan selector `.brand{` di CSS. Isi respons internal diabaikan.
+
+```powershell
+$tmsOrigin = 'http://total-motor-service-2.test'
+foreach ($tmsPath in @('', 'assets/css/setup.css')) {
+    curl.exe --noproxy '*' -sS --max-time 5 -o NUL -w '%{http_code} %{url_effective}\n' "$tmsOrigin/$tmsPath"
+}
+$tmsPaths = @('.env', 'config/app.php', 'config/database.php', 'docs/PRD.md', 'database/migrations/001_baseline.sql', 'database/schema.dbml', 'database/seed-admin.php', 'storage/logs/app.log', 'tests/database.php')
+foreach ($tmsPath in $tmsPaths) {
+    curl.exe --noproxy '*' -sS --max-time 5 -o NUL -w '%{http_code} %{url_effective}\n' "$tmsOrigin/$tmsPath"
+    foreach ($tmsPort in @(80, 443)) {
+        curl.exe --noproxy '*' -sS --max-time 5 -o NUL -w '%{http_code} %{url_effective}\n' "http://localhost:${tmsPort}/total-motor-service-2/$tmsPath"
+    }
+}
+```
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.
 
 | Phase | Fokus verifikasi |
 |---|---|
-| 02 | Sambungan PDO, eksekusi migrasi pada skema uji, 15 tabel/22 FK, nullability, unique dan CHECK, serta kasus negatif atas constraint. |
 | 03–04 | Alur responsive/tema/fokus/aksesibilitas, login dan logout, timeout/akses sesi, CSRF, SQL injection dan output escaping. |
 | 05–08 | Validasi master serta histori, stok dan FIFO, jalur servis/retail, konkurensi/rollback, DP dan refund, nota dan cetak 58 mm. |
 | 09–12 | Clamp kalender, H-7 dan overdue, pindah pemilik, konfirmasi WhatsApp, laporan historis, rekonsiliasi kas/HPP/piutang, dan sumber angka dashboard. |

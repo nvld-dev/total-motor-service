@@ -6,9 +6,10 @@
 |---|---|
 | 00 — Finalisasi PRD | Baseline PRD v1.1 disetujui. D09 (validasi database) dan D10 (identitas/praktik bengkel) tercatat terbuka. |
 | 01 — Project Setup | Selesai untuk lingkungan lokal dan siap ditinjau. Fondasi dan dokumentasi tersedia, pemeriksaan lokal lulus, dan akses langsung melalui HTTP port 80/443 diblokir. TLS lokal belum dikonfigurasi. |
-| 02–15 | Belum dimulai. Phase 02 menunggu instruksi berikutnya. |
+| 02 — Database MySQL | Selesai untuk cakupan database lokal dan siap ditinjau. Koneksi PDO, migrasi, seeder, DBML, constraint, fixture FIFO, locking dan regresi HTTP lulus. |
+| 03–15 | Belum dimulai. |
 
-## Audit awal
+## Audit awal Phase 01
 
 - Workspace berisi 21 file starter, termasuk PRD, DESIGN, halaman setup dengan CSS, empat file PHP, serta penanda folder kosong. Struktur modular starter dipertahankan.
 - README starter masih mengacu pada XAMPP. PHP 8.3.37 NTS tersedia di Laragon dan PATH PowerShell mengarah ke PHP 8.1.10. Baseline Git belum tersedia.
@@ -18,9 +19,19 @@
 ## Perubahan Phase 01
 
 - Tambah `AGENTS.md`, contoh environment, autoload, dan handler error/log. Lengkapi konfigurasi tetap dan bootstrap. Gunakan halaman setup yang sudah tersedia untuk smoke test.
-- Tambah aturan `.htaccess` di root dan `public/`, sesuaikan `.gitignore`, serta inisialisasi Git lokal pada `main`. Belum ada remote, commit, atau push.
+- Tambah aturan `.htaccess` di root dan `public/`, sesuaikan `.gitignore`, serta inisialisasi Git lokal pada `main`.
 - Perbarui README untuk Laragon, penyiapan vhost, dan perlindungan default `localhost`. Aturan dalam workspace menutup jalur port 80. Dengan persetujuan pengguna, tambahkan `C:\laragon\etc\apache2\sites-enabled\total-motor-service-2-access.conf` untuk menutup akses proyek pada konfigurasi server utama yang menerima HTTP di port 443. Pemeriksaan konfigurasi, graceful restart, dan smoke test proyek lain lulus.
 - Tambah dokumentasi baseline database, roadmap, progres, testing, dan keputusan. PRD dan DESIGN utuh berdasarkan pemeriksaan SHA-256.
 - Jalankan versi PHP, environment test, lint semua PHP, cek struktur, proteksi HTTP, dan uji error/log dengan data dummy. Hasil ada di [TESTING](TESTING.md).
 
-Folder migrasi/seeder masih berisi penanda. Penerapan skema MySQL, autentikasi, design system, dan fitur bisnis mengikuti [roadmap](ROADMAP.md). Catatan D09, D10, dan perbedaan acuan ada di [DECISIONS](DECISIONS.md).
+Checkpoint Phase 01 tersimpan di commit lokal `c7447da`.
+
+## Perubahan Phase 02
+
+- Audit PRD dan kamus data memverifikasi 15 tabel, 122 atribut, 22 FK dan D01–D08. Skema aktual mempertahankan baseline tersebut.
+- Tambahkan koneksi PDO dengan konfigurasi terpisah untuk lokal dan uji, migrasi yang memeriksa struktur aktual, seeder administrator, dan DBML berdasarkan metadata MySQL.
+- Terapkan DDL pada `total_motor_service_2` dan `total_motor_service_2_test`. Kedua skema tersedia di MySQL 8.0.30. Fixture di skema uji di-rollback dan akun administrator lokal dapat dibuat melalui seeder dengan kredensial operator.
+- Fixture FIFO merekonsiliasi Rp240.000 penjualan, Rp160.000 HPP, Rp80.000 laba kotor, dan 4 unit senilai Rp240.000. Uji baris lintas sesi, constraint dan regresi HTTP lulus. [Rincian pengujian](TESTING.md)
+- ERD dan kamus fisik siap dipakai sebagai sumber BAB IV laporan KP. Artefak Gambar 4.14 terdahulu belum tersedia untuk perbandingan langsung. [Skema dan dampak KP](DATABASE.md)
+
+D09 tuntas untuk fondasi skema. Uji aturan lintas tabel pada jalur aplikasi, idempotensi request, dan konkurensi alokasi akhir mengikuti modul penggunaannya. D10 tetap menunggu verifikasi sebelum deployment. [Keputusan](DECISIONS.md) · [Roadmap](ROADMAP.md)

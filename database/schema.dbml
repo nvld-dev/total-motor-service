@@ -1,0 +1,396 @@
+Project total_motor_service_2 {
+  database_type: 'MySQL'
+  Note: 'InnoDB, utf8mb4_0900_ai_ci. Migrasi SQL menetapkan DDL fisik.'
+}
+
+Enum transaksi_jenis {
+  servis
+  retail
+}
+
+Enum transaksi_tipe_diskon {
+  nominal
+  persen
+}
+
+Enum transaksi_status_transaksi {
+  proses
+  selesai
+  batal
+}
+
+Enum transaksi_status_pembayaran {
+  belum_bayar
+  sebagian
+  lunas
+}
+
+Enum transaksi_detail_tipe {
+  sparepart
+  jasa
+}
+
+Enum persediaan_jenis {
+  masuk
+  keluar
+  pengembalian
+}
+
+Enum persediaan_sumber_mutasi {
+  stok_awal
+  pembelian
+  transaksi
+  pengeluaran_manual
+  pengembalian
+}
+
+Enum metode_bayar {
+  tunai
+  transfer
+}
+
+Enum jadwal_servis_status {
+  aktif
+  selesai
+  digantikan
+  nonaktif
+}
+
+Enum pembayaran_jenis {
+  pembayaran
+  refund
+}
+
+Enum riwayat_harga_jenis {
+  beli
+  jual
+}
+
+Table users {
+  id_user int [pk, not null, increment]
+  nama varchar(100) [not null]
+  username varchar(50) [not null]
+  password varchar(255) [not null]
+  is_active tinyint(1) [not null, default: 1]
+
+  indexes {
+    username [name: 'uq_users_username', unique]
+  }
+
+  checks {
+    `(is_active in (0,1))` [name: 'ck_users_is_active']
+  }
+}
+
+Table pelanggan {
+  id_pelanggan int [pk, not null, increment]
+  nama_pelanggan varchar(100) [not null]
+  no_whatsapp varchar(20) [not null]
+  alamat text [null]
+  is_active tinyint(1) [not null, default: 1]
+
+  checks {
+    `(is_active in (0,1))` [name: 'ck_pelanggan_is_active']
+  }
+}
+
+Table kendaraan {
+  id_kendaraan int [pk, not null, increment]
+  id_pelanggan int [not null]
+  no_polisi varchar(15) [not null]
+  merek varchar(50) [not null]
+  model varchar(50) [not null]
+  tahun year [null]
+  is_active tinyint(1) [not null, default: 1]
+
+  indexes {
+    no_polisi [name: 'uq_kendaraan_no_polisi', unique]
+    id_pelanggan [name: 'ix_kendaraan_pelanggan']
+  }
+
+  checks {
+    `(is_active in (0,1))` [name: 'ck_kendaraan_is_active']
+  }
+}
+
+Table sparepart {
+  id_sparepart int [pk, not null, increment]
+  kode_sparepart varchar(50) [not null]
+  nama_sparepart varchar(100) [not null]
+  kategori varchar(50) [null]
+  harga_beli decimal(15,2) [not null]
+  harga_jual decimal(15,2) [not null]
+  stok int [not null, default: 0]
+  satuan varchar(20) [not null]
+  is_active tinyint(1) [not null, default: 1]
+
+  indexes {
+    kode_sparepart [name: 'uq_sparepart_kode', unique]
+  }
+
+  checks {
+    `((harga_beli >= 0) and (harga_jual >= 0))` [name: 'ck_sparepart_harga']
+    `(is_active in (0,1))` [name: 'ck_sparepart_is_active']
+    `(stok >= 0)` [name: 'ck_sparepart_stok']
+  }
+}
+
+Table jasa {
+  id_jasa int [pk, not null, increment]
+  nama_jasa varchar(100) [not null]
+  harga decimal(15,2) [not null]
+  is_active tinyint(1) [not null, default: 1]
+
+  checks {
+    `(harga >= 0)` [name: 'ck_jasa_harga']
+    `(is_active in (0,1))` [name: 'ck_jasa_is_active']
+  }
+}
+
+Table transaksi {
+  id_transaksi int [pk, not null, increment]
+  id_user int [not null]
+  id_pelanggan int [null]
+  id_kendaraan int [null]
+  no_nota varchar(30) [not null]
+  jenis transaksi_jenis [not null]
+  tanggal datetime [not null]
+  tanggal_selesai datetime [null]
+  nama_pelanggan varchar(100) [null]
+  no_polisi varchar(15) [null]
+  subtotal decimal(15,2) [not null]
+  tipe_diskon transaksi_tipe_diskon [null]
+  nilai_diskon decimal(15,2) [not null, default: 0.00]
+  diskon decimal(15,2) [not null, default: 0.00]
+  total decimal(15,2) [not null]
+  status_transaksi transaksi_status_transaksi [not null, default: 'proses']
+  status_pembayaran transaksi_status_pembayaran [not null, default: 'belum_bayar']
+  alasan_batal text [null]
+  tanggal_batal datetime [null]
+  refund_disepakati decimal(15,2) [not null, default: 0.00]
+
+  indexes {
+    no_nota [name: 'uq_transaksi_no_nota', unique]
+    id_user [name: 'ix_transaksi_user']
+    id_pelanggan [name: 'ix_transaksi_pelanggan']
+    (id_kendaraan, jenis, status_transaksi, tanggal_selesai) [name: 'ix_transaksi_riwayat_kendaraan']
+    tanggal [name: 'ix_transaksi_tanggal']
+    (status_transaksi, tanggal_selesai) [name: 'ix_transaksi_status_selesai']
+    (status_transaksi, tanggal_batal) [name: 'ix_transaksi_status_batal']
+  }
+
+  checks {
+    `(((jenis = 'servis') and (id_pelanggan is not null) and (id_kendaraan is not null) and (no_polisi is not null)) or ((jenis = 'retail') and (id_kendaraan is null) and (no_polisi is null) and ((status_pembayaran = 'lunas') or (id_pelanggan is not null))))` [name: 'ck_transaksi_identitas']
+    `(((id_pelanggan is null) and (nama_pelanggan is null)) or ((id_pelanggan is not null) and (nama_pelanggan is not null)))` [name: 'ck_transaksi_snapshot']
+    `((refund_disepakati between 0 and total) and (((status_transaksi = 'proses') and (tanggal_selesai is null) and (tanggal_batal is null) and (alasan_batal is null) and (refund_disepakati = 0)) or ((status_transaksi = 'selesai') and (tanggal_selesai is not null) and (tanggal_selesai >= tanggal) and (tanggal_batal is null) and (alasan_batal is null) and (refund_disepakati = 0)) or ((status_transaksi = 'batal') and (tanggal_selesai is null) and (tanggal_batal is not null) and (tanggal_batal >= tanggal) and (alasan_batal is not null) and (char_length(trim(alasan_batal)) > 0))))` [name: 'ck_transaksi_status']
+    `((subtotal >= 0) and (diskon between 0 and subtotal) and (total = (subtotal - diskon)) and (nilai_diskon >= 0) and (((tipe_diskon is null) and (nilai_diskon = 0) and (diskon = 0)) or ((tipe_diskon is not null) and (((tipe_diskon = 'nominal') and (diskon = round(nilai_diskon,0))) or ((tipe_diskon = 'persen') and (nilai_diskon <= 100) and (diskon = round(((subtotal * nilai_diskon) / 100),0)))))))` [name: 'ck_transaksi_total']
+  }
+}
+
+Table transaksi_detail {
+  id_detail int [pk, not null, increment]
+  id_transaksi int [not null]
+  id_sparepart int [null]
+  id_jasa int [null]
+  tipe transaksi_detail_tipe [not null]
+  nama_item varchar(100) [not null]
+  qty int [not null]
+  harga decimal(15,2) [not null]
+  subtotal decimal(15,2) [not null]
+  total_hpp decimal(15,2) [not null, default: 0.00]
+
+  indexes {
+    id_transaksi [name: 'ix_detail_transaksi']
+    id_sparepart [name: 'ix_detail_sparepart']
+    id_jasa [name: 'ix_detail_jasa']
+  }
+
+  checks {
+    `((qty > 0) and (harga >= 0) and (subtotal = (qty * harga)) and (total_hpp >= 0))` [name: 'ck_detail_nilai']
+    `(((tipe = 'sparepart') and (id_sparepart is not null) and (id_jasa is null)) or ((tipe = 'jasa') and (id_jasa is not null) and (id_sparepart is null) and (total_hpp = 0)))` [name: 'ck_detail_tipe']
+  }
+}
+
+Table persediaan {
+  id_persediaan int [pk, not null, increment]
+  id_sparepart int [not null]
+  id_user int [not null]
+  id_detail int [null]
+  jenis persediaan_jenis [not null]
+  jumlah int [not null]
+  harga_beli decimal(15,2) [null]
+  tanggal datetime [not null]
+  keterangan text [null]
+  sumber_mutasi persediaan_sumber_mutasi [not null]
+  metode_pembayaran metode_bayar [null]
+
+  indexes {
+    (id_sparepart, jenis, tanggal) [name: 'ix_persediaan_sparepart_jenis_tanggal']
+    id_user [name: 'ix_persediaan_user']
+    id_detail [name: 'ix_persediaan_detail']
+    (sumber_mutasi, tanggal) [name: 'ix_persediaan_sumber_tanggal']
+    tanggal [name: 'ix_persediaan_tanggal']
+  }
+
+  checks {
+    `((jumlah > 0) and ((harga_beli is null) or (harga_beli >= 0)) and ((jenis <> 'masuk') or (harga_beli is not null)))` [name: 'ck_persediaan_nilai']
+    `(((jenis = 'masuk') and (sumber_mutasi = 'stok_awal') and (metode_pembayaran is null) and (id_detail is null)) or ((jenis = 'masuk') and (sumber_mutasi = 'pembelian') and (metode_pembayaran is not null) and (id_detail is null)) or ((jenis = 'keluar') and (sumber_mutasi = 'transaksi') and (metode_pembayaran is null) and (id_detail is not null)) or ((jenis = 'keluar') and (sumber_mutasi = 'pengeluaran_manual') and (metode_pembayaran is null) and (id_detail is null)) or ((jenis = 'pengembalian') and (sumber_mutasi = 'pengembalian') and (metode_pembayaran is null)))` [name: 'ck_persediaan_sumber']
+  }
+}
+
+Table jadwal_servis {
+  id_jadwal int [pk, not null, increment]
+  id_transaksi int [not null]
+  interval_bulan int [not null]
+  tanggal_servis_berikutnya date [not null]
+  status jadwal_servis_status [not null, default: 'aktif']
+
+  indexes {
+    id_transaksi [name: 'uq_jadwal_transaksi', unique]
+    (status, tanggal_servis_berikutnya) [name: 'ix_jadwal_status_tanggal']
+  }
+
+  checks {
+    `(interval_bulan > 0)` [name: 'ck_jadwal_interval']
+  }
+}
+
+Table pembayaran {
+  id_pembayaran int [pk, not null, increment]
+  id_transaksi int [not null]
+  id_user int [not null]
+  jenis pembayaran_jenis [not null]
+  tanggal datetime [not null]
+  metode metode_bayar [not null]
+  jumlah decimal(15,2) [not null]
+  uang_diterima decimal(15,2) [null]
+  kembalian decimal(15,2) [not null, default: 0.00]
+  keterangan text [null]
+
+  indexes {
+    (id_transaksi, tanggal) [name: 'ix_pembayaran_transaksi_tanggal']
+    id_user [name: 'ix_pembayaran_user']
+    tanggal [name: 'ix_pembayaran_tanggal']
+  }
+
+  checks {
+    `((jumlah > 0) and (kembalian >= 0))` [name: 'ck_pembayaran_nilai']
+    `(((uang_diterima is null) and (kembalian = 0)) or ((jenis = 'pembayaran') and (metode = 'tunai') and (uang_diterima is not null) and (uang_diterima = (jumlah + kembalian))))` [name: 'ck_pembayaran_tunai']
+  }
+}
+
+Table pengeluaran {
+  id_pengeluaran int [pk, not null, increment]
+  id_user int [not null]
+  tanggal datetime [not null]
+  kategori varchar(50) [not null]
+  nama_pengeluaran varchar(100) [not null]
+  jumlah decimal(15,2) [not null]
+  metode metode_bayar [not null]
+  keterangan text [null]
+
+  indexes {
+    id_user [name: 'ix_pengeluaran_user']
+    tanggal [name: 'ix_pengeluaran_tanggal']
+  }
+
+  checks {
+    `(jumlah > 0)` [name: 'ck_pengeluaran_jumlah']
+  }
+}
+
+Table riwayat_pengingat {
+  id_pengingat int [pk, not null, increment]
+  id_jadwal int [not null]
+  id_user int [not null]
+  no_whatsapp varchar(20) [not null]
+  pesan text [not null]
+  tanggal_kirim datetime [not null]
+  keterangan text [null]
+
+  indexes {
+    (id_jadwal, tanggal_kirim) [name: 'ix_pengingat_jadwal_tanggal']
+    id_user [name: 'ix_pengingat_user']
+  }
+}
+
+Table riwayat_harga {
+  id_riwayat int [pk, not null, increment]
+  id_sparepart int [not null]
+  id_user int [not null]
+  jenis riwayat_harga_jenis [not null]
+  harga_lama decimal(15,2) [not null]
+  harga_baru decimal(15,2) [not null]
+  tanggal datetime [not null]
+  keterangan text [null]
+
+  indexes {
+    (id_sparepart, jenis, tanggal) [name: 'ix_riwayat_harga_sparepart_jenis_tanggal']
+    id_user [name: 'ix_riwayat_harga_user']
+  }
+
+  checks {
+    `((harga_lama >= 0) and (harga_baru >= 0))` [name: 'ck_riwayat_harga_nilai']
+  }
+}
+
+Table batch_stok {
+  id_batch int [pk, not null, increment]
+  id_persediaan int [not null]
+  tanggal_masuk datetime [not null]
+  jumlah_awal int [not null]
+  jumlah_sisa int [not null]
+  harga_modal decimal(15,2) [not null]
+
+  indexes {
+    id_persediaan [name: 'uq_batch_persediaan', unique]
+    (tanggal_masuk, id_batch) [name: 'ix_batch_urutan_fifo']
+  }
+
+  checks {
+    `((jumlah_awal > 0) and (jumlah_sisa between 0 and jumlah_awal) and (harga_modal >= 0))` [name: 'ck_batch_nilai']
+  }
+}
+
+Table alokasi_stok {
+  id_alokasi int [pk, not null, increment]
+  id_batch int [not null]
+  id_persediaan int [not null]
+  id_alokasi_asal int [null]
+  jumlah int [not null]
+  harga_modal decimal(15,2) [not null]
+  subtotal_hpp decimal(15,2) [not null]
+
+  indexes {
+    id_batch [name: 'ix_alokasi_batch']
+    id_persediaan [name: 'ix_alokasi_persediaan']
+    id_alokasi_asal [name: 'ix_alokasi_asal']
+  }
+
+  checks {
+    `((jumlah > 0) and (harga_modal >= 0) and (subtotal_hpp = (jumlah * harga_modal)))` [name: 'ck_alokasi_nilai']
+  }
+}
+
+Ref fk_alokasi_asal: alokasi_stok.id_alokasi_asal > alokasi_stok.id_alokasi [delete: restrict, update: no action]
+Ref fk_alokasi_batch: alokasi_stok.id_batch > batch_stok.id_batch [delete: restrict, update: no action]
+Ref fk_alokasi_persediaan: alokasi_stok.id_persediaan > persediaan.id_persediaan [delete: restrict, update: no action]
+Ref fk_batch_persediaan: persediaan.id_persediaan - batch_stok.id_persediaan [delete: restrict, update: no action]
+Ref fk_jadwal_transaksi: transaksi.id_transaksi - jadwal_servis.id_transaksi [delete: restrict, update: no action]
+Ref fk_kendaraan_pelanggan: kendaraan.id_pelanggan > pelanggan.id_pelanggan [delete: restrict, update: no action]
+Ref fk_pembayaran_transaksi: pembayaran.id_transaksi > transaksi.id_transaksi [delete: restrict, update: no action]
+Ref fk_pembayaran_user: pembayaran.id_user > users.id_user [delete: restrict, update: no action]
+Ref fk_pengeluaran_user: pengeluaran.id_user > users.id_user [delete: restrict, update: no action]
+Ref fk_persediaan_detail: persediaan.id_detail > transaksi_detail.id_detail [delete: no action, update: no action]
+Ref fk_persediaan_sparepart: persediaan.id_sparepart > sparepart.id_sparepart [delete: restrict, update: no action]
+Ref fk_persediaan_user: persediaan.id_user > users.id_user [delete: restrict, update: no action]
+Ref fk_riwayat_harga_sparepart: riwayat_harga.id_sparepart > sparepart.id_sparepart [delete: restrict, update: no action]
+Ref fk_riwayat_harga_user: riwayat_harga.id_user > users.id_user [delete: restrict, update: no action]
+Ref fk_pengingat_jadwal: riwayat_pengingat.id_jadwal > jadwal_servis.id_jadwal [delete: restrict, update: no action]
+Ref fk_pengingat_user: riwayat_pengingat.id_user > users.id_user [delete: restrict, update: no action]
+Ref fk_transaksi_kendaraan: transaksi.id_kendaraan > kendaraan.id_kendaraan [delete: no action, update: no action]
+Ref fk_transaksi_pelanggan: transaksi.id_pelanggan > pelanggan.id_pelanggan [delete: no action, update: no action]
+Ref fk_transaksi_user: transaksi.id_user > users.id_user [delete: restrict, update: no action]
+Ref fk_detail_jasa: transaksi_detail.id_jasa > jasa.id_jasa [delete: no action, update: no action]
+Ref fk_detail_sparepart: transaksi_detail.id_sparepart > sparepart.id_sparepart [delete: no action, update: no action]
+Ref fk_detail_transaksi: transaksi_detail.id_transaksi > transaksi.id_transaksi [delete: restrict, update: no action]

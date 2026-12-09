@@ -14,7 +14,7 @@ Rujukan resmi adalah [PRD v1.1 §11](PRD.md). Phase 01 tidak menetapkan perubaha
 | D06 | Bulan kalender dengan batas akhir bulan, WIB, pembulatan half-up rupiah, dan cutoff historis. | Disetujui |
 | D07 | Pembelian stok dibayar langsung, stok awal tanpa kas keluar. Dua atribut tambahan persediaan disetujui. | Disetujui sebagai baseline, praktik bengkel belum diverifikasi |
 | D08 | Laba sederhana, biaya operasional/nonpenjualan/pembatalan terpisah, tanpa tutup buku. | Disetujui |
-| D09 | Validasi migrasi, constraint, locking, dan histori pada database target. | Terbuka untuk Phase 02 dan pengujian modul terkait |
+| D09 | Validasi migrasi, constraint, locking, dan histori pada database target. | Phase 02 terverifikasi dengan fixture MySQL. Uji alur dan konkurensi tingkat modul mengikuti Phase 06–09. |
 | D10 | Identitas resmi bengkel, alamat, telepon, dan praktik aktual. | Terbuka, verifikasi sebelum finalisasi nota dan deployment |
 
 ## Temuan acuan
@@ -22,7 +22,7 @@ Rujukan resmi adalah [PRD v1.1 §11](PRD.md). Phase 01 tidak menetapkan perubaha
 | Temuan | Tindak lanjut |
 |---|---|
 | U05 di PRD §10 masih menyebut keputusan terbuka untuk retail kredit anonim. | Gunakan PRD §5.3 dan D03 yang disetujui. Saat Phase 07 uji retail lunas tanpa pelanggan dan tolak retail belum lunas tanpa pelanggan. Catat perbedaan redaksi untuk revisi dokumen yang disetujui. |
-| DBML/ERD Gambar 4.14 dan artefak mockup Figma/Stitch disebut dalam acuan, tetapi filenya tidak tersedia di workspace. | Gunakan baseline tekstual. Cocokkan DBML, nullability dan tipe fisik saat Phase 02. Tinjau mockup jika tersedia saat Phase 03. |
+| DBML/ERD Gambar 4.14 dan artefak mockup Figma/Stitch disebut dalam acuan, tetapi filenya tidak tersedia di workspace. | DBML Phase 02 dibangun dari baseline tekstual dan metadata MySQL. Tinjau mockup jika tersedia saat Phase 03. |
 | DESIGN §6 belum menyebut sumber mutasi dan metode pembayaran pada form stok masuk. | Pada Phase 06, gunakan PRD §6.1 sebagai aturan wajib pembelian dan tinjau bagaimana form membedakan pembelian dari stok awal. |
 | DESIGN §7 berisi urutan fase Figma, sedangkan PRD §9 merangkum urutan implementasi. | Gunakan [roadmap pengembangan](ROADMAP.md) Phase 00–15 dari instruksi pengguna. |
 
@@ -36,5 +36,15 @@ Rujukan resmi adalah [PRD v1.1 §11](PRD.md). Phase 01 tidak menetapkan perubaha
 | T04 | Vhost Laragon yang ada memakai `public/`. Aturan Apache di root menutup akses lewat default `localhost` port 80, dan aturan di `public/` mematikan directory listing, SSI dan CGI serta menolak file tersembunyi. Port 443 memakai konfigurasi server utama yang mengabaikan `.htaccess`. Setelah pengguna menyetujui, tambahkan include `total-motor-service-2-access.conf` dengan `Require all denied` khusus direktori proyek. Vhost HTTP yang sudah ada memberi izin eksplisit ke `public/`. Pengaturan TLS lokal tidak diubah. |
 | T05 | Inisialisasi Git lokal pada `main`. Rahasia serta artefak runtime diabaikan, dengan contoh environment dan penanda direktori log disertakan. |
 | T06 | Pertahankan halaman setup dan CSS diagnostik. Tailwind dan library UI mengikuti phase pemakaiannya. |
+
+## Keputusan teknis Phase 02
+
+| ID | Keputusan dan dampak |
+|---|---|
+| T07 | Gunakan InnoDB, `utf8mb4_0900_ai_ci`, PK INT auto-increment, uang DECIMAL(15,2), dan enum baseline. Nullability, default, indeks dan CHECK fisik berasal dari PRD dan dicatat di DATABASE.md serta DBML. ERD/laporan KP memakai 15 tabel, 122 atribut, dan 22 FK yang sama. |
+| T08 | Pada FK historis, gunakan `ON DELETE RESTRICT` atau `NO ACTION` bawaan InnoDB untuk kolom yang dipakai CHECK. Keduanya menolak penghapusan induk bersejarah. CHECK memvalidasi kondisi satu baris. Rekonsiliasi, transisi dan locking lintas tabel menjadi tanggung jawab modul pada fase pemakai. |
+| T09 | Cocokkan SQL kanonik dengan `SHOW CREATE TABLE` sebelum menambah tabel yang belum ada. Posisi auto-increment dikecualikan dari perbandingan. Advisory lock menserialkan runner dan keberadaan tabel yang cocok menjadi penanda kemajuan DDL. Skema cukup memakai 15 tabel bisnis. |
+| T10 | Koneksi PDO memakai konfigurasi sesuai environment, native prepared statements, exception mode, FK aktif, mode SQL ketat, charset utf8mb4, dan sesi WIB. Seeder hanya tersedia di local/test, mempertahankan username yang sudah ada, dan menerima rahasia admin dari proses. |
+| T11 | ERD pengganti untuk BAB IV bersumber dari DBML yang diselaraskan terhadap SQL aktual. Dokumentasi KP membedakan skema fisik, hasil fixture MySQL dan pengujian fitur aplikasi. Ketentuan D01–D08 dan spesifikasi desain tetap menjadi acuan fitur. |
 
 Catat setiap perubahan berikutnya beserta alasan, status persetujuan, dan dampaknya pada skema, UI, pengujian serta dokumen KP. Amandemen acuan yang disetujui memerlukan persetujuan pengguna.
