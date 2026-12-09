@@ -64,3 +64,7 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 - Tampilkan jumlah dan daftar kendaraan saat ini, total transaksi, servis selesai, dan pengingat terkonfirmasi dari transaksi asal pelanggan. Penonaktifan mempertahankan relasi. Penghapusan bersyarat diuji dengan kendaraan atau transaksi terkait serta dengan penambahan referensi bersamaan.
 - Regresi HTTP, MySQL, Phase 01–04, dan delapan kombinasi viewport/tema di Chrome lulus. Fixture hanya dijalankan pada `total_motor_service_2_test` dan dibersihkan. [Hasil aktual dan review manual](TESTING.md#phase-051--data-pelanggan)
 - Implementasi modul kendaraan dan guard pemilihan pelanggan/kendaraan untuk transaksi baru mengikuti phase terkait setelah review pengguna. [Keputusan dan dampak](DECISIONS.md#keputusan-teknis-phase-051)
+
+## Penyesuaian visual login
+
+- Gunakan gambar lokal `public/assets/images/login-bg.webp` sebagai latar layar penuh. Posisi fokus berbeda pada desktop dan ponsel. Overlay lebih pekat di area wordmark dan lebih ringan di bagian foto lainnya. [Hasil pengujian](TESTING.md#latar-foto-halaman-login)

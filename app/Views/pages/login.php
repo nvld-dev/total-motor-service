@@ -4,9 +4,6 @@ declare(strict_types=1);
 use App\Helpers\View;
 ?>
 <main class="login-page">
-    <div class="login-scene" aria-hidden="true">
-        <div class="login-car"><?php View::icon('car-front', 640); ?></div>
-    </div>
     <div class="login-frame">
         <header class="login-header">
             <?php View::render('partials/wordmark', compact('appName')); ?>

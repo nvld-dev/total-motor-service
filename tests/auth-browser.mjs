@@ -12,7 +12,7 @@ export async function browserTests(base, credentials) {
     const browser = await chromium.launch({
         executablePath, headless: true, args: ['--no-proxy-server', '--disable-background-networking'],
     });
-    const screenshots = new URL('../storage/ui-testing/phase04/', import.meta.url);
+    const screenshots = new URL('../storage/ui-testing/phase04/login-background/', import.meta.url);
     try {
         console.log('Chrome ' + browser.version());
         await mkdir(screenshots, { recursive: true });
@@ -49,7 +49,12 @@ async function reviewLogin(context, base, credentials, theme, width, height, scr
     page.on('console', (message) => {
         if (message.type() === 'error') failures.push('Kesalahan konsol');
     });
-    await page.goto(base + '/login', { waitUntil: 'networkidle' });
+    const [background] = await Promise.all([
+        page.waitForResponse((response) => new URL(response.url()).pathname === '/assets/images/login-bg.webp'),
+        page.goto(base + '/login', { waitUntil: 'networkidle' }),
+    ]);
+    assert.equal(background.status(), 200);
+    assert.match(background.headers()['content-type'], /^image\/webp\b/);
 
     const root = page.locator('html');
     const username = page.locator('#username');
@@ -68,7 +73,19 @@ async function reviewLogin(context, base, credentials, theme, width, height, scr
         await document.fonts.ready;
         return document.fonts.check('400 14px Poppins') && [...document.fonts].some((font) => font.status === 'loaded');
     }));
-    assert((await page.locator('.login-car use').evaluate((element) => element.getBBox().width)) > 0);
+    const scene = await page.locator('.login-page').evaluate(async (element) => {
+        const style = getComputedStyle(element);
+        const photo = new Image();
+        photo.src = '/assets/images/login-bg.webp';
+        await photo.decode();
+        return {
+            background: style.backgroundImage, size: style.backgroundSize, height: element.offsetHeight,
+            photoWidth: photo.naturalWidth, photoHeight: photo.naturalHeight,
+        };
+    });
+    assert.match(scene.background, /linear-gradient.*login-bg\.webp/);
+    assert.match(scene.size, /^cover(?:, cover)*$/);
+    assert(scene.height >= height && scene.photoWidth > 0 && scene.photoHeight > 0);
     assert.equal(await page.locator('.login-form a').count(), 0);
     await page.screenshot({ path: fileURLToPath(new URL('login-' + width + '-' + theme + '.png', screenshots)) });
 

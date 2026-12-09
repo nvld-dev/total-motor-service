@@ -384,6 +384,16 @@ node storage/ui-testing/shell-alignment.mjs
 
 Perangkat fisik dan pembaca layar belum diuji. Kata kunci pencarian dikirim dalam badan permintaan dan filter direset saat halaman dibuka ulang. Validasi WhatsApp memeriksa format nomor. Penerapan guard pemilihan pelanggan dan kendaraan untuk transaksi baru mengikuti phase yang menyediakan transaksi.
 
+## Latar foto halaman login
+
+| Pemeriksaan pada 9 Desember 2026 (WIB) | Hasil aktual | Status |
+|---|---|---|
+| `npm.cmd run build`, `npm.cmd run check:js`, `node --check tests/auth-browser.mjs` dan PHP 8.3.37 `-l app/Views/pages/login.php` | Build Tailwind dan pemeriksaan sintaks lulus. | PASS |
+| HTTP Laragon melalui `curl.exe` | `/login` merespons 200. `/assets/images/login-bg.webp` merespons 200 sebagai `image/webp` dengan 246.036 byte. | PASS |
+| `node tests/authentication.mjs --browser` | Regresi HTTP dan browser lulus di skema test. Chrome memuat dan mendekode gambar, memverifikasi `cover`, tinggi latar, serta form di dalam viewport tanpa overflow horizontal. Empat viewport (1440 × 1024, 1366 × 768, 768 × 1024, 390 × 844) lulus dalam kedua tema. | PASS |
+
+Tangkapan layar tersedia di `storage/ui-testing/phase04/login-background/`. Perangkat fisik belum diuji pada perubahan ini.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

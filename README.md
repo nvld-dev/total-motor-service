@@ -123,7 +123,7 @@ Nilai awal dari `config/auth.php` dapat dioverride melalui environment proses at
 
 Sesi file PHP memakai strict mode, cookie-only, HttpOnly dan SameSite=Lax. Cookie menggunakan Secure ketika web server melaporkan HTTPS. Mode `production` menolak akses aplikasi lewat HTTP. Jika produksi memakai reverse proxy, web server harus meneruskan status TLS yang telah diverifikasi melalui parameter server `HTTPS`. Pembatas hanya membaca `REMOTE_ADDR`. Pada proxy bersama, batas per alamat dapat berlaku untuk beberapa pengguna sampai trusted proxy dikonfigurasi.
 
-Sesi dan pembatas ditulis di `storage/auth/<environment>/`. Beri izin baca dan tulis kepada akun layanan PHP dan batasi akses akun lain melalui izin filesystem. Pembatas memakai penguncian file dan penggantian atomik pada satu host. Entri yang kedaluwarsa dipangkas saat kelompok penyimpanannya dipakai kembali. Deployment multi-server memerlukan penyimpanan sesi dan pembatas terkoordinasi yang harus divalidasi sebelum digunakan. Jika ilustrasi otomotif akan diganti dengan foto bengkel, siapkan file lokal yang memiliki izin penggunaan.
+Sesi dan pembatas ditulis di `storage/auth/<environment>/`. Beri izin baca dan tulis kepada akun layanan PHP dan batasi akses akun lain melalui izin filesystem. Pembatas memakai penguncian file dan penggantian atomik pada satu host. Entri yang kedaluwarsa dipangkas saat kelompok penyimpanannya dipakai kembali. Deployment multi-server memerlukan penyimpanan sesi dan pembatas terkoordinasi yang harus divalidasi sebelum digunakan.
 
 ### CSRF untuk form dan Fetch
 
