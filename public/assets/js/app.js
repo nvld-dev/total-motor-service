@@ -1,6 +1,15 @@
 import './overlays.js';
 import { initShowcase } from './showcase.js';
 
+if (document.querySelector('meta[name="csrf-token"]')) {
+    window.addEventListener('pagehide', (event) => {
+        if (event.persisted) document.documentElement.hidden = true;
+    });
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) window.location.reload();
+    });
+}
+
 let currentToast;
 let dismissTimer;
 let announceTimer;

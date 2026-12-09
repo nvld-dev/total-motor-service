@@ -1,50 +1,38 @@
 <?php
 declare(strict_types=1);
 
-$config = require dirname(__DIR__) . '/app/bootstrap.php';
+use App\Controllers\AuthController;
+use App\Controllers\DashboardController;
+use App\Helpers\WebRouter;
+use App\Middleware\AuthMiddleware;
+use App\Middleware\CsrfMiddleware;
+use App\Middleware\GuestMiddleware;
+use App\Repositories\UserRepository;
+use App\Services\AuthService;
+use App\Services\Csrf;
+use App\Services\LoginRateLimiter;
+use App\Services\Session;
+
+$root = dirname(__DIR__);
+$config = require $root . '/app/bootstrap.php';
+$environment = $config['environment'];
+$loadAuthConfig = require $root . '/config/auth.php';
+$settings = $loadAuthConfig($environment);
+$https = in_array(strtolower($_SERVER['HTTPS'] ?? ''), ['on', '1'], true);
+
 header('Content-Type: text/html; charset=UTF-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-$path = is_string($path) ? rtrim($path, '/') : null;
-if ($path !== '' && $path !== '/index.php') {
-    $routes = require dirname(__DIR__) . '/routes/web.php';
-    $route = $routes[$path] ?? null;
-
-    if ($route === null || $route['environment'] !== $config['environment']) {
-        http_response_code(404);
-        echo 'Halaman tidak ditemukan.';
-        exit;
-    }
-
-    if (!in_array($_SERVER['REQUEST_METHOD'], ['GET', 'HEAD'], true)) {
-        header('Allow: GET, HEAD');
-        http_response_code(405);
-        exit;
-    }
-
-    ($route['handler'])($config);
-    exit;
-}
-
-$name = htmlspecialchars($config['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-?>
-<!doctype html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= $name ?></title>
-    <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="assets/css/setup.css">
-</head>
-<body>
-    <main>
-        <p class="brand"><?= $name ?></p>
-        <h1>Penyiapan Proyek</h1>
-        <p>Fondasi PHP berhasil dijalankan.</p>
-        <p class="status">Phase 01 — pemeriksaan lingkungan</p>
-    </main>
-</body>
-</html>
+$session = new Session(
+    $settings['storage'] . '/sessions', $settings['idleTimeout'], $settings['absoluteLifetime'], $https, $environment,
+);
+$users = new UserRepository($environment);
+$limiter = new LoginRateLimiter(
+    $settings['storage'] . '/limiter', $settings['loginLimit'], $settings['sourceLimit'], $settings['loginWindow'],
+);
+$csrf = new Csrf($session);
+$authController = new AuthController($config['name'], $session, new AuthService($users, $limiter), $csrf);
+$dashboard = new DashboardController($config['name'], $csrf);
+$router = new WebRouter($session, new AuthMiddleware($session, $users), new GuestMiddleware(), new CsrfMiddleware($csrf));
+$router->dispatch(require $root . '/routes/web.php', $environment, $https);

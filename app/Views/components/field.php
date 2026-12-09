@@ -11,7 +11,7 @@ $invalidAttribute = isset($error) ? ' aria-invalid="true" aria-describedby="' . 
 ?>
 <div class="field">
     <label for="<?= View::e($id) ?>"><?= View::e($label) ?><?= $requiredAttribute ? ' *' : '' ?></label>
-    <div class="field-control <?= isset($prefix) || isset($icon) ? 'field-control--adorned' : '' ?>">
+    <div class="field-control <?= isset($prefix) || isset($icon) ? 'field-control--adorned' : '' ?> <?= !empty($passwordToggle) ? 'field-control--password' : '' ?>">
         <?php if (isset($icon) || isset($prefix)): ?>
             <span class="field-prefix" aria-hidden="true">
                 <?php isset($icon) ? View::icon($icon, 17) : print View::e($prefix); ?>
@@ -29,9 +29,19 @@ $invalidAttribute = isset($error) ? ' aria-invalid="true" aria-describedby="' . 
         <?php else: ?>
             <input id="<?= View::e($id) ?>" name="<?= View::e($name ?? $id) ?>" type="<?= View::e($type === 'currency' ? 'text' : $type) ?>"
                 value="<?= View::e($value) ?>" placeholder="<?= View::e($placeholder ?? '') ?>"
+                <?= isset($autocomplete) ? 'autocomplete="' . View::e($autocomplete) . '"' : '' ?>
                 <?= $type === 'currency' ? 'inputmode="numeric" pattern="[0-9]*"' : '' ?>
                 <?= $disabledAttribute . $requiredAttribute . $invalidAttribute ?>>
+            <?php if (!empty($passwordToggle)): ?>
+                <button type="button" class="button button--icon password-toggle" data-password-toggle
+                    aria-label="Tampilkan kata sandi" aria-controls="<?= View::e($id) ?>" aria-pressed="false" hidden>
+                    <span data-password-show><?php View::icon('eye', 18); ?></span>
+                    <span data-password-hide hidden><?php View::icon('eye-off', 18); ?></span>
+                </button>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
-    <?php if (isset($error)): ?><p id="<?= View::e($id) ?>-error" class="field-error"><?= View::e($error) ?></p><?php endif; ?>
+    <?php if (isset($error) || !empty($inlineValidation)): ?>
+        <p id="<?= View::e($id) ?>-error" class="field-error" <?= isset($error) ? '' : 'hidden' ?>><?= View::e($error ?? '') ?></p>
+    <?php endif; ?>
 </div>

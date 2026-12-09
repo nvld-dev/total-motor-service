@@ -1,6 +1,6 @@
 # Total Motor Service 2
 
-Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.1 dan spesifikasi desain menjadi acuan pengembangan. Phase 01 menyediakan fondasi aplikasi dan halaman penyiapan untuk memeriksa runtime.
+Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.1 dan spesifikasi desain menjadi acuan pengembangan. Phase 04 menyediakan autentikasi administrator dan dashboard sementara untuk memeriksa akses internal.
 
 ## Menjalankan di Laragon
 
@@ -14,7 +14,7 @@ Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total M
    & $tmsPhp tests/environment.php
    ```
 
-3. Buka `http://total-motor-service-2.test/`. Vhost Laragon yang terpasang saat Phase 01 sudah memakai `public/`. Halaman penyiapan seharusnya tampil dengan stylesheet diagnostik.
+3. Atur `APP_ENV=local` dan koneksi database di `.env`. Gunakan prosedur di bawah untuk menyiapkan database dan membuat administrator awal. Buka `http://total-motor-service-2.test/`. Vhost Laragon memakai `public/` dan halaman root mengarahkan pengunjung ke `/login` atau administrator aktif ke `/dashboard`.
 
 `APP_ENV` bersifat opsional. Jika dibutuhkan, salin `.env.example` ke `.env` dari root dan pilih `local`, `test`, atau `production`. Gunakan sintaks INI `KEY=value`. Variabel proses `APP_ENV` mengungguli file `.env`, dan nilai default adalah `production`. Zona waktu WIB, bahasa Indonesia, dan mata uang IDR ditetapkan di `config/app.php`. Error ditampilkan secara generik dan metadata error PHP dicatat ke `storage/logs/app.log` setelah bootstrap. Pastikan akun yang menjalankan PHP dapat menulis ke `storage/logs/`.
 
@@ -50,7 +50,7 @@ Atur `APP_ENV=local` di `.env` untuk membuka [UI Component Showcase](http://tota
 | `app/Views/partials/` | Shell memuat wordmark, sidebar, topbar, navigasi bawah, drawer, placeholder modul, dan flash. Susunan menu bersumber dari `config/navigation.php`. |
 | `app/Views/components/` | Gunakan `button`, `field`, dan `choice` untuk input dan aksi. Gunakan `kpi`, `table`, `record-card`, `badge`, `filter-bar`, dan `pagination` untuk data. |
 | `app/Views/components/` | Gunakan `data-state`, `alert`, `dialog`, `confirmation`, `dropdown`, `tooltip`, dan `toast-region` untuk kondisi dan umpan balik. |
-| `public/assets/js/` | `preferences.js` menetapkan tema sebelum CSS dimuat. `app.js` menyambungkan toast dan tooltip, `overlays.js` menangani dialog/drawer/dropdown, dan `showcase.js` berisi perilaku demo. |
+| `public/assets/js/` | `preferences.js` menetapkan tema sebelum CSS dimuat. `app.js` menyambungkan toast dan tooltip, `overlays.js` menangani dialog/drawer/dropdown, `login.js` menangani formulir login, dan `showcase.js` berisi perilaku demo. |
 
 Ikuti contoh di `app/Views/pages/showcase.php` untuk bentuk data komponen. Escape nilai yang dirender dengan `View::e()`. Isi `body` dialog dengan markup yang dibentuk template PHP dan escape nilai dinamis sebelum memasukkannya. Hubungkan tombol ke dialog melalui `data-open-dialog` berisi ID dialog. Untuk toast, gunakan `data-toast` dengan nilai `success` atau `error` dan isi `data-message`. Komponen tabel, filter, dan paginasi menerima data dari modul pemanggil. Filter dan paginasi klien di showcase bekerja pada fixture.
 
@@ -75,9 +75,12 @@ Remove-Item Env:APP_ENV
 
 `database/migrate.php` membuat skema jika diperlukan, memeriksa semua tabel yang sudah ada, lalu menjalankan DDL untuk tabel yang belum ada. Berkas bernomor di `database/migrations/` berisi `CREATE TABLE` dalam urutan dependensi. Gunakan bentuk kanonik MySQL dari `SHOW CREATE TABLE` dan pisahkan setiap definisi dengan titik koma. Mode `--verify` memeriksa skema tanpa DDL. Jika DDL gagal sebagian, periksa kode MySQL dan tabel yang gagal, selesaikan penyebabnya, lalu jalankan ulang. Jika ada schema drift, bandingkan `SHOW CREATE TABLE` dengan SQL migrasi dan tinjau perbedaannya sebelum mengubah skema yang sudah ada. Eksekusi bersamaan dikoordinasikan lewat advisory lock MySQL.
 
-Untuk membuat administrator awal, tentukan username dan password sendiri di environment proses. Contoh ini menggunakan prompt password tersembunyi pada PowerShell. Seeder tersedia untuk `local` dan `test`, menyimpan hash, dan mempertahankan akun yang username-nya sudah ada.
+### Membuat administrator awal
+
+Dari root workspace, tentukan username dan password melalui prompt lokal. Username menerima 1–50 huruf Latin, angka, titik, garis bawah, atau tanda hubung. Password baru memakai 12–72 byte. Seeder Phase 02 tersedia untuk `local` dan `test`, menyimpan hash, dan mempertahankan akun yang username-nya sudah ada. PowerShell menghapus variabel proses setelah seeder selesai.
 
 ```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
 $env:APP_ENV = 'local'
 $env:ADMIN_USERNAME = Read-Host 'Username administrator'
 $tmsSecurePassword = Read-Host 'Password administrator (12–72 byte)' -AsSecureString
@@ -92,7 +95,55 @@ try {
 }
 ```
 
-Fixture pengujian memakai data dummy yang di-rollback. Gunakan [SQL migrasi](database/migrations/001_baseline.sql) untuk DDL fisik dan [DBML](database/schema.dbml) untuk ERD.
+Fixture regresi database di-rollback. Pengujian HTTP autentikasi membuat akun dummy unik yang dibersihkan setelah pengujian. DDL dan ERD tersedia dalam [SQL migrasi](database/migrations/001_baseline.sql) dan [DBML](database/schema.dbml).
+
+## Autentikasi administrator
+
+- `GET /login` menampilkan formulir untuk pengunjung. `POST /login` memeriksa CSRF, validasi input, batas percobaan, status akun dan hash password. Jika lolos, ID sesi dan token CSRF diperbarui lalu browser diarahkan ke `/dashboard`. Kesalahan kredensial memakai pesan yang sama untuk username yang tidak dikenal, password salah, dan akun nonaktif.
+- `GET /dashboard` memeriksa sesi dan status akun melalui tabel `users`. Shell menggunakan nama administrator dari database dan menampilkan pemberitahuan bahwa dashboard operasional masih dalam pengembangan.
+- Tombol **Keluar** pada sidebar, drawer dan dropdown akun meminta konfirmasi lalu mengirim `POST /logout`. Server memeriksa token CSRF, menghapus sesi dan cookie, lalu mengarahkan browser ke `/login`.
+- `routes/web.php` mendefinisikan metode HTTP dan akses. Akses bawaan rute baru adalah sesi aktif. Tentukan `access => 'guest'` untuk rute tamu. Router memeriksa CSRF pada metode mutasi. `/dev/ui` adalah rute publik khusus `APP_ENV=local` yang merender fixture demo tanpa mengakses database pengguna.
+
+`AuthController` menangani formulir dan redirect, `AuthService` memverifikasi kredensial melalui prepared statement `UserRepository`, dan middleware memeriksa sesi serta CSRF. Halaman sensitif memakai `Cache-Control: no-store`. Hanya tema dan kondisi sidebar disimpan sebagai preferensi di browser.
+
+### Konfigurasi sesi dan percobaan login
+
+Nilai awal dari `config/auth.php` dapat dioverride melalui environment proses atau `.env`. Durasi memakai detik.
+
+| Variabel | Default | Perilaku |
+|---|---:|---|
+| `AUTH_IDLE_TIMEOUT` | 1800 | Sesi habis setelah 30 menit tanpa aktivitas pada rute yang memeriksa sesi. |
+| `AUTH_ABSOLUTE_LIFETIME` | 43200 | Sesi habis setelah 12 jam sejak login, termasuk saat terus aktif. |
+| `AUTH_RATE_LIMIT` | 5 | Batas kegagalan untuk pasangan username dan alamat sumber dalam satu jendela. |
+| `AUTH_RATE_SOURCE_LIMIT` | 30 | Batas kegagalan dari alamat yang sama di seluruh username dalam satu jendela. |
+| `AUTH_RATE_WINDOW` | 900 | Jendela 15 menit dimulai pada kegagalan pertama. Saat batas tercapai, server membalas 429 dengan `Retry-After`. |
+
+Sesi file PHP memakai strict mode, cookie-only, HttpOnly dan SameSite=Lax. Cookie menggunakan Secure ketika web server melaporkan HTTPS. Mode `production` menolak akses aplikasi lewat HTTP. Jika produksi memakai reverse proxy, web server harus meneruskan status TLS yang telah diverifikasi melalui parameter server `HTTPS`. Pembatas hanya membaca `REMOTE_ADDR`. Pada proxy bersama, batas per alamat dapat berlaku untuk beberapa pengguna sampai trusted proxy dikonfigurasi.
+
+Sesi dan pembatas ditulis di `storage/auth/<environment>/`. Beri izin baca dan tulis kepada akun layanan PHP dan batasi akses akun lain melalui izin filesystem. Pembatas memakai penguncian file dan penggantian atomik pada satu host. Entri yang kedaluwarsa dipangkas saat kelompok penyimpanannya dipakai kembali. Deployment multi-server memerlukan penyimpanan sesi dan pembatas terkoordinasi yang harus divalidasi sebelum digunakan. Jika ilustrasi otomotif akan diganti dengan foto bengkel, siapkan file lokal yang memiliki izin penggunaan.
+
+### CSRF untuk form dan Fetch
+
+Gunakan token dari `Csrf::token()` sebagai field tersembunyi `_csrf`. Shell internal juga menyediakan token melalui `meta[name="csrf-token"]`. Kirim token di header `X-CSRF-Token` untuk Fetch pada origin yang sama dan minta respons JSON melalui header `Accept`. Ganti URL contoh dengan rute mutasi modul saat tersedia.
+
+```js
+const csrf = document.querySelector('meta[name="csrf-token"]').content;
+const response = await fetch('/rute-mutasi', {
+    method: 'POST',
+    headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrf,
+    },
+    body: JSON.stringify(data),
+});
+```
+
+Jika sesi berakhir, rute internal mengarahkan permintaan HTML ke login dan memberi 401 pada permintaan JSON. CSRF yang gagal menghasilkan 403. Muat ulang form untuk mendapatkan token sesi yang berlaku.
+
+### Pengujian autentikasi
+
+Jalankan `node tests/authentication.mjs` dari root setelah skema test termigrasi. Runner membuka server PHP loopback terisolasi dan menggunakan `DB_TEST_*`. Tambahkan `--browser` untuk menjalankan Chrome dengan Playwright Core. Runner memakai instalasi dari `storage/ui-testing/node_modules` atau path `TMS_PLAYWRIGHT_PATH` ke `playwright-core/index.mjs`. Atur `TMS_CHROME_PATH` atau `TMS_PHP` jika lokasi executable berbeda. Bukti hasil serta langkah review manual ada di [TESTING](docs/TESTING.md#phase-04--authentication--security).
 
 ## DocumentRoot dan perlindungan localhost
 
@@ -124,13 +175,14 @@ Jika aturan dipasang ulang dengan persetujuan pengguna, cadangkan konfigurasi Ap
 
 ```powershell
 curl.exe --noproxy '*' -I http://total-motor-service-2.test/
-curl.exe --noproxy '*' -I http://total-motor-service-2.test/assets/css/setup.css
+curl.exe --noproxy '*' -I http://total-motor-service-2.test/login
+curl.exe --noproxy '*' -I http://total-motor-service-2.test/assets/css/app.css
 curl.exe --noproxy '*' -I http://localhost/total-motor-service-2/public/
 curl.exe --noproxy '*' -I http://localhost/total-motor-service-2/docs/PRD.md
 curl.exe --noproxy '*' -I http://localhost:443/total-motor-service-2/docs/PRD.md
 ```
 
-Hasil yang diharapkan adalah `200` pada halaman dan CSS vhost khusus serta `403` pada URL dengan prefiks proyek di `localhost`. Gunakan HTTP untuk lingkungan ini. Pemeriksaan HTTPS pada Phase 01 menghasilkan kegagalan handshake karena listener 443 tidak memakai TLS.
+Hasil yang diharapkan adalah `302` pada root, `200` pada login dan CSS vhost khusus, serta `403` pada URL dengan prefiks proyek di `localhost`. Gunakan HTTP dengan `APP_ENV=local` untuk lingkungan ini. Pemeriksaan HTTPS pada Phase 01 menghasilkan kegagalan handshake karena listener 443 memakai HTTP biasa.
 
 ## Dokumen proyek
 

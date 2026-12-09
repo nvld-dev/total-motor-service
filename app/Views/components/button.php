@@ -8,6 +8,7 @@ $type = ($type ?? 'button') === 'submit' ? 'submit' : 'button';
 $busy = $busy ?? false;
 ?>
 <button type="<?= $type ?>" class="button button--<?= View::e($variant) ?>"
+    <?= isset($form) ? 'form="' . View::e($form) . '"' : '' ?>
     <?= ($disabled ?? false) || $busy ? 'disabled' : '' ?>
     <?= !empty($autofocus) ? 'autofocus' : '' ?>
     <?= $busy ? 'aria-busy="true"' : '' ?>
@@ -20,5 +21,9 @@ $busy = $busy ?? false;
     <?php elseif (isset($icon)): ?>
         <?php View::icon($icon, 17); ?>
     <?php endif; ?>
-    <?php if ($variant !== 'icon'): ?><?= View::e($label) ?><?php endif; ?>
+    <?php if (isset($loadingLabel)): ?>
+        <span data-button-label><?= View::e($label) ?></span>
+        <span class="spinner" data-loading hidden><?php View::icon('loader-circle', 17); ?></span>
+        <span data-loading hidden><?= View::e($loadingLabel) ?></span>
+    <?php elseif ($variant !== 'icon'): ?><?= View::e($label) ?><?php endif; ?>
 </button>

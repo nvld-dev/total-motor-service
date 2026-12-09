@@ -45,7 +45,11 @@ document.addEventListener('click', (event) => {
         dialog.querySelector('[data-module-title]').textContent = trigger.dataset.module;
         openDialog(dialog, trigger);
     } else if (trigger?.hasAttribute('data-open-dialog')) {
-        openDialog(document.getElementById(trigger.dataset.openDialog), trigger);
+        const dialog = document.getElementById(trigger.dataset.openDialog);
+        if (dialog) {
+            event.preventDefault();
+            openDialog(dialog, trigger);
+        }
     } else if (trigger?.hasAttribute('data-close-dialog')) {
         trigger.closest('dialog')?.close();
     }
@@ -65,6 +69,7 @@ desktop.addEventListener('change', (event) => {
     const drawer = document.getElementById('mobile-drawer');
     const placeholder = document.getElementById('module-placeholder');
     if (drawer?.open) {
+        document.getElementById('logout-confirmation')?.close();
         placeholder?.close();
         drawer.close();
         document.getElementById('sidebar-toggle')?.focus();

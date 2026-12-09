@@ -2,6 +2,9 @@
 declare(strict_types=1);
 
 use App\Helpers\View;
+
+$isAuthenticated = isset($csrfToken);
+preg_match('/\p{L}/u', $accountName, $initial);
 ?>
 <header class="topbar">
     <div class="topbar-start">
@@ -14,18 +17,17 @@ use App\Helpers\View;
         <span class="topbar-title topbar-title--compact"><?= View::e($compactTitle) ?></span>
     </div>
     <div class="topbar-actions">
-        <button type="button" class="button button--icon theme-toggle" id="theme-toggle" aria-label="Tema gelap" aria-pressed="false">
-            <span class="theme-light"><?php View::icon('moon', 19); ?></span>
-            <span class="theme-dark"><?php View::icon('sun', 19); ?></span>
-        </button>
-        <?php View::render('components/dropdown', [
+        <?php View::render('partials/theme-toggle'); ?>
+        <?php if (!$isAuthenticated): ?><?php View::render('components/dropdown', [
             'label' => 'Notifikasi', 'icon' => 'bell', 'iconOnly' => true,
             'heading' => 'Notifikasi demo', 'items' => $notifications,
-        ]); ?>
+        ]); ?><?php endif; ?>
         <span class="topbar-divider"></span>
         <?php View::render('components/dropdown', [
-            'label' => $accountName, 'avatar' => 'AD', 'heading' => $accountName,
-            'items' => [
+            'label' => $accountName, 'avatar' => $isAuthenticated ? strtoupper($initial[0] ?? 'A') : 'AD', 'heading' => $accountName,
+            'items' => $isAuthenticated ? [
+                ['text' => 'Keluar', 'icon' => 'log-out', 'dialog' => 'logout-confirmation', 'form' => 'logout-form'],
+            ] : [
                 ['text' => 'Akun demonstrasi'],
                 ['text' => 'Keluar', 'icon' => 'log-out', 'module' => 'Keluar'],
             ],

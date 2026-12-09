@@ -7,8 +7,9 @@
 | 00 — Finalisasi PRD | Baseline PRD v1.1 disetujui. D09 (validasi database) dan D10 (identitas/praktik bengkel) tercatat terbuka. |
 | 01 — Project Setup | Selesai untuk lingkungan lokal dan siap ditinjau. Fondasi dan dokumentasi tersedia, pemeriksaan lokal lulus, dan akses langsung melalui HTTP port 80/443 diblokir. TLS lokal belum dikonfigurasi. |
 | 02 — Database MySQL | Selesai untuk cakupan database lokal dan siap ditinjau. Koneksi PDO, migrasi, seeder, DBML, constraint, fixture FIFO, locking dan regresi HTTP lulus. |
-| 03 — Design System & Layout | Siap review pengguna. Build lokal, regresi Phase 01–02, smoke HTTP, dan uji Chrome pada empat ukuran acuan lulus. Pemeriksaan perangkat fisik dan pembaca layar direkomendasikan saat review. |
-| 04–15 | Belum dimulai. |
+| 03 — Design System & Layout | Selesai dan disetujui pengguna setelah perbaikan loading indicator dan alignment header shell. |
+| 04 — Authentication & Security | Implementasi dan pengujian HTTP, MySQL, keamanan, serta Chrome lulus. Siap review pengguna. Pembuatan akun administrator Laragon menunggu input privat operator. |
+| 05–15 | Belum dimulai. |
 
 ## Audit awal Phase 01
 
@@ -45,3 +46,10 @@ D09 tuntas untuk fondasi skema. Uji aturan lintas tabel pada jalur aplikasi, ide
 - Uji Chrome pada 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844, keduanya dalam light/dark. Smoke HTTP, lint, build, dan pengujian MySQL terisolasi lulus. [Bukti pengujian dan skenario review manual](TESTING.md)
 - Tindak lanjut review visual memperbaiki spinner pada loading state dan loading button. Ikon memakai token Automotive Orange dan berputar linear setiap 900 ms dengan pembungkus tetap diam. Ikon tampil statis saat reduced motion aktif. Build dan pengujian ulang Chrome lulus. [Bukti uji perbaikan](TESTING.md#perbaikan-spinner-phase-03)
 - Tindak lanjut review visual menyamakan header merek sidebar desktop dengan topbar melalui token bersama 64 px. Garis bawah sejajar pada kedua tema dan kedua lebar sidebar. Pengukuran tablet dan mobile cocok dengan baseline. Perbaikan spinner lulus pengujian ulang bersama perubahan shell. [Bukti uji alignment](TESTING.md#perbaikan-alignment-shell-phase-03)
+
+## Perubahan Phase 04
+
+- Cakupan mengikuti KF-01, KNF-02, U01 dan U27 pada PRD. Tambahkan login administrator dari MySQL, sesi dengan dua batas waktu, middleware autentikasi dan tamu, CSRF, pembatas login persisten, serta logout POST.
+- Gunakan shell Phase 03 untuk `/dashboard` dan komponen konfirmasi untuk tombol Keluar di sidebar, drawer, serta dropdown akun. Halaman login memakai formulir Phase 03, ilustrasi otomotif lokal, dan tema terang/gelap.
+- Tambahkan regresi autentikasi HTTP dengan akun dummy terisolasi, uji konkurensi pembatas, dan skenario Chrome untuk login serta logout. Bukti pengujian dan langkah review tersedia di [TESTING](TESTING.md#phase-04--authentication--security).
+- Skema MySQL lokal belum memiliki administrator aktif. Jalankan seeder dengan kredensial pilihan operator melalui prompt privat PowerShell. Foto bengkel dengan izin penggunaan dapat menggantikan ilustrasi saat tersedia. [Penyiapan administrator](../README.md#membuat-administrator-awal)

@@ -270,13 +270,71 @@ Skrip uji spinner dijalankan di Chrome headless dan disimpan sebagai artefak lok
 3. Buka drawer, pilih placeholder modul, tutup dialog, lalu tutup drawer. Coba tanggal di browser target dan amati keterbacaan kontrol asli perangkat.
 4. Dengan pembaca layar, periksa nama tautan dan tombol ikon, fokus awal/kembali pada dialog, pembacaan kesalahan formulir, ringkasan paginasi, dan pengumuman toast.
 
+## Phase 04 — Authentication & Security
+
+Pengujian pada 9 Desember 2026 (WIB) memakai Windows/Laragon, PHP 8.3.37 NTS, MySQL 8.0.30, dan Node.js 24.18.0. Runner HTTP memakai proses PHP pada loopback, skema `total_motor_service_2_test`, dan fixture administrator dari seeder Phase 02. Runner menghapus akun serta direktori runtime uji setelah berjalan.
+
+| ID | Perintah dan hasil yang diharapkan | Hasil aktual | Status |
+|---|---|---|---|
+| AU01 | `node tests/authentication.mjs`. Hanya kredensial akun aktif memberi akses. | Hash terverifikasi. Username di-trim dan password diuji dengan spasi awal serta akhir. Username salah, password salah, dan akun nonaktif memperoleh pesan generik. | PASS |
+| AU02 | Runner HTTP. Input kosong, bentuk array, password terlalu panjang/NUL, metakarakter SQL dan markup harus ditangani aman. | Input invalid ditolak server dan diarahkan kembali ke pesan inline. Markup tampil ter-escape dalam atribut HTML. Password tidak muncul dalam respons. | PASS |
+| AU03 | Runner HTTP. Akses dashboard memerlukan sesi aktif, redirect tetap internal, dan ID sesi harus diganti saat login. | Root dan dashboard tamu memberi 302 ke login. ID tak dikenal ditolak strict mode. Login memberi 303 ke dashboard, termasuk ketika parameter URL mengusulkan origin lain. ID sebelum login kehilangan akses. Dashboard menampilkan nama dummy dari database dan meng-escape markup di dalamnya. | PASS |
+| AU04 | Runner HTTP. Timeout idle, masa absolut, penonaktifan akun, dan logout mencabut akses. | Idle 2 detik dan masa absolut 5 detik diuji terpisah. Permintaan berkala mempertahankan sesi sampai batas absolut. Akun yang dinonaktifkan terputus saat membuka dashboard. Logout menghapus cookie dan sesi. Pemakaian ulang cookie lama kembali ke login. | PASS |
+| AU05 | Runner HTTP. CSRF login dan logout harus menerima token sah, menolak token hilang, salah, atau milik sesi lain, serta menolak metode yang tidak terdaftar. | Token sah berhasil melalui field login dan header Fetch untuk logout. Token salah atau kosong menghasilkan 403, termasuk respons JSON. GET logout, PUT login dan POST dashboard menghasilkan 405. Token berubah setelah login. | PASS |
+| AU06 | Runner HTTP. Pembatas lintas sesi harus bertahan pada request paralel dan pulih setelah jendela berakhir. | Delapan permintaan gagal dari sesi berbeda pada dua proses PHP bersama menghasilkan empat 303 dan empat 429. Sesi baru, variasi kapitalisasi, serta header IP palsu tetap dibatasi. Login sah berhasil setelah `Retry-After`. Percobaan lintas username mencapai batas alamat terpisah. | PASS |
+| AU07 | Runner HTTP. Verifikasi kebijakan cookie, kesalahan database, dan proteksi showcase. | Cookie HTTP memiliki HttpOnly dan SameSite=Lax. Sinyal HTTPS dari router uji menambahkan Secure. Mode produksi menolak HTTP dengan 403 walau header proxy diajukan. Showcase mengembalikan 404 pada test/production. Konfigurasi MySQL uji yang sengaja gagal memberi 500 generik. | PASS |
+| AU08 | Lint PHP, `tests/environment.php`, `npm.cmd run check:js`, `node --check` untuk kedua skrip uji, dan `npm.cmd run build`. | 67 file PHP tanpa syntax error, 8 pemeriksaan environment PASS, sintaks JavaScript lulus, dan CSS produksi terbangun dengan Tailwind 4.3.2. | PASS |
+| AU09 | `APP_ENV=test`, `tests/database.php`, dan `database/migrate.php --verify` pada test serta lokal. Baseline harus tetap valid. | Constraint, snapshot, rollback, locking, dan rekonsiliasi FIFO lulus. Verifikasi melaporkan 15 tabel cocok dan 0 tabel baru pada kedua skema. Pemeriksaan sesudah runner mendapati 0 akun fixture autentikasi tersisa. | PASS |
+| AU10 | `curl.exe` ke vhost Laragon serta prefiks proyek pada default `localhost` port 80/443. | 21 URL sesuai ekspektasi. Root dan dashboard tamu 302, login, showcase lokal dan aset 200, GET logout 405. Berkas privat memberi 404, dotfiles terlarang 403, dan semua URL dengan prefiks proyek di default localhost yang diuji memberi 403. | PASS |
+| AU11 | `node storage/ui-testing/phase03.mjs`. Showcase Phase 03 tetap berfungsi. | Chrome lulus pada 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844. Tema, navigasi, fokus, Poppins, Lucide, overlay, filter, tabel dan umpan balik berfungsi tanpa aset gagal. | PASS |
+| AU12 | `node tests/authentication.mjs --browser`. Form harus lulus pemeriksaan tema, viewport, keyboard, loading, dan logout. | Chrome 158.0.8127.108 dan Playwright Core 1.65.2 lulus pada 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844 dalam tema terang serta gelap. Periksa overflow, aset, Poppins/Lucide, tab dan fokus, validasi inline, toggle password, spinner/button loading, nama akun, konfirmasi keluar, tombol Back, dan browser storage. | PASS |
+
+Perintah untuk mengulang pemeriksaan utama
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+rg --files -g '*.php' -g '!node_modules/**' -g '!storage/**' | ForEach-Object { & $tmsPhp -l $_ }
+& $tmsPhp tests/environment.php
+npm.cmd run check:js
+node --check tests/authentication.mjs
+node --check tests/auth-browser.mjs
+npm.cmd run build
+
+$env:APP_ENV = 'test'
+& $tmsPhp tests/database.php
+& $tmsPhp database/migrate.php --verify
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+Remove-Item Env:APP_ENV
+node tests/authentication.mjs --browser
+
+$tmsOrigin = 'http://total-motor-service-2.test'
+foreach ($tmsPath in @('/', '/login', '/dashboard', '/logout', '/dev/ui', '/assets/css/app.css', '/assets/js/login.js', '/app/bootstrap.php', '/config/auth.php', '/database/migrations/001_baseline.sql', '/docs/PRD.md', '/frontend/app.css', '/storage/auth/local/sessions/', '/tests/auth-fixture.php', '/.env', '/.git/config')) {
+    curl.exe --noproxy '*' -sS -o NUL -w '%{http_code} %{url_effective}\n' "$tmsOrigin$tmsPath"
+}
+foreach ($tmsPath in @('public/', '.env', 'docs/PRD.md')) {
+    curl.exe --noproxy '*' -sS -o NUL -w '%{http_code} %{url_effective}\n' "http://localhost/total-motor-service-2/$tmsPath"
+}
+foreach ($tmsPath in @('docs/PRD.md', 'storage/auth/local/sessions/')) {
+    curl.exe --noproxy '*' -sS -o NUL -w '%{http_code} %{url_effective}\n' "http://localhost:443/total-motor-service-2/$tmsPath"
+}
+```
+
+### Review manual Phase 04
+
+1. Buat akun dengan prompt privat dari [README](../README.md#membuat-administrator-awal). Buka `/dashboard` melalui jendela privat di `http://total-motor-service-2.test` dan pastikan formulir login tampil.
+2. Coba form kosong, password salah, dan tampilkan/sembunyikan password. Periksa fokus, pesan inline, dan indikator loading di kedua tema. Buka halaman pada perangkat mobile untuk memeriksa keterbacaan ketika keyboard tampil.
+3. Masuk dengan akun aktif. Pastikan shell menampilkan nama pada tabel `users` dan pemberitahuan dashboard sementara. Pilih **Keluar** lewat dropdown atau sidebar, batalkan sekali, lalu konfirmasi. Buka kembali `/dashboard` dan gunakan tombol Back untuk memastikan browser kembali ke login.
+4. Tinjau `/dev/ui` dalam mode `local` untuk memeriksa komponen Phase 03. Gunakan runner untuk skenario rate limit dan timeout supaya percobaan uji terpisah dari akun Laragon.
+
+Tangkapan layar delapan kombinasi viewport/tema tersimpan lokal di `storage/ui-testing/phase04/`. Akun administrator aktif di skema Laragon belum tersedia, sehingga login memakai akun operator belum diuji. Pemeriksaan cookie Secure memakai sinyal server yang disimulasikan. TLS deployment, perangkat fisik, dan pembaca layar belum diuji pada Phase 04.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.
 
 | Phase | Fokus verifikasi |
 |---|---|
-| 04 | Login dan logout, timeout dan akses sesi, CSRF, SQL injection, dan output escaping pada alur autentikasi. |
 | 05–08 | Validasi master serta histori, stok dan FIFO, jalur servis/retail, konkurensi/rollback, DP dan refund, nota dan cetak 58 mm. |
 | 09–12 | Clamp kalender, H-7 dan overdue, pindah pemilik, konfirmasi WhatsApp, laporan historis, rekonsiliasi kas/HPP/piutang, dan sumber angka dashboard. |
 | 13–15 | Regresi dan penerimaan PRD U01–U30, restore backup dummy, smoke deployment, validasi identitas resmi, dan kecocokan evidensi laporan KP dengan hasil aktual. |

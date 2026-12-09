@@ -1,7 +1,9 @@
 Options -Indexes -Includes -ExecCGI
 
 RewriteEngine On
-RewriteRule ^dev/ui/?$ index.php [END]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [END]
 
 <FilesMatch "^\.">
     Require all denied

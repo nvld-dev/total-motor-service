@@ -57,4 +57,15 @@ Rujukan resmi adalah [PRD v1.1 §11](PRD.md). Phase 01 tidak menetapkan perubaha
 | T15 | Terapkan preferensi tema sebelum pemuatan CSS dan gunakan preferensi sistem sampai pengguna memilih tema. Simpan hanya nilai tema dan kondisi sidebar di localStorage. Gunakan dialog native untuk fokus, Escape, dan pemblokiran interaksi di latar. |
 | T16 | Badge Belum Bayar memakai varian danger dan label eksplisit. Label Dikonfirmasi Manual berfungsi sebagai contoh representasi konfirmasi pengiriman berdasarkan PRD. Komponen khusus modul pada DESIGN seperti combobox item, grafik, dan preview nota mengikuti phase pemakainya. |
 
+## Keputusan teknis Phase 04
+
+| ID | Keputusan dan dampak |
+|---|---|
+| T17 | Gunakan tabel `users` dan seeder Phase 02. Login menggunakan username yang di-trim dan password utuh. Prepared statements dan pesan generik menjaga alur tetap sama untuk akun tidak dikenal, nonaktif, dan password salah. Rute internal memeriksa status akun setiap permintaan. |
+| T18 | Sesi file PHP terisolasi per environment, timeout idle 30 menit, dan masa absolut 12 jam. Keduanya dapat dikonfigurasi. ID diregenerasi pada login dan ketika kredensial sesi harus diperbarui. Cookie cookie-only, HttpOnly, SameSite=Lax dan Secure saat server mengonfirmasi HTTPS. Rute aplikasi produksi membutuhkan HTTPS. |
+| T19 | CSRF 32 byte acak disimpan dalam sesi dan diperiksa dengan `hash_equals()` pada metode mutasi. Form mengirim `_csrf` dan Fetch mengirim `X-CSRF-Token`. Kegagalan mengembalikan 403 dalam HTML atau JSON. Logout hanya menerima POST. |
+| T20 | Mulai jendela 15 menit pada kegagalan pertama. Batas bawaan 5 untuk pasangan username dan sumber, dengan batas tambahan 30 lintas username dari sumber yang sama. Identitas diturunkan sebagai hash dan sumber memakai `REMOTE_ADDR`. File state dibagi ke 16 kelompok dengan lock eksklusif dan penggantian atomik. Entri kedaluwarsa dibersihkan ketika kelompok diakses. Rancangan berlaku pada satu host dengan filesystem lokal. |
+| T21 | Root mengarahkan ke login atau dashboard sesuai sesi. Dashboard sementara memakai shell Phase 03 dengan nama administrator dan pemberitahuan status pengembangan. Showcase `/dev/ui` tetap khusus lokal dan bersumber dari fixture statis. Login memakai ilustrasi otomotif lokal dari aset Lucide dan token warna Phase 03 sambil menunggu foto yang memiliki izin penggunaan. |
+| T22 | Bukti Phase 04 untuk laporan KP memakai akun dummy yang dibuat di skema test, proses PHP loopback, dan tangkapan layar login. PRD, DESIGN, ERD dan DDL 15 tabel tetap menjadi baseline yang disetujui. |
+
 Catat setiap perubahan berikutnya beserta alasan, status persetujuan, dan dampaknya pada skema, UI, pengujian serta dokumen KP. Amandemen acuan yang disetujui memerlukan persetujuan pengguna.

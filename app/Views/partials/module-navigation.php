@@ -18,6 +18,11 @@ use App\Helpers\View;
                             <a class="module-link" href="<?= View::e($href) ?>" <?= $isActive ? 'aria-current="page"' : '' ?>>
                                 <?php View::icon($icon, 18); ?><span class="module-label"><?= View::e($label) ?></span>
                             </a>
+                        <?php elseif ($key === 'keluar' && isset($csrfToken)): ?>
+                            <button class="module-link" type="submit" form="logout-form"
+                                data-open-dialog="logout-confirmation" aria-haspopup="dialog">
+                                <?php View::icon($icon, 18); ?><span class="module-label"><?= View::e($label) ?></span>
+                            </button>
                         <?php else: ?>
                             <button class="module-link" type="button" aria-haspopup="dialog"
                                 data-module="<?= View::e($label) ?>">

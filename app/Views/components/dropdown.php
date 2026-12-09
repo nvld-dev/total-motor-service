@@ -18,7 +18,12 @@ use App\Helpers\View;
         <ul>
             <?php foreach ($items as $item): ?>
                 <li>
-                    <?php if (isset($item['module'])): ?>
+                    <?php if (isset($item['dialog'], $item['form'])): ?>
+                        <button type="submit" form="<?= View::e($item['form']) ?>" class="dropdown-item"
+                            data-open-dialog="<?= View::e($item['dialog']) ?>" aria-haspopup="dialog">
+                            <?php View::icon($item['icon'], 17); ?><?= View::e($item['text']) ?>
+                        </button>
+                    <?php elseif (isset($item['module'])): ?>
                         <button type="button" class="dropdown-item" data-module="<?= View::e($item['module']) ?>" aria-haspopup="dialog">
                             <?php View::icon($item['icon'], 17); ?><?= View::e($item['text']) ?>
                         </button>
