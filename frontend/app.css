@@ -329,6 +329,7 @@
         color: var(--muted); pointer-events: none; font-size: 12px; font-weight: 600;
     }
     .field [aria-invalid="true"] { border-color: var(--danger-text); }
+    .field :is(input, textarea, select):focus { border-color: var(--brand); outline: none; }
     .field-error { color: var(--danger-text); margin-top: 4px; font-size: 12px; }
     .choice { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
     .choice input { appearance: auto; accent-color: var(--action); width: 16px; height: 16px; }
@@ -550,6 +551,10 @@
     .form-grid, .state-grid { grid-template-columns: 1fr; }
     .state-grid > * + * { border-inline-start: 0; border-top: 1px solid var(--border); }
     .field :is(input, textarea, select) { font-size: 16px; min-height: 44px; }
+}
+
+@media (forced-colors: active) {
+    .field :is(input, textarea, select):focus-visible { outline: 1px solid Highlight; outline-offset: -1px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -9,7 +9,7 @@ const pass = (message) => console.log('[PASS] ' + message);
 
 export async function vehicleTests({ base, client, login, server, php, root, tag, username, password }) {
     const prefix = 'VP-' + tag + '-';
-    const plate = 'D' + tag.slice(0, 6).toUpperCase();
+    const plate = 'D-' + tag.slice(0, 6).toUpperCase();
     const options = { cwd: root, env: { ...process.env, APP_ENV: 'test' }, windowsHide: true };
     const args = (name, ...values) => ['tests/vehicle-fixture.php', name, tag, ...values.map(String)];
     const fixture = (name, ...values) => {
@@ -107,6 +107,43 @@ export async function vehicleTests({ base, client, login, server, php, root, tag
         assert.deepEqual((await owners('Nonaktif')).owners, []);
         assert.ok((await owners('Asal')).owners[0].no_whatsapp);
         await expect(send('/kendaraan', 'POST', makeVehicle(disabledOwner, 'N')), 422);
+        for (const [input, formatted] of [
+            ['bm 0 ns', 'BM 0 NS'], ['bm1234xx', 'BM 1234 XX'], ['BM   5678   AB', 'BM 5678 AB'],
+            ['bm9012cd', 'BM 9012 CD'], ['b0123ac', 'B 0123 AC'], ['cd  10  24', 'CD 10 24'], ['cc1024', 'CC1024'],
+        ]) {
+            const added = await expect(send('/kendaraan', 'POST', makeVehicle(oldOwner, '', { no_polisi: input })), 201);
+            const saved = await detail(added.id);
+            assert.equal(saved.no_polisi, formatted);
+            assert.equal(fixture('snapshot', added.id).vehicle.no_polisi, formatted);
+            for (const q of [formatted, formatted.replaceAll(' ', '').toLowerCase()]) {
+                assert.ok((await list({ q })).includes(formatted));
+                assert.ok((await expect(send('/kendaraan', 'POST', makeVehicle(newOwner, '', { no_polisi: q })), 422)).errors.no_polisi);
+            }
+            await expect(send(record(added.id), 'DELETE', { version: saved.version, confirmed: true }), 200);
+        }
+        fixture('legacy-plate', oldOwner, 'BM9012CD');
+        fixture('legacy-plate', newOwner, 'BM 9012 CD');
+        const audit = spawnSync(php, ['database/audit-license-plates.php', '--dry-run'], { ...options, encoding: 'utf8' });
+        assert.equal(audit.status, 1);
+        const plan = JSON.parse(audit.stdout);
+        assert.equal(plan.needs_format, 1);
+        assert.equal(plan.conflict_ids.length, 2);
+        assert.match(await list({ q: 'bm9012cd' }), /BM 9012 CD/);
+        assert.match((await expect(send(customerRecord(oldOwner)), 200)).html, /BM 9012 CD/);
+        assert.equal(fixture('snapshot', plan.format_ids[0]).vehicle.no_polisi, 'BM9012CD');
+        for (const legacy of plan.conflict_ids) {
+            const saved = await detail(legacy);
+            await expect(send(record(legacy), 'DELETE', { version: saved.version, confirmed: true }), 200);
+        }
+        const racePlates = await Promise.all([
+            other('/kendaraan', 'POST', makeVehicle(oldOwner, ' XR')),
+            third('/kendaraan', 'POST', makeVehicle(newOwner, 'xr')),
+        ]);
+        assert.deepEqual(racePlates.map(({ status }) => status).sort(), [201, 422]);
+        assert.ok(racePlates.find(({ status }) => status === 422).data.errors.no_polisi);
+        const winnerId = racePlates.find(({ status }) => status === 201).data.id;
+        await expect(send(record(winnerId), 'DELETE', { version: (await detail(winnerId)).version, confirmed: true }), 200);
+        pass('Format umum dan khusus, pencarian canonical, audit konflik baca-saja, serta konkurensi antarformat');
         pass('Guest ditolak pada semua route, administrator dapat membuka daftar, empty state dan pencarian pemilik aktif');
 
         const blank = makeVehicle(oldOwner, '', { no_polisi: '   ', merek: '', model: [], tahun: '26' });
@@ -117,14 +154,14 @@ export async function vehicleTests({ base, client, login, server, php, root, tag
             assert.ok((await expect(send('/kendaraan', 'POST', makeVehicle(oldOwner, 'YEAR', { tahun: invalidYear })), 422)).errors.tahun);
         }
         const original = makeVehicle(oldOwner, '', {
-            no_polisi: plate.slice(0, 1).toLowerCase() + ' \t ' + plate.slice(1).toLowerCase() + '\u00a0x',
+            no_polisi: plate.toLowerCase() + ' \t\u00a0x',
         });
         const duplicates = await Promise.all([send('/kendaraan', 'POST', original), send('/kendaraan', 'POST', original)]);
         assert.deepEqual(duplicates.map((result) => result.status).sort(), [200, 201]);
         const id = duplicates[0].data.id;
         assert.equal(duplicates[1].data.id, id);
         let current = await detail(id);
-        assert.equal(current.no_polisi, plate + 'X');
+        assert.equal(current.no_polisi, plate + ' X');
         assert.equal(current.tahun, null);
         assert.equal(current.is_active, 1);
         assert.match(current.html, /Belum ada riwayat transaksi/);
@@ -135,7 +172,7 @@ export async function vehicleTests({ base, client, login, server, php, root, tag
         assert.match(await list({ q: plate + 'l' }), /Merek Fixture/);
         const finishPlate = await hold('hold-plate', newOwner, plate + 'R');
         let plateFinished = false;
-        const conflicting = other('/kendaraan', 'POST', makeVehicle(oldOwner, ' r')).then((result) => {
+        const conflicting = other('/kendaraan', 'POST', makeVehicle(oldOwner, 'r')).then((result) => {
             plateFinished = true;
             return result;
         });

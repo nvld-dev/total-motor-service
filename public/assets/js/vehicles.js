@@ -5,6 +5,12 @@ import { messageFor, request, setupListing } from './master-data.js';
 const refreshListing = setupListing('vehicle', '/kendaraan', 'Memuat daftar kendaraan.');
 const addButton = document.querySelector('.page-header [data-vehicle-action="create"]');
 const fields = ['no_polisi', 'merek', 'model', 'tahun'];
+const plateInput = document.getElementById('vehicle-no_polisi');
+plateInput.addEventListener('change', () => {
+    const value = plateInput.value.replace(/[\p{Z}\u0009-\u000d\u0085]+/gu, ' ').replace(/^ | $/g, '').toUpperCase();
+    const common = /^(?!C[CD] ?[0-9])([A-Z]{1,2}) ?([0-9]{1,4})(?: ?([A-Z]{1,3}))?$/.exec(value);
+    plateInput.value = common ? common.slice(1).filter(Boolean).join(' ') : value;
+});
 const actions = {
     create: { title: 'Tambah Kendaraan', label: 'Simpan', route: '/kendaraan', method: 'POST' },
     edit: { title: 'Edit Kendaraan', label: 'Simpan Perubahan', route: '/kendaraan/rekaman', method: 'PATCH' },

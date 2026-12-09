@@ -82,3 +82,9 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 
 - Pasang sidebar desktop pada viewport dengan area gulir navigasi tersendiri. Header logo dan topbar menggunakan tinggi 64 px pada lebar sidebar 256 dan 72 px.
 - Komponen dropdown bersama memilih arah berdasarkan ruang yang tersedia dan memosisikan panel ulang saat viewport atau konten digulir. Panel aksi memakai lapisan atas browser agar dapat tampil melewati batas container tabel. Fokus kembali ke pemicu tanpa menggeser halaman saat menu atau modal aksi ditutup. [Hasil pengujian](TESTING.md#perbaikan-shell-dan-dropdown)
+
+## Finalisasi UI dan nomor polisi Phase 05.2
+
+- Field reusable menggunakan satu border Automotive Orange saat fokus pada tema terang dan gelap. Indikator validasi tetap tersedia.
+- Kendaraan menyimpan nomor polisi pada format yang mudah dibaca. Pencarian dan duplikat tetap memakai representasi tanpa spasi. Tampilan kendaraan dan detail pelanggan merapikan format lama saat dibaca.
+- Audit lokal baca-saja menemukan satu kendaraan yang perlu dirapikan dan nol konflik. Normalisasi massal menunggu persetujuan pengguna. [Hasil pengujian](TESTING.md#finalisasi-ui-dan-nomor-polisi-phase-052)

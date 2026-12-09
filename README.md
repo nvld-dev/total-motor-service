@@ -182,7 +182,9 @@ Masuk sebagai administrator lalu buka [Data Kendaraan](http://total-motor-servic
 | `PATCH /kendaraan/status?id=…` | Menetapkan status Aktif atau Nonaktif. |
 | `DELETE /kendaraan/rekaman?id=…` | Menghapus kendaraan tanpa referensi transaksi setelah konfirmasi. |
 
-Nomor polisi disimpan dalam huruf kapital tanpa spasi. Merek dan model wajib. Tahun opsional dan menerima empat digit mulai 1901 sampai satu tahun setelah tahun berjalan di WIB, dengan batas MySQL 2155. Data transaksi dan pengingat historis mengikuti transaksi asal setelah perpindahan pemilik.
+Nomor polisi disimpan dalam huruf kapital dengan spasi yang rapi. Pola umum seperti BM1234XX ditampilkan sebagai BM 1234 XX. Format khusus mempertahankan pemisahnya. Pencarian dan validasi duplikat memakai bentuk pembanding tanpa spasi. Merek dan model wajib. Tahun opsional dan menerima empat digit mulai 1901 sampai satu tahun setelah tahun berjalan di WIB, dengan batas MySQL 2155. Data transaksi dan pengingat historis mengikuti transaksi asal setelah perpindahan pemilik.
+
+Jalankan `& $tmsPhp database/audit-license-plates.php --dry-run` untuk memeriksa format kendaraan lama. Audit membaca satu snapshot database dan melaporkan jumlah serta ID kendaraan yang perlu ditinjau, termasuk konflik duplikat. Perintah ini hanya membaca data. Penyimpanan melalui formulir edit menerapkan format pada kendaraan yang dipilih.
 
 Gunakan `node tests/authentication.mjs --vehicles --browser` untuk verifikasi dengan Chrome dan skema `total_motor_service_2_test` yang telah dimigrasi. Runner memerlukan tabel pelanggan dan kendaraan uji kosong. Pengaturan browser sama dengan runner autentikasi. [Hasil uji dan langkah review](docs/TESTING.md#phase-052--data-kendaraan)
 

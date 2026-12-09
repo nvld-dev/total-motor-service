@@ -9,7 +9,8 @@ use PDOStatement;
 final class VehicleRepository
 {
     private const FROM_OWNER = 'FROM kendaraan AS v JOIN pelanggan AS p ON p.id_pelanggan = v.id_pelanggan';
-    private const COMPACT_PLATE = "REGEXP_REPLACE(v.no_polisi, '[[:space:]]+', '')";
+    private const CANONICAL_PLATE = "UPPER(REGEXP_REPLACE(v.no_polisi, '[[:space:]]+', ''))";
+    private const PLATE_LOCK = "CONCAT('tms2:kendaraan:', SHA1(DATABASE()))";
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -79,9 +80,34 @@ final class VehicleRepository
     {
         // Periksa juga nomor lama yang tersimpan dengan spasi sebelum modul ini tersedia.
         return (bool) $this->query(
-            'SELECT EXISTS(SELECT 1 FROM kendaraan AS v WHERE v.id_kendaraan <> ? AND ' . self::COMPACT_PLATE . ' = ?)',
+            'SELECT EXISTS(SELECT 1 FROM kendaraan AS v WHERE v.id_kendaraan <> ? AND ' . self::CANONICAL_PLATE . ' = ?)',
             [$except, $plate],
         )->fetchColumn();
+    }
+
+    public function acquirePlateWriteLock(): bool
+    {
+        return (int) $this->query('SELECT GET_LOCK(' . self::PLATE_LOCK . ', 5)')->fetchColumn() === 1;
+    }
+
+    public function releasePlateWriteLock(): void
+    {
+        $this->query('DO RELEASE_LOCK(' . self::PLATE_LOCK . ')');
+    }
+
+    public function plateRecords(): array
+    {
+        return $this->query('SELECT id_kendaraan, no_polisi FROM kendaraan ORDER BY id_kendaraan')->fetchAll();
+    }
+
+    public function plateConflictIds(): array
+    {
+        return $this->query(
+            'SELECT id_kendaraan FROM (
+                SELECT v.id_kendaraan, COUNT(*) OVER (PARTITION BY ' . self::CANONICAL_PLATE . ') AS total
+                FROM kendaraan AS v
+             ) AS grouped WHERE total > 1 ORDER BY id_kendaraan'
+        )->fetchAll(PDO::FETCH_COLUMN);
     }
 
     public function hasTransactions(int $id): bool
@@ -141,7 +167,7 @@ final class VehicleRepository
         $parameters = [];
         if ($search !== '') {
             $pattern = self::contains($search);
-            $conditions[] = '(' . self::COMPACT_PLATE . " LIKE ? ESCAPE '!' OR v.merek LIKE ? ESCAPE '!'
+            $conditions[] = '(' . self::CANONICAL_PLATE . " LIKE ? ESCAPE '!' OR v.merek LIKE ? ESCAPE '!'
                 OR v.model LIKE ? ESCAPE '!' OR p.nama_pelanggan LIKE ? ESCAPE '!')";
             $parameters = [self::contains($plate), $pattern, $pattern, $pattern];
         }

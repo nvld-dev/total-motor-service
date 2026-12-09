@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\LicensePlate;
 use App\Repositories\CustomerRepository;
 use PDO;
 use PDOException;
@@ -39,6 +40,10 @@ final class CustomerService
         return $this->transaction(function () use ($id): array {
             $customer = $this->find($id);
             $vehicles = $this->customers->vehicles($id);
+            foreach ($vehicles as &$vehicle) {
+                $vehicle['no_polisi'] = LicensePlate::format($vehicle['no_polisi']);
+            }
+            unset($vehicle);
             $history = $this->customers->history($id);
             return $customer + [
                 'vehicles' => $vehicles,

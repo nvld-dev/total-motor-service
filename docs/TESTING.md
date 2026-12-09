@@ -466,6 +466,34 @@ node storage/ui-testing/phase03.mjs
 
 Pengujian browser memakai emulasi tablet dan ponsel Chrome. Perangkat fisik, pembaca layar, dan browser selain Chrome belum diuji.
 
+## Finalisasi UI dan nomor polisi Phase 05.2
+
+Pengujian pada 9 Desember 2026 (WIB) menggunakan Laragon, PHP 8.3.37, MySQL 8.0.30 dan Chrome 158.0.8127.108.
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Fokus field reusable | Chrome pada 1440 × 1024 dan 390 × 844 dalam kedua tema. Input biasa, search dengan ikon, textarea, select, nominal dengan awalan Rp, tanggal, dan password menampilkan border #EA580C saat fokus. Ketebalan 1 px, radius 8 px, dan posisi serta dimensi field tetap sama. Wrapper tanpa border tambahan dan tidak ada bayangan luar. Field invalid mempertahankan pesan dan atribut validasi. Tab memindahkan fokus dari username ke password. |
+| Nomor polisi dan pilihan pemilik | HTTP MySQL memverifikasi kapitalisasi dan spasi, pola umum antarwilayah, awalan khusus, duplikat antarformat, pencarian dengan dan tanpa spasi serta format lama pada detail pelanggan. Dua koneksi bersamaan yang menggunakan variasi format berbeda menerima satu 201 dan satu 422. Perlindungan UNIQUE diuji terpisah. Chrome memverifikasi format input setelah fokus berpindah pada tambah dan edit, serta border fokus pemilih pelanggan. |
+| Audit baca-saja | Pada database lokal ada 1 kendaraan yang perlu dirapikan, tanpa konflik atau nilai invalid. Pada skema uji, fixture ringkas dan berspasi terdeteksi sebagai konflik dan audit keluar dengan kode 1. Pembacaan ulang menunjukkan nilai ringkas fixture masih tersimpan. |
+| Regresi | Modul pelanggan, kendaraan dan autentikasi lulus HTTP dan delapan kombinasi viewport/tema Chrome. Edit kendaraan mempertahankan snapshot transaksi. Verifikasi migrasi lokal dan uji mencocokkan 15 tabel dengan 0 tabel baru. Uji skema mengonfirmasi 122 atribut dan 22 FK. Smoke Laragon memberi 404 untuk audit CLI pada vhost aplikasi serta 403 melalui default localhost port 80 dan 443. |
+| Build dan sintaks | Build Tailwind, pemeriksaan sintaks JavaScript aplikasi dan runner, serta lint 90 file PHP lulus. |
+
+Perintah utama dari root workspace.
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+& $tmsPhp database/audit-license-plates.php --dry-run
+& $tmsPhp database/migrate.php --verify
+npm.cmd run build
+npm.cmd run check:js
+node tests/field-focus-browser.mjs --standalone
+node tests/authentication.mjs --vehicles --browser
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --browser
+```
+
+Perangkat fisik dan pembaca layar belum diuji.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

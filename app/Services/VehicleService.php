@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\LicensePlate;
 use App\Repositories\CustomerRepository;
 use App\Repositories\VehicleRepository;
 use PDO;
@@ -25,7 +26,7 @@ final class VehicleService
     public function listing(array $query): array
     {
         $search = mb_substr(self::oneLine($query['q'] ?? null), 0, 100, 'UTF-8');
-        $plate = self::plate($search);
+        $plate = LicensePlate::canonical($search);
         $status = $query['status'] ?? '';
         $status = in_array($status, ['aktif', 'nonaktif'], true) ? $status : '';
         $requestedPage = CustomerService::positiveId($query['page'] ?? null) ?? 1;
@@ -37,6 +38,10 @@ final class VehicleService
             $page = min($requestedPage, $lastPage);
             $offset = ($page - 1) * self::PAGE_SIZE;
             $vehicles = $this->vehicles->page($search, $plate, $status, self::PAGE_SIZE, $offset);
+            foreach ($vehicles as &$vehicle) {
+                $vehicle['no_polisi'] = LicensePlate::format($vehicle['no_polisi']);
+            }
+            unset($vehicle);
             return compact('summary', 'count', 'lastPage', 'page', 'offset', 'vehicles', 'search', 'status');
         }, true);
     }
@@ -45,13 +50,15 @@ final class VehicleService
     {
         return $this->transaction(function () use ($id): array {
             $vehicle = $this->vehicles->find($id) ?? throw new VehicleProblem(404, 'Kendaraan sudah tidak tersedia.');
+            $version = self::version($vehicle);
+            $vehicle['no_polisi'] = LicensePlate::format($vehicle['no_polisi']);
             $history = $this->vehicles->history($id);
             return $vehicle + [
                 'history' => $history,
                 'schedules' => $this->vehicles->activeSchedules($id),
                 'can_delete' => (int) $history['transactions'] === 0,
                 'delete_reason' => self::DELETE_BLOCKED,
-                'version' => self::version($vehicle),
+                'version' => $version,
             ];
         }, true);
     }
@@ -67,7 +74,7 @@ final class VehicleService
     public function create(array $input): int
     {
         $data = self::validate($input);
-        return $this->transaction(function () use ($input, $data): int {
+        return $this->writePlate(function () use ($input, $data): int {
             $owner = $this->lockActiveOwner($input['id_pelanggan'] ?? null);
             $this->requireUniquePlate($data['no_polisi']);
             return $this->vehicles->insert($owner, $data);
@@ -77,7 +84,7 @@ final class VehicleService
     public function update(int $id, array $input): void
     {
         $data = self::validate($input);
-        $this->transaction(function () use ($id, $input, $data): void {
+        $this->writePlate(function () use ($id, $input, $data): void {
             $this->checkVersion($this->lockVehicle($id), $input['version'] ?? null);
             $this->requireUniquePlate($data['no_polisi'], $id);
             $this->vehicles->update($id, $data);
@@ -135,18 +142,23 @@ final class VehicleService
 
     private static function validate(array $input): array
     {
-        $data = ['no_polisi' => self::plate(self::oneLine($input['no_polisi'] ?? null))];
+        $plate = $input['no_polisi'] ?? null;
+        $data = ['no_polisi' => LicensePlate::format(is_string($plate) ? $plate : '')];
         $errors = [];
+        if ($data['no_polisi'] === '') {
+            $errors['no_polisi'] = 'Masukkan nomor polisi.';
+        } elseif (!LicensePlate::isValid($data['no_polisi'])) {
+            $errors['no_polisi'] = 'Gunakan maksimal ' . LicensePlate::MAX_LENGTH . ' karakter tanpa karakter kontrol.';
+        }
         foreach ([
-            'no_polisi' => ['nomor polisi', 15],
-            'merek' => ['merek kendaraan', 50],
-            'model' => ['model kendaraan', 50],
-        ] as $field => [$label, $max]) {
-            $data[$field] ??= self::oneLine($input[$field] ?? null);
+            'merek' => 'merek kendaraan',
+            'model' => 'model kendaraan',
+        ] as $field => $label) {
+            $data[$field] = self::oneLine($input[$field] ?? null);
             if ($data[$field] === '') {
                 $errors[$field] = 'Masukkan ' . $label . '.';
-            } elseif (mb_strlen($data[$field], 'UTF-8') > $max || preg_match('/\p{C}/u', $data[$field]) !== 0) {
-                $errors[$field] = "Gunakan maksimal $max karakter tanpa karakter kontrol.";
+            } elseif (mb_strlen($data[$field], 'UTF-8') > 50 || preg_match('/\p{C}/u', $data[$field]) !== 0) {
+                $errors[$field] = 'Gunakan maksimal 50 karakter tanpa karakter kontrol.';
             }
         }
         $raw = $input['tahun'] ?? '';
@@ -165,11 +177,6 @@ final class VehicleService
     private static function oneLine(mixed $value): string
     {
         return is_string($value) ? trim(preg_replace('/[\p{Z}\x09-\x0D\x{0085}]+/u', ' ', $value) ?? '', ' ') : '';
-    }
-
-    private static function plate(string $value): string
-    {
-        return mb_strtoupper(str_replace(' ', '', $value), 'UTF-8');
     }
 
     private function lockActiveOwner(mixed $value): int
@@ -192,7 +199,7 @@ final class VehicleService
 
     private function requireUniquePlate(string $plate, int $except = 0): void
     {
-        if ($this->vehicles->plateExists($plate, $except)) {
+        if ($this->vehicles->plateExists(LicensePlate::canonical($plate), $except)) {
             throw self::duplicatePlate();
         }
     }
@@ -217,6 +224,19 @@ final class VehicleService
     {
         if (!is_string($version) || !hash_equals(self::version($vehicle), $version)) {
             throw new VehicleProblem(409, 'Data kendaraan telah berubah. Buka kembali tindakan untuk memuat data terbaru.');
+        }
+    }
+
+    private function writePlate(callable $operation): mixed
+    {
+        // Ambil kunci sebelum membuka snapshot dan lepas setelah commit atau rollback.
+        if (!$this->vehicles->acquirePlateWriteLock()) {
+            throw new VehicleProblem(409, 'Nomor polisi sedang diperbarui. Buka kembali tindakan dan coba lagi.');
+        }
+        try {
+            return $this->transaction($operation);
+        } finally {
+            $this->vehicles->releasePlateWriteLock();
         }
     }
 

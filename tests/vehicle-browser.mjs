@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { verifyFloatingActions } from './dropdown-browser.mjs';
+import { checkFieldFocus } from './field-focus-browser.mjs';
 
 export async function vehicleBrowserTests(base, credentials) {
     const library = process.env.TMS_PLAYWRIGHT_PATH
@@ -150,10 +151,12 @@ async function review(context, base, credentials, theme, width, height, screensh
     await picker.press('Enter');
     assert.equal(await picker.inputValue(), credentials.prefix + 'Asal');
     assert.equal(await picker.getAttribute('aria-invalid'), null);
-    const plate = credentials.plate + 'UI' + width + theme[0].toUpperCase();
+    await checkFieldFocus(picker);
+    const plate = 'BM ' + width + ' ' + theme[0].toUpperCase();
     const number = editor.getByLabel('Nomor Polisi');
-    await number.fill(plate.toLowerCase());
+    await number.fill(plate.replaceAll(' ', '').toLowerCase());
     await editor.getByLabel('Merek').fill('Merek Browser');
+    assert.equal(await number.inputValue(), plate);
     await editor.getByLabel('Model').fill('Model Browser');
     await overflow();
 
@@ -161,7 +164,7 @@ async function review(context, base, credentials, theme, width, height, screensh
         await page.route('**/kendaraan', (route) => route.fulfill({ status: 500, contentType: 'text/plain', body: 'Terjadi kesalahan internal.' }), { times: 1 });
         await save.click();
         await editor.getByRole('alert').getByText('Terjadi kesalahan saat menghubungi server. Coba lagi.').waitFor();
-        assert.equal(await number.inputValue(), plate.toLowerCase());
+        assert.equal(await number.inputValue(), plate);
         assert.equal(await page.locator('.toast').count(), 0);
     }
     let release;
@@ -199,7 +202,10 @@ async function review(context, base, credentials, theme, width, height, screensh
     await openAction(plate, 'Edit');
     await editor.getByText(credentials.prefix + 'Asal', { exact: true }).waitFor();
     assert.equal(await picker.isVisible(), false);
+    assert.equal(await number.inputValue(), plate);
+    await number.fill(plate.replaceAll(' ', '').toLowerCase());
     await editor.getByLabel('Model').fill('Model Diubah');
+    assert.equal(await number.inputValue(), plate);
     await editor.getByRole('button', { name: 'Simpan Perubahan' }).click();
     await toast('Perubahan kendaraan berhasil disimpan.');
     await listUpdated();
