@@ -12,6 +12,7 @@ $checks = [
     'PHP CLI 8.3.x (' . PHP_VERSION . ', ' . (PHP_ZTS ? 'ZTS' : 'NTS') . ')' => PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 3,
     'PDO' => extension_loaded('pdo'),
     'Driver PDO MySQL' => extension_loaded('pdo') && in_array('mysql', PDO::getAvailableDrivers(), true),
+    'Ekstensi mbstring' => extension_loaded('mbstring'),
     'Zona waktu Asia/Jakarta' => date_default_timezone_get() === 'Asia/Jakarta',
     'Bahasa id dan mata uang IDR' => $config['locale'] === 'id' && $config['currency'] === 'IDR',
     'APP_ENV (' . $config['environment'] . ')' => in_array($config['environment'], ['local', 'test', 'production'], true),

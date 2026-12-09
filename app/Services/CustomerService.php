@@ -18,10 +18,7 @@ final class CustomerService
 
     public function listing(array $query): array
     {
-        $search = self::oneLine(self::input($query, 'q')) ?? '';
-        $search = preg_match('/\A.{0,100}/us', $search, $matches) ? $matches[0] : '';
-        $phone = self::phoneDigits($search);
-        $phone = preg_replace('/\A(?:0|62)(?=8)/', '', $phone ?? '') ?? '';
+        [$search, $phone] = self::searchTerms(self::input($query, 'q'));
         $status = self::input($query, 'status');
         $status = in_array($status, ['aktif', 'nonaktif'], true) ? $status : '';
         $requestedPage = self::positiveId($query['page'] ?? null) ?? 1;
@@ -111,6 +108,14 @@ final class CustomerService
             return null;
         }
         return (int) $value;
+    }
+
+    public static function searchTerms(string $query): array
+    {
+        $search = self::oneLine($query) ?? '';
+        $search = preg_match('/\A.{0,100}/us', $search, $matches) ? $matches[0] : '';
+        $phone = self::phoneDigits($search);
+        return [$search, preg_replace('/\A(?:0|62)(?=8)/', '', $phone ?? '') ?? ''];
     }
 
     private static function validate(array $input): array

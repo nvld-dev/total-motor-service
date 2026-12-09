@@ -39,6 +39,27 @@ return [
     '/pelanggan/status' => [
         'methods' => ['PATCH' => $customers->status(...)],
     ],
+    '/kendaraan' => [
+        'methods' => ['GET' => $vehicles->index(...), 'HEAD' => $vehicles->index(...), 'POST' => $vehicles->create(...)],
+    ],
+    '/kendaraan/cari' => [
+        'methods' => ['POST' => $vehicles->search(...)],
+    ],
+    '/kendaraan/pemilik' => [
+        'methods' => ['POST' => $vehicles->owners(...)],
+    ],
+    '/kendaraan/rekaman' => [
+        'methods' => [
+            'GET' => $vehicles->detail(...), 'HEAD' => $vehicles->detail(...),
+            'PATCH' => $vehicles->update(...), 'DELETE' => $vehicles->delete(...),
+        ],
+    ],
+    '/kendaraan/pindah-pemilik' => [
+        'methods' => ['PATCH' => $vehicles->transfer(...)],
+    ],
+    '/kendaraan/status' => [
+        'methods' => ['PATCH' => $vehicles->status(...)],
+    ],
     '/logout' => [
         'methods' => ['POST' => $authController->logout(...)],
     ],

@@ -396,6 +396,51 @@ Tangkapan layar tersedia di `storage/ui-testing/phase04/login-background/`. Pera
 
 Penyesuaian gradasi horizontal lulus build Tailwind dan regresi `node tests/authentication.mjs --browser` pada kedelapan kombinasi viewport dan tema. Pemeriksaan visual pada 1440 × 1024 dan 390 × 844 menunjukkan foto tetap terlihat di kiri dan sisi kanan lebih gelap di sekitar form. Halaman login, CSS hasil build, dan WebP merespons HTTP 200 di Laragon.
 
+## Phase 05.2 — Data Kendaraan
+
+Pengujian pada 9 Desember 2026 (WIB) memakai PHP 8.3.37 NTS, MySQL 8.0.30, Node.js 24.18.0 dan Chrome 158.0.8127.108 pada Windows/Laragon. Runner memakai proses PHP loopback dan skema `total_motor_service_2_test`. Fixture memakai identitas acak dan dibersihkan setelah uji.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| Route, daftar dan pemilih | Guest mendapat 302 pada HTML dan 401 pada JSON. Administrator dapat membaca empty state. Ringkasan global tetap konsisten saat daftar difilter. Pencarian nomor polisi, merek, model, pemilik, dan pencarian pemilih dengan WhatsApp berhasil. Paginasi menampilkan 10 baris dan membatasi halaman berlebih. Pemilih menyaring pelanggan nonaktif dan pemilik asal pada alur transfer. | PASS |
+| Tambah, edit, detail | Tahun opsional tersimpan NULL. Tahun di luar rentang, tipe salah, pemilik nonaktif/hilang dan field kosong ditolak. Nomor polisi unik terhadap kapitalisasi, whitespace dan data lama yang masih berspasi. Dua POST dengan kunci sama memakai satu ID. INSERT bersamaan yang menunggu indeks UNIQUE menghasilkan error inline. Edit mengabaikan ID pemilik dan status dari payload. Detail menampilkan jumlah transaksi, servis selesai, jadwal aktual, pemilik dan statusnya. | PASS |
+| Transfer dan rollback | Tujuan sama, tidak aktif, atau hilang ditolak. Dua koneksi yang memakai versi awal sama menghasilkan satu transfer dan satu konflik 409. Penonaktifan tujuan yang mengunci baris lebih dulu membuat transfer ditolak setelah status terbaru terbaca. Penguncian satu baris jadwal memaksa timeout saat transfer dan membuktikan perubahan pemilik di-rollback. Transfer berhasil mengubah jadwal aktif menjadi nonaktif dan mempertahankan jadwal digantikan, FK pelanggan transaksi, snapshot nama/nomor polisi, dan pengingat historis. Transfer balik mempertahankan status jadwal. | PASS |
+| Aktivasi, penghapusan dan integrasi pelanggan | Penonaktifan kendaraan mempertahankan jadwal aktif. Status kendaraan bisa aktif ketika pemiliknya nonaktif. Aktivasi ulang mempertahankan jadwal yang nonaktif. Hapus dengan konfirmasi berhasil pada kendaraan bebas transaksi. Hapus ditolak dengan 409 saat transaksi telah ada atau baru masuk secara bersamaan. Daftar dan jumlah kendaraan pelanggan lama/baru berubah sesuai transfer, atribusi transaksi tetap pada pelanggan asal, dan pelanggan yang masih memiliki kendaraan tidak dapat dihapus. | PASS |
+| Keamanan HTTP | CSRF kosong atau salah ditolak pada POST, PATCH dan DELETE. Metode salah, ID di luar batas atau berbentuk array, dan JSON rusak ditolak. Kata kunci mirip SQL dan wildcard diperlakukan sebagai teks. Markup fixture ditampilkan ter-escape. | PASS |
+| Browser kendaraan | Chrome 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844 pada kedua tema. Tabel 44 px atau kartu mobile, navigasi aktif, dropdown, fokus, Escape, selector dengan keyboard/mouse/sentuh, tautan saat pemilik kosong, validasi inline, modal yang dapat digulir, spinner dan toast lulus tanpa overflow. Simulasi 500 mempertahankan isian dan submit berulang saat loading menghasilkan satu POST. | PASS |
+| Fondasi dan skema | PHP lint lulus untuk 88 file dan environment lulus 9/9. Build Tailwind, lint JavaScript dan sintaks runner lulus. `database/migrate.php --verify` mencocokkan 15 tabel pada skema lokal dan uji dengan 0 tabel baru. `tests/database.php` memverifikasi 15 tabel, 122 atribut, 22 FK, constraint, snapshot, locking, rekonsiliasi dan rollback fixture. | PASS |
+| Regresi Phase 03–04 dan login | Showcase Chrome lulus di empat viewport. Regresi autentikasi HTTP mencakup login/logout, sesi, CSRF, pembatas percobaan dan respons error. Chrome lulus login/logout, aset latar dan gradasi pada delapan kombinasi viewport/tema. | PASS |
+| Regresi Phase 05.1 | Modul pelanggan lulus kembali pengujian HTTP dan delapan kombinasi Chrome setelah berbagi fungsi daftar dan pencarian. Uji fokus menunggu dialog mengembalikan fokus ke menu aksi setelah Escape. Fixture pelanggan, kendaraan, transaksi dan pengingat dibersihkan. | PASS |
+| Smoke Laragon | 19 URL sesuai ekspektasi. Root, dashboard, pelanggan, kendaraan, dan detail guest mengarahkan ke login. Aset, CSS dan WebP memberi 200. Berkas privat memberi 404 pada vhost aplikasi dan 403 pada prefiks proyek melalui default localhost di port 80 dan 443. | PASS |
+
+Jalankan dari root workspace.
+
+```powershell
+npm.cmd run build
+npm.cmd run check:js
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+& $tmsPhp tests/environment.php
+& $tmsPhp database/migrate.php --verify
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/database.php
+Remove-Item Env:APP_ENV
+node tests/authentication.mjs --vehicles --browser
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --browser
+node storage/ui-testing/phase03.mjs
+```
+
+Tangkapan layar daftar dan transfer dari delapan kombinasi viewport/tema tersimpan di `storage/ui-testing/phase05-2/`.
+
+### Review manual Phase 05.2
+
+1. Masuk dengan akun lokal lalu buka [Data Kendaraan](http://total-motor-service-2.test/kendaraan) melalui sidebar atau **Menu**. Tinjau ringkasan, filter, Reset Filter, tampilan tabel atau kartu, serta menu aksi pada kedua tema.
+2. Buka **Tambah Kendaraan**. Cari pemilik aktif dengan nama atau WhatsApp dan gunakan tombol panah, Enter, Tab, serta Escape. Buka **Edit** dan pastikan pemilik saat ini tampil sebagai informasi.
+3. Gunakan detail kendaraan yang tersedia untuk memeriksa pemilik, status masing-masing, riwayat dan jadwal. Jalankan runner dengan `--vehicles --browser` untuk mencoba penyimpanan, transfer, perubahan status dan hapus dengan fixture terisolasi.
+
+Perangkat fisik dan pembaca layar belum diuji. Guard pemilihan kendaraan/pemilik untuk transaksi serta pengingat mengikuti phase saat fitur tersebut tersedia.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

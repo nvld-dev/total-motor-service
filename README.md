@@ -1,10 +1,10 @@
 # Total Motor Service 2
 
-Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.1 dan spesifikasi desain menjadi acuan pengembangan. Administrator dapat masuk, membuka dashboard sementara, dan mengelola pelanggan pada Phase 05.1.
+Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.1 dan spesifikasi desain menjadi acuan pengembangan. Administrator dapat masuk, membuka dashboard sementara, serta mengelola pelanggan dan kendaraan.
 
 ## Menjalankan di Laragon
 
-1. Gunakan workspace `C:\laragon\www\total-motor-service-2`. Jalankan Apache dan MySQL 8.0.30 dari Laragon. Gunakan PHP 8.3.37 NTS.
+1. Gunakan workspace `C:\laragon\www\total-motor-service-2`. Jalankan Apache dan MySQL 8.0.30 dari Laragon. Gunakan PHP 8.3.37 NTS dengan ekstensi PDO MySQL dan `mbstring`.
 2. Jalankan pemeriksaan dengan executable PHP yang ditetapkan. PATH terminal pada saat audit masih mengarah ke PHP 8.1.
 
    ```powershell
@@ -165,6 +165,26 @@ Buka [Data Pelanggan](http://total-motor-service-2.test/pelanggan) setelah login
 Nama dan nomor WhatsApp wajib. Nomor seluler Indonesia dengan awalan 08, 62 atau +62 disimpan sebagai digit berawalan 62. Alamat boleh kosong dan dua pelanggan boleh memakai nomor yang sama. Pelanggan dengan kendaraan atau referensi transaksi dapat dinonaktifkan untuk mempertahankan riwayat.
 
 Jalankan `node tests/authentication.mjs --customers --browser` untuk pengujian HTTP dan Chrome dengan skema `total_motor_service_2_test` yang sudah dimigrasi dan tabel pelanggan uji kosong. Gunakan konfigurasi browser yang sama dengan pengujian autentikasi. [Hasil uji dan langkah review](docs/TESTING.md#phase-051--data-pelanggan)
+
+## Data Kendaraan
+
+Masuk sebagai administrator lalu buka [Data Kendaraan](http://total-motor-service-2.test/kendaraan). Pilih **Kendaraan** dari sidebar desktop atau dari **Menu** pada tablet dan ponsel. Daftar menampilkan 10 kendaraan per halaman dan dapat dicari berdasarkan nomor polisi, merek, model, atau pemilik. Ringkasan menghitung status kendaraan sendiri. Kelayakan transaksi baru kelak juga mensyaratkan status pemilik aktif.
+
+| Rute | Fungsi |
+|---|---|
+| `GET /kendaraan` | Membuka daftar dan ringkasan global. |
+| `POST /kendaraan/cari` | Mencari, memfilter, dan mengambil halaman hasil dari server. |
+| `POST /kendaraan/pemilik` | Mencari pelanggan aktif berdasarkan nama atau WhatsApp. |
+| `POST /kendaraan` | Menambah kendaraan aktif untuk pelanggan aktif. |
+| `GET /kendaraan/rekaman?id=…` | Membaca kendaraan, pemilik saat ini, ringkasan transaksi, dan jadwal servis aktif. |
+| `PATCH /kendaraan/rekaman?id=…` | Mengedit nomor polisi, merek, model, dan tahun. |
+| `PATCH /kendaraan/pindah-pemilik?id=…` | Memindahkan kendaraan ke pelanggan aktif lain dan menonaktifkan jadwal aktif lama secara atomik. |
+| `PATCH /kendaraan/status?id=…` | Menetapkan status Aktif atau Nonaktif. |
+| `DELETE /kendaraan/rekaman?id=…` | Menghapus kendaraan tanpa referensi transaksi setelah konfirmasi. |
+
+Nomor polisi disimpan dalam huruf kapital tanpa spasi. Merek dan model wajib. Tahun opsional dan menerima empat digit mulai 1901 sampai satu tahun setelah tahun berjalan di WIB, dengan batas MySQL 2155. Data transaksi dan pengingat historis mengikuti transaksi asal setelah perpindahan pemilik.
+
+Gunakan `node tests/authentication.mjs --vehicles --browser` untuk verifikasi dengan Chrome dan skema `total_motor_service_2_test` yang telah dimigrasi. Runner memerlukan tabel pelanggan dan kendaraan uji kosong. Pengaturan browser sama dengan runner autentikasi. [Hasil uji dan langkah review](docs/TESTING.md#phase-052--data-kendaraan)
 
 ## DocumentRoot dan perlindungan localhost
 

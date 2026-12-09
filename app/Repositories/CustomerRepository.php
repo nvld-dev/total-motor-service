@@ -42,6 +42,16 @@ final class CustomerRepository
         return $this->query($sql . ($lock ? ' FOR UPDATE' : ''), [$id])->fetch() ?: null;
     }
 
+    public function activeOptions(string $search, string $phone, int $exclude, int $limit): array
+    {
+        [$where, $parameters] = $this->filters($search, $phone, 'aktif');
+        return $this->query(
+            'SELECT p.id_pelanggan, p.nama_pelanggan, p.no_whatsapp FROM pelanggan AS p '
+            . $where . ' AND p.id_pelanggan <> ? ORDER BY p.nama_pelanggan, p.id_pelanggan LIMIT ?',
+            [...$parameters, $exclude, $limit],
+        )->fetchAll();
+    }
+
     public function vehicles(int $id): array
     {
         return $this->query(

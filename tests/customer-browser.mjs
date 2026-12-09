@@ -107,7 +107,7 @@ async function review(context, base, credentials, theme, width, height, screensh
     assert.equal(await detail.evaluate((element) => element.contains(document.activeElement)), true);
     await page.keyboard.press('Escape');
     await detail.waitFor({ state: 'hidden' });
-    assert.equal(await menu.evaluate((element) => element === document.activeElement), true);
+    await menu.and(page.locator(':focus')).waitFor();
     await Promise.all([page.waitForNavigation(), page.getByRole('link', { name: 'Reset Filter' }).click()]);
     assert.equal(await search.inputValue(), '');
     assert.equal(await filter.inputValue(), '');

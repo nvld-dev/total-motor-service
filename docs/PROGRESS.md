@@ -10,7 +10,8 @@
 | 03 — Design System & Layout | Selesai dan disetujui pengguna setelah perbaikan loading indicator dan alignment header shell. |
 | 04 — Authentication & Security | Selesai dan ditinjau pengguna. Pengujian HTTP, MySQL, keamanan, dan Chrome lulus. Pengguna mengonfirmasi akun lokal, login, akses dashboard, dan logout. |
 | 05.1 — Data Pelanggan | Implementasi dan pengujian lulus. Siap ditinjau pengguna. |
-| 05 — Master Data lainnya, 06–15 | Menunggu phase dan instruksi berikutnya. |
+| 05.2 — Data Kendaraan | Implementasi KF-04 dan bagian kendaraan dari KF-31 selesai dan lulus pengujian. Siap ditinjau pengguna. |
+| 05.3–05.4 — Master Data lainnya, 06–15 | Menunggu phase dan instruksi berikutnya. |
 
 ## Audit awal Phase 01
 
@@ -68,3 +69,11 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 ## Penyesuaian visual login
 
 - Gunakan gambar lokal `public/assets/images/login-bg.webp` sebagai latar layar penuh. Posisi fokus berbeda pada desktop dan ponsel. Gradasi menggelapkan sisi kanan di sekitar form, sementara lapisan tipis di bagian atas menjaga keterbacaan wordmark. [Hasil pengujian](TESTING.md#latar-foto-halaman-login)
+- Checkpoint gradasi terpisah tersimpan di commit lokal `fcacb0e`.
+
+## Perubahan Phase 05.2
+
+- Implementasikan daftar kendaraan, ringkasan status global, pencarian, filter, paginasi, tambah, detail, edit, transfer, perubahan status, dan hapus aman pada `/kendaraan`. Controller, service, repository, view dan Fetch memakai MySQL aktual serta shell Phase 03. Pemilih mencari pelanggan aktif berdasarkan nama atau WhatsApp.
+- Transfer mengunci pelanggan tujuan dan kendaraan, lalu memperbarui pemilik dan menonaktifkan jadwal aktif dalam satu transaksi. Detail pelanggan membaca relasi pemilik terkini. Transaksi, snapshot dan riwayat pengingat tetap mengikuti catatan historis.
+- Uji HTTP, MySQL, transfer dan hapus bersamaan, serta delapan kombinasi Chrome lulus. Regresi Phase 01–05.1 lulus. Skema tetap 15 tabel, 122 atribut dan 22 FK. Seluruh fixture dijalankan di skema uji. [Hasil aktual dan review manual](TESTING.md#phase-052--data-kendaraan)
+- Kebijakan status kendaraan dan penyaringan pengingat mendatang tercatat untuk review. Penerapan guard pada form serta penyimpanan transaksi dan pengingat mengikuti phase pemakainya. [Keputusan teknis](DECISIONS.md#keputusan-teknis-phase-052)

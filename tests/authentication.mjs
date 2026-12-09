@@ -79,9 +79,9 @@ function client(base, initialCookie = '') {
     let cookie = initialCookie;
     return {
         cookie: () => cookie,
-        async request(route, { method = 'GET', fields, headers = {} } = {}) {
+        async request(route, { method = 'GET', fields, body, headers = {} } = {}) {
             const response = await fetch(base + route, {
-                method, redirect: 'manual', body: fields && new URLSearchParams(fields),
+                method, redirect: 'manual', body: body ?? (fields && new URLSearchParams(fields)),
                 headers: cookie ? { ...headers, Cookie: cookie } : headers,
             });
             for (const item of response.headers.getSetCookie()) {
@@ -325,7 +325,10 @@ try {
     fixturesCreated = true;
     pass('Seeder Phase 02 membuat tiga akun dummy dan menyimpan hash pada database uji');
     const base = await server();
-    if (process.argv.includes('--customers')) {
+    if (process.argv.includes('--vehicles')) {
+        const { vehicleTests } = await import('./vehicles.mjs');
+        await vehicleTests({ base, client, login, server, php, root, tag, username, password });
+    } else if (process.argv.includes('--customers')) {
         const { customerTests } = await import('./customers.mjs');
         await customerTests({ base, client, login, server, php, root, tag, username, password });
     } else {

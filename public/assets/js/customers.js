@@ -1,9 +1,7 @@
 import { showToast } from './app.js';
+import { messageFor, request, setupListing } from './master-data.js';
 
-const csrf = document.querySelector('meta[name="csrf-token"]').content;
-const results = document.getElementById('customer-results');
-const listError = document.getElementById('customer-refresh-error');
-const listStatus = document.getElementById('customer-results-status');
+const refreshListing = setupListing('customer', '/pelanggan', 'Memuat daftar pelanggan.');
 const form = document.getElementById('customer-form');
 const fieldset = form.querySelector('fieldset');
 const confirmForm = document.getElementById('customer-confirm-form');
@@ -19,86 +17,10 @@ const text = {
 };
 
 let currentDialog;
-let listRequest;
-let applied = readFilters();
 
 function oneLine(value) {
     return value.replace(/[\p{Z}\t\r\n]+/gu, ' ').replace(/^ +| +$/g, '');
 }
-
-function readFilters() {
-    const filters = results.querySelector('#customer-filters');
-    return {
-        q: filters.elements.q.value,
-        status: filters.elements.status.value,
-        page: results.querySelector('[data-page-current]').textContent,
-    };
-}
-
-async function request(url, method = 'GET', data, signal) {
-    const headers = { Accept: 'application/json' };
-    if (data !== undefined) {
-        headers['Content-Type'] = 'application/json';
-        headers['X-CSRF-Token'] = csrf;
-    }
-    const response = await fetch(url, { method, headers, body: JSON.stringify(data), signal });
-    const isJson = response.headers.get('content-type')?.startsWith('application/json');
-    const body = isJson ? await response.json() : null;
-    if (!response.ok || body === null) {
-        const message = response.status === 401
-            ? 'Sesi berakhir. Muat ulang halaman untuk masuk kembali.'
-            : body?.message ?? 'Terjadi kesalahan saat menghubungi server. Coba lagi.';
-        throw Object.assign(new Error(message), { status: response.status, fields: body?.errors });
-    }
-    return body;
-}
-
-function messageFor(error) {
-    return error.status ? error.message : 'Koneksi ke server terputus. Coba lagi.';
-}
-
-async function updateResults(filters, focus) {
-    listRequest?.abort();
-    const controller = new AbortController();
-    listRequest = controller;
-    results.inert = true;
-    results.setAttribute('aria-busy', 'true');
-    listStatus.textContent = 'Memuat daftar pelanggan.';
-    listError.hidden = true;
-    try {
-        const data = await request('/pelanggan/cari', 'POST', filters, controller.signal);
-        results.innerHTML = data.html;
-        applied = readFilters();
-        listStatus.textContent = results.querySelector('[data-page-summary]').textContent;
-    } catch (error) {
-        if (error.name === 'AbortError') return;
-        listStatus.textContent = '';
-        listError.hidden = false;
-    } finally {
-        if (listRequest === controller) {
-            listRequest = null;
-            results.inert = false;
-            results.removeAttribute('aria-busy');
-            if (focus === 'filters') {
-                results.querySelector('#customer-search').focus();
-            } else if (focus === 'page') {
-                const pager = results.querySelector('[data-page-summary]');
-                pager.tabIndex = -1;
-                pager.focus();
-            }
-        }
-    }
-}
-
-results.addEventListener('submit', (event) => {
-    if (event.target.id !== 'customer-filters') return;
-    event.preventDefault();
-    const page = event.submitter?.name === 'page' ? event.submitter.value : null;
-    const data = page ? { ...applied, page } : {
-        q: event.target.elements.q.value, status: event.target.elements.status.value, page: '1',
-    };
-    void updateResults(data, page ? 'page' : 'filters');
-});
 
 document.querySelector('[data-customer-reload]').addEventListener('click', () => window.location.assign('/pelanggan'));
 
@@ -237,7 +159,7 @@ for (const id of ['customer-form-dialog', 'customer-detail-dialog', 'customer-co
         currentDialog.loading.abort();
         if (currentDialog.refresh) {
             addButton.focus();
-            void updateResults(applied);
+            void refreshListing();
         }
         currentDialog = null;
     });
@@ -275,7 +197,7 @@ async function save(context, url, method, data) {
     context.dialog.close();
     addButton.focus();
     showToast('success', result.message);
-    void updateResults(applied);
+    void refreshListing();
 }
 
 form.addEventListener('input', (event) => {
