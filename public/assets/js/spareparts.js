@@ -2,7 +2,7 @@ import { showToast } from './app.js';
 import { messageFor, request, setupListing } from './master-data.js';
 
 const path = '/suku-cadang';
-const refreshListing = setupListing('sparepart', path, 'Memuat daftar suku cadang.', ['q', 'kategori', 'stok', 'status']);
+const refreshListing = setupListing('sparepart-results');
 const form = document.getElementById('sparepart-form');
 const fieldset = form.querySelector('fieldset');
 const confirmForm = document.getElementById('sparepart-confirm-form');

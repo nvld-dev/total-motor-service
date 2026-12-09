@@ -80,11 +80,12 @@ async function review(context, base, credentials, theme, width, height, screensh
 
     const search = page.getByRole('searchbox', { name: 'Cari kendaraan' });
     const filter = page.getByRole('combobox', { name: 'Status', exact: true });
-    const listUpdated = () => page.waitForFunction(() => !document.getElementById('vehicle-results').hasAttribute('aria-busy'));
+    const listUpdated = () => page.locator('#vehicle-results [data-list-content][aria-busy="true"]').waitFor({ state: 'detached' });
+    assert.equal(await page.getByRole('button', { name: 'Terapkan', exact: true }).count(), 0);
     const searchBy = async (text) => {
         await search.fill(text);
-        await search.press('Enter');
         await listUpdated();
+        assert.equal(await search.evaluate((element) => document.activeElement === element), true);
     };
     const count = (text) => page.locator('[data-page-summary]').getByText(text, { exact: true }).waitFor();
     const menu = (plate) => page.locator('details:visible').filter({ has: page.locator('summary[aria-label="Aksi untuk ' + plate + '"]') });
@@ -116,7 +117,10 @@ async function review(context, base, credentials, theme, width, height, screensh
     await page.keyboard.press('Escape');
     await detail.waitFor({ state: 'hidden' });
     await historicalAction.and(page.locator(':focus')).waitFor();
-    await Promise.all([page.waitForNavigation(), page.getByRole('link', { name: 'Reset Filter' }).click()]);
+    const searchElement = await search.elementHandle();
+    await page.getByRole('link', { name: 'Reset Filter' }).click();
+    await count('1–10 dari 15 kendaraan');
+    assert.ok(await searchElement.evaluate((element) => element.isConnected));
     assert.equal(await search.inputValue(), '');
     assert.equal(await filter.inputValue(), '');
 
@@ -245,13 +249,12 @@ async function review(context, base, credentials, theme, width, height, screensh
     await toast('Kendaraan berhasil dinonaktifkan.');
     await listUpdated();
     await filter.selectOption('nonaktif');
-    await page.getByRole('button', { name: 'Terapkan' }).click();
+    await listUpdated();
     await count('1–1 dari 1 kendaraan');
     await openAction(plate, 'Aktifkan');
     await confirmation.getByRole('button', { name: 'Aktifkan', exact: true }).click();
     await page.getByText('Kendaraan tidak ditemukan', { exact: true }).waitFor();
     await filter.selectOption('');
-    await page.getByRole('button', { name: 'Terapkan' }).click();
     await count('1–1 dari 1 kendaraan');
     await openAction(plate, 'Hapus');
     await confirmation.getByRole('button', { name: 'Hapus Permanen', exact: true }).click();

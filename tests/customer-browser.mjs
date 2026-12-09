@@ -72,14 +72,16 @@ async function review(context, base, credentials, theme, width, height, screensh
 
     const search = page.getByRole('searchbox', { name: 'Cari pelanggan' });
     const filter = page.getByRole('combobox', { name: 'Status' });
+    const listUpdated = () => page.locator('#customer-results [data-list-content][aria-busy="true"]').waitFor({ state: 'detached' });
+    assert.equal(await page.getByRole('button', { name: 'Terapkan', exact: true }).count(), 0);
     const summary = page.locator('[data-page-summary]');
     const waitForCount = (text) => page.waitForFunction((value) => {
         return document.querySelector('[data-page-summary]').textContent === value;
     }, text);
     const searchBy = async (text) => {
         await search.fill(text);
-        await search.press('Enter');
-        await page.waitForFunction(() => !document.getElementById('customer-results').hasAttribute('aria-busy'));
+        await listUpdated();
+        assert.equal(await search.evaluate((element) => document.activeElement === element), true);
     };
     const actionBox = (name) => page.locator('details:visible').filter({ has: page.locator('summary[aria-label="Aksi untuk ' + name + '"]') });
     const openMenuAction = async (name, action) => {
@@ -110,7 +112,10 @@ async function review(context, base, credentials, theme, width, height, screensh
     await page.keyboard.press('Escape');
     await detail.waitFor({ state: 'hidden' });
     await menu.and(page.locator(':focus')).waitFor();
-    await Promise.all([page.waitForNavigation(), page.getByRole('link', { name: 'Reset Filter' }).click()]);
+    const searchElement = await search.elementHandle();
+    await page.getByRole('link', { name: 'Reset Filter' }).click();
+    await waitForCount('1–10 dari 12 pelanggan');
+    assert.ok(await searchElement.evaluate((element) => element.isConnected));
     assert.equal(await search.inputValue(), '');
     assert.equal(await filter.inputValue(), '');
     await page.getByRole('button', { name: 'Halaman berikutnya' }).click();
@@ -207,15 +212,13 @@ async function review(context, base, credentials, theme, width, height, screensh
     await confirmation.getByRole('button', { name: 'Nonaktifkan', exact: true }).click();
     await page.locator('.toast').getByText('Pelanggan berhasil dinonaktifkan.').waitFor();
     await filter.selectOption('nonaktif');
-    await page.getByRole('button', { name: 'Terapkan' }).click();
-    await page.waitForFunction(() => !document.getElementById('customer-results').hasAttribute('aria-busy'));
-    assert.match(await summary.textContent(), /1–1 dari 1 pelanggan/);
+    await listUpdated();
+    await waitForCount('1–1 dari 1 pelanggan');
     await openMenuAction(revised, 'Aktifkan');
     await confirmation.getByText('Pelanggan ini dapat dipilih kembali', { exact: false }).waitFor();
     await confirmation.getByRole('button', { name: 'Aktifkan', exact: true }).click();
     await page.getByText('Pelanggan tidak ditemukan').waitFor();
     await filter.selectOption('aktif');
-    await page.getByRole('button', { name: 'Terapkan' }).click();
     await actionBox(revised).waitFor();
     await openMenuAction(revised, 'Hapus');
     await confirmation.getByText('Penghapusan ini tidak dapat dibatalkan.', { exact: false }).waitFor();

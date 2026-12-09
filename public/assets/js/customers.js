@@ -1,7 +1,7 @@
 import { showToast } from './app.js';
 import { messageFor, request, setupListing } from './master-data.js';
 
-const refreshListing = setupListing('customer', '/pelanggan', 'Memuat daftar pelanggan.');
+const refreshListing = setupListing('customer-results');
 const form = document.getElementById('customer-form');
 const fieldset = form.querySelector('fieldset');
 const confirmForm = document.getElementById('customer-confirm-form');
@@ -21,8 +21,6 @@ let currentDialog;
 function oneLine(value) {
     return value.replace(/[\p{Z}\t\r\n]+/gu, ' ').replace(/^ +| +$/g, '');
 }
-
-document.querySelector('[data-customer-reload]').addEventListener('click', () => window.location.assign('/pelanggan'));
 
 function feedback(context, message = '') {
     const alert = context.dialog.querySelector('[data-customer-error]');

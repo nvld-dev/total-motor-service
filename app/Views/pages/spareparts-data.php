@@ -10,7 +10,7 @@ foreach ($categories as $name) {
     $categoryOptions[$name] = $name;
 }
 ?>
-<section class="kpi-grid sparepart-kpis" aria-label="Ringkasan suku cadang">
+<section class="kpi-grid sparepart-kpis" aria-label="Ringkasan suku cadang" data-list-summary>
     <?php foreach ([
         ['Total Suku Cadang', 'total', 'package', 'brand', 'Semua SKU'],
         ['Stok Tersedia', 'tersedia', 'circle-check', 'success', 'SKU aktif · Lebih dari 5 unit'],
@@ -21,26 +21,21 @@ foreach ($categories as $name) {
     <?php endforeach; ?>
 </section>
 <section class="card sparepart-list" aria-label="Daftar suku cadang">
-    <form id="sparepart-filters" action="/suku-cadang/cari" method="post" class="customer-filters sparepart-filters">
-        <input type="hidden" name="_csrf" value="<?= View::e($token) ?>">
-        <?php View::render('components/filter-bar', [
-            'label' => 'Filter suku cadang',
-            'fields' => [
-                ['id' => 'sparepart-search', 'name' => 'q', 'label' => 'Cari suku cadang', 'type' => 'search', 'value' => $search,
-                    'placeholder' => 'Kode atau nama', 'icon' => 'search', 'autocomplete' => 'off'],
-                ['id' => 'sparepart-category', 'name' => 'kategori', 'label' => 'Kategori', 'type' => 'select', 'value' => $category,
-                    'options' => $categoryOptions],
-                ['id' => 'sparepart-stock', 'name' => 'stok', 'label' => 'Kondisi Stok', 'type' => 'select', 'value' => $stock,
-                    'options' => ['' => 'Semua Kondisi', 'tersedia' => 'Tersedia', 'menipis' => 'Menipis', 'habis' => 'Habis']],
-                ['id' => 'sparepart-status', 'name' => 'status', 'label' => 'Status', 'type' => 'select', 'value' => $status,
-                    'options' => ['' => 'Semua Status', 'aktif' => 'Aktif', 'nonaktif' => 'Nonaktif']],
-            ],
-        ]); ?>
-        <div class="customer-filter-actions">
-            <?php View::render('components/button', ['label' => 'Terapkan', 'type' => 'submit', 'variant' => 'secondary']); ?>
-            <a class="button button--ghost" href="/suku-cadang">Reset Filter</a>
-        </div>
-    </form>
+    <?php View::render('components/live-filter', [
+        'id' => 'sparepart-filters', 'path' => '/suku-cadang', 'token' => $token,
+        'label' => 'Filter suku cadang',
+        'fields' => [
+            ['id' => 'sparepart-search', 'name' => 'q', 'label' => 'Cari suku cadang', 'type' => 'search', 'value' => $search,
+                'placeholder' => 'Kode atau nama', 'icon' => 'search', 'autocomplete' => 'off'],
+            ['id' => 'sparepart-category', 'name' => 'kategori', 'label' => 'Kategori', 'type' => 'select', 'value' => $category,
+                'options' => $categoryOptions],
+            ['id' => 'sparepart-stock', 'name' => 'stok', 'label' => 'Kondisi Stok', 'type' => 'select', 'value' => $stock,
+                'options' => ['' => 'Semua Kondisi', 'tersedia' => 'Tersedia', 'menipis' => 'Menipis', 'habis' => 'Habis']],
+            ['id' => 'sparepart-status', 'name' => 'status', 'label' => 'Status', 'type' => 'select', 'value' => $status,
+                'options' => ['' => 'Semua Status', 'aktif' => 'Aktif', 'nonaktif' => 'Nonaktif']],
+        ],
+    ]); ?>
+    <div data-list-content>
     <?php if ($count === 0): ?>
         <?php if ((int) $summary['total'] === 0): ?>
             <?php View::render('components/data-state', [
@@ -78,7 +73,10 @@ foreach ($categories as $name) {
                 'status' => $part['is_active'] ? 'aktif' : 'nonaktif', 'actions' => $part,
             ];
         }
-        View::render('components/table', ['label' => 'Daftar suku cadang', 'columns' => $columns, 'rows' => $rows]);
+        View::render('components/table', [
+            'label' => 'Daftar suku cadang', 'columns' => $columns, 'rows' => $rows,
+            'scrollLabel' => 'Tabel suku cadang dapat digulir horizontal',
+        ]);
         ?>
         <div class="record-cards">
             <?php foreach ($rows as $row): ?>
@@ -95,4 +93,5 @@ foreach ($categories as $name) {
         ),
         'page' => $page, 'lastPage' => $lastPage, 'form' => 'sparepart-filters',
     ]); ?>
+    </div>
 </section>

@@ -5,7 +5,7 @@ use App\Helpers\View;
 
 $format = static fn (int $number): string => number_format($number, 0, ',', '.');
 ?>
-<section class="kpi-grid" aria-label="Ringkasan pelanggan">
+<section class="kpi-grid" aria-label="Ringkasan pelanggan" data-list-summary>
     <?php foreach ([
         ['Total Pelanggan', 'total', 'users', 'brand'],
         ['Pelanggan Aktif', 'active', 'circle-check', 'success'],
@@ -15,22 +15,17 @@ $format = static fn (int $number): string => number_format($number, 0, ',', '.')
     <?php endforeach; ?>
 </section>
 <section class="card customer-list" aria-label="Daftar pelanggan">
-    <form id="customer-filters" action="/pelanggan/cari" method="post" class="customer-filters">
-        <input type="hidden" name="_csrf" value="<?= View::e($token) ?>">
-        <?php View::render('components/filter-bar', [
-            'label' => 'Filter pelanggan',
-            'fields' => [
-                ['id' => 'customer-search', 'name' => 'q', 'label' => 'Cari pelanggan', 'type' => 'search', 'value' => $search,
-                    'placeholder' => 'Nama atau no. WhatsApp', 'icon' => 'search', 'autocomplete' => 'off'],
-                ['id' => 'customer-status', 'name' => 'status', 'label' => 'Status', 'type' => 'select', 'value' => $status,
-                    'options' => ['' => 'Semua Status', 'aktif' => 'Aktif', 'nonaktif' => 'Nonaktif']],
-            ],
-        ]); ?>
-        <div class="customer-filter-actions">
-            <?php View::render('components/button', ['label' => 'Terapkan', 'type' => 'submit', 'variant' => 'secondary']); ?>
-            <a class="button button--ghost" href="/pelanggan">Reset Filter</a>
-        </div>
-    </form>
+    <?php View::render('components/live-filter', [
+        'id' => 'customer-filters', 'path' => '/pelanggan', 'token' => $token,
+        'label' => 'Filter pelanggan',
+        'fields' => [
+            ['id' => 'customer-search', 'name' => 'q', 'label' => 'Cari pelanggan', 'type' => 'search', 'value' => $search,
+                'placeholder' => 'Nama atau no. WhatsApp', 'icon' => 'search', 'autocomplete' => 'off'],
+            ['id' => 'customer-status', 'name' => 'status', 'label' => 'Status', 'type' => 'select', 'value' => $status,
+                'options' => ['' => 'Semua Status', 'aktif' => 'Aktif', 'nonaktif' => 'Nonaktif']],
+        ],
+    ]); ?>
+    <div data-list-content>
     <?php if ($count === 0): ?>
         <?php if ((int) $summary['total'] === 0): ?>
             <?php View::render('components/data-state', [
@@ -82,4 +77,5 @@ $format = static fn (int $number): string => number_format($number, 0, ',', '.')
         ),
         'page' => $page, 'lastPage' => $lastPage, 'form' => 'customer-filters',
     ]); ?>
+    </div>
 </section>

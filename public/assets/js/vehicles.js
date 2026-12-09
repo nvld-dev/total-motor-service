@@ -2,7 +2,7 @@ import { showToast } from './app.js';
 import { setupCustomerSelector } from './customer-selector.js';
 import { messageFor, request, setupListing } from './master-data.js';
 
-const refreshListing = setupListing('vehicle', '/kendaraan', 'Memuat daftar kendaraan.');
+const refreshListing = setupListing('vehicle-results');
 const addButton = document.querySelector('.page-header [data-vehicle-action="create"]');
 const fields = ['no_polisi', 'merek', 'model', 'tahun'];
 const plateInput = document.getElementById('vehicle-no_polisi');

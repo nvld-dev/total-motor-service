@@ -4,7 +4,7 @@ declare(strict_types=1);
 use App\Helpers\View;
 ?>
 <nav class="pagination" aria-label="<?= View::e($label ?? 'Paginasi') ?>" data-pagination>
-    <p class="caption" aria-live="polite" data-page-summary><?= View::e($summary) ?></p>
+    <p class="caption" <?= isset($page) ? '' : 'aria-live="polite"' ?> data-page-summary><?= View::e($summary) ?></p>
     <div class="pagination-actions">
         <?php if (isset($page)): ?>
             <?php foreach ([

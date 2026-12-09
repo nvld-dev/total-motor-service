@@ -11,7 +11,7 @@
 | 04 — Authentication & Security | Selesai dan ditinjau pengguna. Pengujian HTTP, MySQL, keamanan, dan Chrome lulus. Pengguna mengonfirmasi akun lokal, login, akses dashboard, dan logout. |
 | 05.1 — Data Pelanggan | Implementasi dan pengujian lulus. Siap ditinjau pengguna. |
 | 05.2 — Data Kendaraan | Implementasi KF-04 dan bagian kendaraan dari KF-31 selesai dan lulus pengujian. Siap ditinjau pengguna. |
-| 05.3 — Data Suku Cadang | Implementasi KF-05 dan bagian suku cadang dari KF-31 tersedia untuk review. |
+| 05.3 — Data Suku Cadang | Implementasi dan perbaikan UI lulus pengujian. Siap ditinjau kembali. |
 | 05.4 — Data Jasa, 06–15 | Menunggu phase dan instruksi berikutnya. |
 
 ## Audit awal Phase 01
@@ -96,3 +96,9 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 - Tambah master aktif dengan harga jual awal dan stok nol. Edit dibatasi pada identitas. Detail menampilkan kondisi stok, status, ketersediaan harga beli aktual dan ringkasan riwayat yang tersedia. Penonaktifan mempertahankan saldo dan riwayat. Hapus memerlukan saldo nol, konfirmasi, dan pemeriksaan referensi di bawah kunci baris.
 - Uji HTTP dan MySQL membuktikan integritas stok, perlindungan snapshot, validasi dan konkurensi. Uji Chrome lulus pada empat viewport dengan dua tema. Fixture dimasukkan dan dibersihkan hanya di skema uji. [Hasil dan langkah review](TESTING.md#phase-053--data-suku-cadang)
 - Phase 06 menangani Persediaan dan Pengelolaan Harga. Guard penjualan baru berlaku ketika POS diimplementasikan. [Aturan dan dependensi](DECISIONS.md#keputusan-teknis-phase-053)
+
+## Perbaikan UI Phase 05.3
+
+- Beri ruang tetap untuk kategori dan ruang minimum untuk nama suku cadang. Sejajarkan header dengan isi, pertahankan tinggi baris dan font, serta buat kolom Aksi tetap terlihat saat tabel perlu digulir horizontal.
+- Ganti tombol Terapkan di tiga daftar master dengan pencarian otomatis dan filter langsung. Komponen bersama menangani reset, paginasi, indikator pemuatan, fokus, pembatalan request dan percobaan ulang. [Keputusan dan dampak](DECISIONS.md#perbaikan-ui-phase-053)
+- Regresi HTTP/MySQL dan browser lulus di ketiga modul. Uji mencakup respons yang datang terbalik, fokus pencarian, gulir tabel dan dropdown di desktop sempit. [Hasil aktual](TESTING.md#perbaikan-ui-phase-053)

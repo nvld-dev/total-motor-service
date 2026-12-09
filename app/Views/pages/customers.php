@@ -13,15 +13,7 @@ View::render('components/page-header', [
     'action' => $add,
 ]);
 ?>
-<div id="customer-refresh-error" hidden>
-    <?php View::render('components/alert', [
-        'tone' => 'warning', 'title' => 'Daftar pelanggan belum dapat diperbarui.',
-        'message' => 'Muat ulang halaman untuk melihat data terbaru.', 'urgent' => true,
-    ]); ?>
-    <button class="button button--secondary" type="button" data-customer-reload>Muat Ulang</button>
-</div>
-<p id="customer-results-status" class="sr-only" role="status"></p>
-<div id="customer-results" class="customer-results">
+<div id="customer-results" class="master-listing">
     <?php View::render('pages/customers-data', $listing); ?>
 </div>
 <?php

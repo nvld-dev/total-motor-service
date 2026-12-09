@@ -114,4 +114,11 @@ Rujukan resmi adalah [PRD v1.1 §11](PRD.md). Phase 01 tidak menetapkan perubaha
 | T40 | Edit, status dan hapus memeriksa versi master dan mengunci baris induk. Satuan dipertahankan ketika SKU memiliki saldo, mutasi atau item transaksi. Batch serta alokasi mengacu melalui persediaan. Hapus memerlukan konfirmasi, saldo nol, dan tidak boleh memiliki referensi `persediaan`, `transaksi_detail` atau `riwayat_harga`. FK menertibkan insert referensi yang bersamaan. Penonaktifan hanya mengubah `is_active`. Modal mengunci tombol selama menyimpan dan 64 tanda terima tambah terakhir per sesi membantu menanggapi pengulangan payload dengan kunci yang sama. |
 | T41 | Phase 06 mencatat penerimaan aktual, menyelaraskan saldo master dan batch, memperbarui modal terbaru, serta mencatat harga lama/baru, waktu dan admin saat harga berubah. Perubahan identitas master tidak menulis snapshot transaksi. Pada phase transaksi, pencarian kode dan penyimpanan penjualan baru harus memeriksa ulang `is_active` pada server. Alur pengembalian dan penyesuaian historis tetap perlu membaca SKU nonaktif. |
 
+## Perbaikan UI Phase 05.3
+
+| ID | Keputusan dan dampak |
+|---|---|
+| T42 | Daftar Pelanggan, Kendaraan dan Suku Cadang berbagi komponen `live-filter` dan `setupListing`. Pengetikan memakai debounce 350 ms. Pilihan, reset dan paginasi mengirim Fetch langsung. Form tetap terpasang untuk menjaga fokus dan kursor ketika ringkasan serta hasil berubah. Request sebelumnya dibatalkan dan hanya respons terbaru yang dipakai. Indikator pemuatan memakai ruang tetap. Aksi pada hasil lama dijeda saat daftar diperbarui, dan `Coba Lagi` mempertahankan filter jika permintaan gagal. Rute POST `/cari` tetap digunakan sesuai T25 agar kata kunci sensitif berada di badan permintaan. |
+| T43 | Tabel suku cadang memakai lebar minimum 1.050 px dengan ruang sedikitnya 160 px untuk nama dan 110 px untuk kategori. Sel memakai padding horizontal 10 px dan font 13 px. Header bisa membungkus dan nilai panjang memakai elipsis serta judul lengkap. Jika ruang kurang, gulir terjadi di pembungkus tabel dan kolom Aksi tetap di tepi kanan. Tablet serta ponsel menampilkan kartu. |
+
 Catat setiap perubahan berikutnya beserta alasan, status persetujuan, dan dampaknya pada skema, UI, pengujian serta dokumen KP. Amandemen acuan yang disetujui memerlukan persetujuan pengguna.

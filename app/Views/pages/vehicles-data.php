@@ -5,7 +5,7 @@ use App\Helpers\View;
 
 $format = static fn (int $number): string => number_format($number, 0, ',', '.');
 ?>
-<section class="kpi-grid" aria-label="Ringkasan kendaraan">
+<section class="kpi-grid" aria-label="Ringkasan kendaraan" data-list-summary>
     <?php foreach ([
         ['Total Kendaraan', 'total', 'car-front', 'brand'],
         ['Kendaraan Aktif', 'active', 'circle-check', 'success'],
@@ -15,22 +15,17 @@ $format = static fn (int $number): string => number_format($number, 0, ',', '.')
     <?php endforeach; ?>
 </section>
 <section class="card vehicle-list" aria-label="Daftar kendaraan">
-    <form id="vehicle-filters" action="/kendaraan/cari" method="post" class="customer-filters">
-        <input type="hidden" name="_csrf" value="<?= View::e($token) ?>">
-        <?php View::render('components/filter-bar', [
-            'label' => 'Filter kendaraan',
-            'fields' => [
-                ['id' => 'vehicle-search', 'name' => 'q', 'label' => 'Cari kendaraan', 'type' => 'search', 'value' => $search,
-                    'placeholder' => 'Nomor polisi, merek, model, atau pemilik', 'icon' => 'search', 'autocomplete' => 'off'],
-                ['id' => 'vehicle-status', 'name' => 'status', 'label' => 'Status', 'type' => 'select', 'value' => $status,
-                    'options' => ['' => 'Semua Status', 'aktif' => 'Aktif', 'nonaktif' => 'Nonaktif']],
-            ],
-        ]); ?>
-        <div class="customer-filter-actions">
-            <?php View::render('components/button', ['label' => 'Terapkan', 'type' => 'submit', 'variant' => 'secondary']); ?>
-            <a class="button button--ghost" href="/kendaraan">Reset Filter</a>
-        </div>
-    </form>
+    <?php View::render('components/live-filter', [
+        'id' => 'vehicle-filters', 'path' => '/kendaraan', 'token' => $token,
+        'label' => 'Filter kendaraan',
+        'fields' => [
+            ['id' => 'vehicle-search', 'name' => 'q', 'label' => 'Cari kendaraan', 'type' => 'search', 'value' => $search,
+                'placeholder' => 'Nomor polisi, merek, model, atau pemilik', 'icon' => 'search', 'autocomplete' => 'off'],
+            ['id' => 'vehicle-status', 'name' => 'status', 'label' => 'Status', 'type' => 'select', 'value' => $status,
+                'options' => ['' => 'Semua Status', 'aktif' => 'Aktif', 'nonaktif' => 'Nonaktif']],
+        ],
+    ]); ?>
+    <div data-list-content>
     <?php if ($count === 0): ?>
         <?php if ((int) $summary['total'] === 0): ?>
             <?php View::render('components/data-state', [
@@ -85,4 +80,5 @@ $format = static fn (int $number): string => number_format($number, 0, ',', '.')
         ),
         'page' => $page, 'lastPage' => $lastPage, 'form' => 'vehicle-filters',
     ]); ?>
+    </div>
 </section>

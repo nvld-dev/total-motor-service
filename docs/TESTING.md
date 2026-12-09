@@ -545,6 +545,34 @@ Smoke HTTP memakai `curl.exe --noproxy '*' -sS --max-time 5 -o NUL -w '%{http_co
 
 Perangkat fisik, pembaca layar dan browser selain Chrome belum diuji. Pengujian seleksi dan penyimpanan penjualan baru menunggu POS. Persediaan, FIFO dan perubahan harga di luar master diuji pada phase terkait.
 
+## Perbaikan UI Phase 05.3
+
+Pengujian pada 9 Desember 2026 (WIB) memakai Chrome 158.0.8127.108, PHP 8.3.37 NTS dan MySQL 8.0.30. Runner memakai `total_motor_service_2_test` dan membersihkan fixture setelah selesai.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| Tabel suku cadang | Di 1440 × 1024 dan 1366 × 768, batas teks header berada di dalam kolom, header sejajar dengan isi, padding horizontal 10 px, font 13 px, baris 44 px, dan tabel muat tanpa gulir horizontal. Teks panjang memiliki judul lengkap. Pada lebar 1100 px, tombol panah menggulir tabel di dalam kontainer. Kolom Aksi tetap terlihat dan menu dapat diklik tanpa menggeser halaman atau sidebar. | PASS |
+| Filter langsung | Pencarian berjalan saat mengetik. Status pada tiga modul dan kategori serta kondisi stok pada Suku Cadang langsung memperbarui daftar. Kombinasi filter dan paginasi server berjalan, perubahan kriteria kembali ke halaman pertama, Reset Filter mengosongkan filter dan memperbarui hasil tanpa navigasi, serta hasil kosong memakai empty state. | PASS |
+| Request bersamaan dan fokus | Pengetikan cepat mengirim satu pencarian. Perubahan pilihan berulang menerapkan payload terakhir. Uji menunda respons lama, memastikan abort, lalu melepas respons lama setelah respons baru tampil. Daftar tetap menampilkan hasil terbaru. Fokus dan kursor pencarian bertahan. Indikator muncul tanpa mengubah posisi kontrol, dan `Coba Lagi` berhasil dengan kriteria yang sama setelah respons 503. | PASS |
+| Regresi CRUD dan shell | Runner pelanggan, kendaraan dan suku cadang lulus pada HTTP/MySQL serta Chrome di 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 dalam light/dark. Dropdown, modal, pagination, dan perubahan status ikut diuji. Showcase Phase 03 lulus pada empat viewport. | PASS |
+| Build dan fondasi | Build Tailwind dan pemeriksaan JavaScript lulus. Sembilan file PHP yang diubah atau ditambahkan lulus lint. Smoke Laragon lulus 8/8, termasuk proteksi komponen privat melalui vhost aplikasi dan default localhost di kedua port. Verifikasi migrasi lokal dan uji menghasilkan 15 tabel cocok dan 0 tabel baru. | PASS |
+
+```powershell
+npm.cmd run build
+npm.cmd run check:js
+node --check tests/customer-browser.mjs
+node --check tests/vehicle-browser.mjs
+node --check tests/sparepart-browser.mjs
+node tests/authentication.mjs --spareparts --browser
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --vehicles --browser
+node storage/ui-testing/phase03.mjs
+```
+
+Smoke memakai `curl.exe --noproxy '*' -sS --max-time 5 -o NUL -w '%{http_code}'` pada tiga rute modul, JS filter, CSS, dan template privat di vhost aplikasi. Template privat juga diuji dengan prefiks proyek pada `localhost:80` dan `localhost:443`.
+
+Untuk review manual, ketik pada pencarian dan ubah pilihan filter di ketiga modul. Pindah halaman, ubah satu kriteria, lalu gunakan **Reset Filter**. Pada Suku Cadang, periksa header Nama Suku Cadang dan Kategori di laptop. Persempit jendela desktop untuk mencoba gulir tabel dan menu Aksi. Tangkapan layar terbaru tersedia di `storage/ui-testing/phase05-3/`. Pengujian viewport memakai emulasi Chrome. Perangkat fisik dan pembaca layar belum diuji pada perbaikan ini.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

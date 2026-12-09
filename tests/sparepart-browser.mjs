@@ -59,6 +59,7 @@ async function review(context, base, { username, password, prefix }, theme, widt
         : page.getByRole('button', { name: 'Menu', exact: true });
     assert.equal(await links.getAttribute('aria-current'), 'page');
     const listing = page.locator('.sparepart-list');
+    const results = listing.locator('[data-list-content]');
     const records = listing.locator('[data-record]:visible');
     const table = listing.locator('.data-table');
     assert.equal(await table.isVisible(), width >= 1024);
@@ -71,7 +72,8 @@ async function review(context, base, { username, password, prefix }, theme, widt
     }
     if (width >= 1024) {
         assert.equal(Math.round((await records.first().boundingBox()).height), 44);
-        assert.ok(await table.locator('th').evaluateAll((cells) => cells.every((cell) => cell.scrollWidth <= cell.clientWidth)));
+        await verifyTableColumns(table);
+        assert.equal(await listing.locator('.table-wrap').evaluate((element) => element.scrollWidth - element.clientWidth), 0);
         const sidebar = page.locator('#desktop-sidebar');
         const toggle = page.locator('.desktop-toggle');
         await toggle.click();
@@ -80,23 +82,52 @@ async function review(context, base, { username, password, prefix }, theme, widt
         await overflow();
         await toggle.click();
         await sidebar.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+        if (width === 1440) await verifyNarrowDesktop(page, listing, { width, height });
     }
-    await listing.locator('#sparepart-search').fill('dummy page');
-    await listing.locator('#sparepart-category').selectOption('Paginasi Dummy');
-    await listing.locator('#sparepart-stock').selectOption('habis');
-    await listing.locator('#sparepart-status').selectOption('aktif');
-    await listing.getByRole('button', { name: 'Terapkan' }).click();
-    await listing.getByText('1–10 dari 12 suku cadang').waitFor();
+    const search = listing.locator('#sparepart-search');
+    const category = listing.locator('#sparepart-category');
+    const stock = listing.locator('#sparepart-stock');
+    const status = listing.locator('#sparepart-status');
+    const filtered = results.getByText('1–10 dari 12 suku cadang', { exact: true });
+    const empty = listing.getByText('Suku cadang tidak ditemukan', { exact: true });
+    const reset = listing.getByRole('link', { name: 'Reset Filter' });
+    assert.equal(await listing.getByRole('button', { name: 'Terapkan', exact: true }).count(), 0);
+    await search.fill('dummy page');
+    await filtered.waitFor();
+    assert.ok(await search.evaluate((element) => element === document.activeElement));
+    const filterForm = await search.elementHandle();
+    await category.focus();
+    await category.selectOption('Kampas Dummy');
+    await empty.waitFor();
+    assert.ok(await category.evaluate((element) => element === document.activeElement));
+    await category.selectOption('Paginasi Dummy');
+    await filtered.waitFor();
+    await stock.selectOption('tersedia');
+    await empty.waitFor();
+    await stock.selectOption('habis');
+    await filtered.waitFor();
+    await status.selectOption('nonaktif');
+    await empty.waitFor();
+    await status.selectOption('aktif');
+    await filtered.waitFor();
     await verifyFloatingActions(page, listing);
     await listing.getByRole('button', { name: 'Halaman berikutnya' }).click();
-    await listing.getByText('11–12 dari 12 suku cadang').waitFor();
+    await results.getByText('11–12 dari 12 suku cadang').waitFor();
     assert.equal(await records.count(), 2);
-    assert.equal(await listing.locator('#sparepart-category').inputValue(), 'Paginasi Dummy');
-    await Promise.all([page.waitForURL(`**${route}`), listing.getByRole('link', { name: 'Reset Filter' }).click()]);
-    assert.equal(await listing.locator('#sparepart-category').inputValue(), '');
-    assert.equal(await listing.locator('#sparepart-status').inputValue(), '');
-    assert.equal(await listing.locator('#sparepart-stock').inputValue(), '');
-    assert.equal(await listing.locator('#sparepart-search').inputValue(), '');
+    assert.equal(await category.inputValue(), 'Paginasi Dummy');
+    await search.fill('dummy PAGE');
+    await filtered.waitFor();
+    assert.equal(await listing.locator('[data-page-current]').textContent(), '1');
+    await listing.getByRole('button', { name: 'Halaman berikutnya' }).click();
+    await results.getByText('11–12 dari 12 suku cadang').waitFor();
+    await reset.click();
+    await results.getByText('1–10 dari 22 suku cadang').waitFor();
+    for (const field of [category, status, stock, search]) assert.equal(await field.inputValue(), '');
+    assert.ok(await filterForm.evaluate((element) => element.isConnected));
+    assert.equal(new URL(page.url()).search, '');
+    if ((width === 1440 && theme === 'light') || (width === 390 && theme === 'dark')) {
+        await verifyRapidFilters(page, listing, search, category, stock, status);
+    }
     await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}.png`, screenshots)) });
 
     await page.locator('.page-header').getByRole('button', { name: 'Tambah Suku Cadang' }).click();
@@ -159,7 +190,8 @@ async function review(context, base, { username, password, prefix }, theme, widt
     assert.equal(sends, 1);
     await page.unroute(`**${route}`, delayed);
     await page.locator('.toast').getByText('Suku cadang berhasil ditambahkan.').waitFor();
-    await listing.getByText('1–10 dari 23 suku cadang').waitFor();
+    await results.getByText('1–10 dari 23 suku cadang').waitFor();
+    assert.equal(await category.locator('option[value="Browser Dummy"]').count(), 1);
     const dropdown = (label) => records.locator('summary').and(page.getByLabel(`Aksi untuk ${label}`, { exact: true }));
     async function action(label, command) {
         const trigger = dropdown(label);
@@ -198,10 +230,145 @@ async function review(context, base, { username, password, prefix }, theme, widt
         await action(item + ' Edit', command);
         await confirm.getByRole('button', { name: command === 'Hapus' ? 'Hapus Permanen' : command, exact: true }).click();
         await page.locator('.toast').getByText(message).waitFor();
-        await page.locator('#sparepart-results[aria-busy="true"]').waitFor({ state: 'detached' });
+        await listing.locator('[data-list-content][aria-busy="true"]').waitFor({ state: 'detached' });
     }
-    await listing.getByText('1–10 dari 22 suku cadang').waitFor();
+    await results.getByText('1–10 dari 22 suku cadang').waitFor();
+    assert.equal(await category.locator('option[value="Browser Dummy"]').count(), 0);
     await overflow();
     assert.deepEqual(errors, []);
     console.log(`[PASS] ${width}×${height} ${theme} — tabel/kartu, dropdown, filter, modal, keyboard, rupiah, toast dan CRUD`);
+}
+
+async function verifyTableColumns(table) {
+    const metrics = await table.evaluate((element) => {
+        const cells = [...element.tHead.rows[0].cells];
+        const firstRow = [...element.tBodies[0].rows[0].cells];
+        return {
+            widths: Object.fromEntries(cells.map((cell) => [cell.dataset.column, cell.getBoundingClientRect().width])),
+            aligned: cells.every((cell, index) => {
+                const bounds = cell.getBoundingClientRect();
+                const body = firstRow[index].getBoundingClientRect();
+                const range = document.createRange();
+                range.selectNodeContents(cell);
+                const padding = getComputedStyle(cell);
+                return Math.abs(bounds.left - body.left) < 1 && Math.abs(bounds.width - body.width) < 1
+                    && padding.paddingLeft === '10px' && padding.paddingRight === '10px' && padding.fontSize === '13px'
+                    && [...range.getClientRects()].every((line) => line.left >= bounds.left + 9 && line.right <= bounds.right - 9);
+            }),
+        };
+    });
+    assert.ok(metrics.aligned, 'Header tetap di dalam ruang kolom yang sejajar dengan isi.');
+    assert.ok(metrics.widths.name >= 160 && metrics.widths.category >= 110);
+    const code = table.locator('tbody tr').first().locator('td').nth(1).locator('.record-text');
+    assert.equal(await code.getAttribute('title'), await code.textContent());
+}
+
+async function verifyNarrowDesktop(page, listing, size) {
+    await page.setViewportSize({ width: 1100, height: 900 });
+    try {
+        const wrap = listing.locator('.table-wrap');
+        assert.ok(await wrap.evaluate((element) => element.scrollWidth > element.clientWidth));
+        const trigger = listing.locator('tbody tr').first().locator('summary');
+        await trigger.scrollIntoViewIfNeeded();
+        const initialX = (await trigger.boundingBox()).x;
+        await wrap.focus();
+        await page.keyboard.press('ArrowRight');
+        await page.waitForFunction(() => document.querySelector('.sparepart-list .table-wrap').scrollLeft > 0);
+        await wrap.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+        assert.equal((await trigger.boundingBox()).x, initialX, 'Kolom aksi tetap terlihat saat tabel digulir.');
+        const layout = () => page.evaluate(() => [window.scrollX, window.scrollY, document.documentElement.scrollWidth,
+            document.querySelector('.sparepart-list .table-wrap').scrollLeft, document.querySelector('.sidebar').getBoundingClientRect().x]);
+        const before = await layout();
+        const panel = trigger.locator('..').locator('.dropdown-panel');
+        await trigger.click();
+        await panel.getByRole('button', { name: 'Detail', exact: true }).click({ trial: true });
+        await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'hidden' });
+        assert.deepEqual(await layout(), before);
+        await wrap.evaluate((element) => { element.scrollLeft = 0; });
+        await page.evaluate(() => window.scrollTo(0, 0));
+    } finally {
+        await page.setViewportSize(size);
+    }
+}
+
+async function verifyRapidFilters(page, listing, search, category, stock, status) {
+    const queries = [];
+    const receive = (request) => {
+        if (new URL(request.url()).pathname === route + '/cari') queries.push(request.postDataJSON());
+    };
+    page.on('request', receive);
+    const form = listing.locator('[data-live-filter]');
+    const results = listing.locator('[data-list-content]');
+    const reset = listing.getByRole('link', { name: 'Reset Filter' });
+    const indicator = form.locator('.live-filter-spinner');
+    const filtered = results.getByText('1–10 dari 12 suku cadang', { exact: true });
+    const full = results.getByText('1–10 dari 22 suku cadang', { exact: true });
+    const resetPosition = () => reset.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const parent = element.closest('form').getBoundingClientRect();
+        return [bounds.x - parent.x, bounds.y - parent.y, bounds.width, bounds.height];
+    });
+    const before = await resetPosition();
+    try {
+        await search.pressSequentially('dummy page', { delay: 12 });
+        assert.deepEqual(queries, [], 'Pengetikan cepat menunggu debounce.');
+        await indicator.waitFor();
+        assert.deepEqual(await resetPosition(), before);
+        assert.ok(await results.evaluate((element) => element.inert));
+        assert.ok(await search.evaluate((element) => element === document.activeElement && !element.closest('[inert]')));
+        assert.equal(await indicator.evaluate((element) => getComputedStyle(element).animationName), 'none');
+        await search.press('Home');
+        await search.press('ArrowRight');
+        await filtered.waitFor();
+        assert.equal(await search.evaluate((element) => element.selectionStart), 1);
+        assert.ok(await search.evaluate((element) => element === document.activeElement));
+        assert.deepEqual(queries.map(({ q }) => q), ['dummy page']);
+
+        // Return one earlier response after the newest results, even if the original Fetch is aborted.
+        await page.evaluate(() => {
+            const nativeFetch = window.fetch;
+            window.fetch = (url, options) => {
+                if (JSON.parse(options.body ?? '{}').q !== 'kode-lama-tidak-ada') return nativeFetch(url, options);
+                const response = nativeFetch(url, { ...options, signal: undefined });
+                const gate = new Promise((resolve) => { window.releaseEarlierListing = resolve; });
+                options.signal.addEventListener('abort', () => { window.earlierListingAborted = true; });
+                window.earlierListing = Promise.all([response, gate]).then(([result]) => result);
+                return window.earlierListing;
+            };
+        });
+        const old = page.waitForRequest((request) => new URL(request.url()).pathname === route + '/cari'
+            && request.postDataJSON().q === 'kode-lama-tidak-ada');
+        await search.fill('kode-lama-tidak-ada');
+        await old;
+        await search.fill('dummy page');
+        await category.selectOption('Paginasi Dummy');
+        await stock.selectOption('tersedia');
+        await status.selectOption('nonaktif');
+        await stock.selectOption('habis');
+        await status.selectOption('aktif');
+        await listing.locator('[data-list-content][aria-busy="true"]').waitFor({ state: 'detached' });
+        await filtered.waitFor();
+        assert.ok(await page.evaluate(() => window.earlierListingAborted));
+        await page.evaluate(async () => {
+            window.releaseEarlierListing();
+            await window.earlierListing;
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
+        assert.ok(await filtered.isVisible());
+        assert.deepEqual(queries.at(-1), { q: 'dummy page', kategori: 'Paginasi Dummy', stok: 'habis', status: 'aktif', page: '1' });
+
+        await page.route(`**${route}/cari`, (request) => request.fulfill({ status: 503, body: 'Gangguan fixture' }), { times: 1 });
+        await search.fill('kode-hilang');
+        const retry = listing.getByRole('button', { name: 'Coba Lagi' });
+        await retry.waitFor();
+        assert.ok(await filtered.isVisible());
+        assert.equal(await search.inputValue(), 'kode-hilang');
+        await retry.click();
+        await listing.getByText('Suku cadang tidak ditemukan', { exact: true }).waitFor();
+        await reset.click();
+        await full.waitFor();
+    } finally {
+        page.off('request', receive);
+    }
 }

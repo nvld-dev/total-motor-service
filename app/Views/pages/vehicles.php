@@ -13,15 +13,7 @@ View::render('components/page-header', [
     'action' => $addVehicle,
 ]);
 ?>
-<div id="vehicle-refresh-error" hidden>
-    <?php View::render('components/alert', [
-        'tone' => 'warning', 'title' => 'Daftar kendaraan belum dapat diperbarui.',
-        'message' => 'Muat ulang halaman untuk melihat data terbaru.', 'urgent' => true,
-    ]); ?>
-    <a class="button button--secondary" href="/kendaraan">Muat Ulang</a>
-</div>
-<p id="vehicle-results-status" class="sr-only" role="status"></p>
-<div id="vehicle-results" class="customer-results">
+<div id="vehicle-results" class="master-listing">
     <?php View::render('pages/vehicles-data', $listing); ?>
 </div>
 <?php

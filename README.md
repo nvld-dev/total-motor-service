@@ -206,6 +206,12 @@ Kode dipangkas di kedua ujung dan disimpan dalam huruf kapital. Kode, nama, satu
 
 Jalankan `node tests/authentication.mjs --spareparts --browser` dengan konfigurasi Chrome yang sama seperti runner autentikasi. Runner membutuhkan `total_motor_service_2_test` yang telah dimigrasi dan tabel suku cadang serta riwayat terkait yang kosong. [Hasil uji dan langkah review](docs/TESTING.md#phase-053--data-suku-cadang)
 
+### Filter langsung master data
+
+Pelanggan, Kendaraan, dan Suku Cadang memakai pencarian otomatis setelah jeda 350 ms. Perubahan pilihan dan **Reset Filter** langsung mengambil halaman pertama. Navigasi halaman mempertahankan filter yang sedang tampil. Parameter dikirim lewat badan POST ke rute `/cari`, sehingga kata kunci seperti nomor WhatsApp tetap di luar URL.
+
+Untuk daftar master berikutnya, render `components/live-filter` dengan input pencarian, opsi kosong pada setiap filter, dan token CSRF. Tandai ringkasan dengan `data-list-summary` dan bungkus daftar serta paginasi server dengan `data-list-content`. Kembalikan markup yang sama melalui respons JSON `html` dan inisialisasi `setupListing(id)` dari `public/assets/js/master-data.js`. Fungsi yang dikembalikan memuat ulang hasil setelah CRUD dengan filter yang sedang dipakai.
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.

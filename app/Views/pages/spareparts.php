@@ -13,15 +13,7 @@ View::render('components/page-header', [
     'action' => $add,
 ]);
 ?>
-<div id="sparepart-refresh-error" hidden>
-    <?php View::render('components/alert', [
-        'tone' => 'warning', 'title' => 'Daftar suku cadang belum dapat diperbarui.',
-        'message' => 'Muat ulang halaman untuk melihat data terbaru.', 'urgent' => true,
-    ]); ?>
-    <a class="button button--secondary" href="/suku-cadang">Muat Ulang</a>
-</div>
-<p id="sparepart-results-status" class="sr-only" role="status"></p>
-<div id="sparepart-results" class="customer-results">
+<div id="sparepart-results" class="master-listing">
     <?php View::render('pages/spareparts-data', $listing); ?>
 </div>
 <?php View::render('pages/sparepart-dialogs'); ?>

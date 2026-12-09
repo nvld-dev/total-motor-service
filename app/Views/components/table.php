@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 use App\Helpers\View;
 ?>
-<div class="table-wrap">
+<div class="table-wrap" <?php if (isset($scrollLabel)): ?>tabindex="0" role="region" aria-label="<?= View::e($scrollLabel) ?>"<?php endif; ?>>
     <table class="data-table" aria-label="<?= View::e($label) ?>">
         <thead>
             <tr>
-                <?php foreach ($columns as $column): ?>
-                    <th scope="col" class="<?= !empty($column['numeric']) ? 'numeric' : '' ?>"><?= View::e($column['label']) ?></th>
+                <?php foreach ($columns as $key => $column): ?>
+                    <th scope="col" data-column="<?= View::e($key) ?>" class="<?= !empty($column['numeric']) ? 'numeric' : '' ?>"><?= View::e($column['label']) ?></th>
                 <?php endforeach; ?>
             </tr>
         </thead>
