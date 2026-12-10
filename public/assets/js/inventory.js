@@ -1,7 +1,10 @@
 import { messageFor, request, setupListing } from './master-data.js';
+import { setupInventoryIssue } from './inventory-issue.js';
 import { setupInventoryReceiving } from './inventory-receiving.js';
 
-setupInventoryReceiving(setupListing('inventory-results'));
+const refresh = setupListing('inventory-results');
+setupInventoryReceiving(refresh);
+setupInventoryIssue(refresh);
 
 const detail = document.getElementById('inventory-detail-dialog');
 const detailContent = detail.querySelector('[data-inventory-detail]');

@@ -13,11 +13,12 @@ use Throwable;
 final class InventoryService
 {
     private const PAGE_SIZE = 10;
-    private const MAX_STOCK = 2147483647;
     private const RECEIPT_FIELDS = ['id_sparepart', 'sumber_mutasi', 'jumlah', 'harga_beli', 'metode_pembayaran', 'tanggal', 'keterangan'];
+    private readonly FifoService $fifo;
 
     public function __construct(private readonly PDO $pdo, private readonly InventoryRepository $repository)
     {
+        $this->fifo = new FifoService($pdo, $repository);
     }
 
     public function listing(bool $batches, array $input): array
@@ -56,15 +57,31 @@ final class InventoryService
     public function detail(bool $batch, mixed $input): array
     {
         $id = CustomerService::positiveId($input) ?? throw new InventoryProblem(400, 'ID persediaan tidak valid.');
-        $record = $batch ? $this->repository->batch($id) : $this->repository->movement($id);
-        return $record ?? throw new InventoryProblem(404, $batch ? 'Batch tidak ditemukan.' : 'Mutasi tidak ditemukan.');
+        $this->pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+        $this->pdo->beginTransaction();
+        try {
+            $record = ($batch ? $this->repository->batch($id) : $this->repository->movement($id))
+                ?? throw new InventoryProblem(404, $batch ? 'Batch tidak ditemukan.' : 'Mutasi tidak ditemukan.');
+            $allocations = ($batch || $record['jenis'] !== 'masuk') ? $this->repository->allocations($id, $batch) : [];
+            $this->pdo->commit();
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+        return $record + compact('allocations');
     }
 
-    public function activeParts(mixed $input): array
+    public function parts(mixed $input, bool $forIssue): array
     {
-        $parts = $this->repository->activeParts(self::searchText($input), 11);
+        $search = self::searchText($input);
+        $parts = $forIssue ? $this->repository->partsForIssue($search, 11) : $this->repository->activeParts($search, 11);
         $more = count($parts) > 10;
         $parts = array_slice($parts, 0, 10);
+        if ($forIssue) {
+            return compact('parts', 'more');
+        }
         foreach ($parts as &$part) {
             $part['harga_beli'] = $part['has_receipt'] ? Rupiah::formatDecimal($part['harga_beli']) : 'Belum tersedia';
             $part['harga_jual'] = Rupiah::formatDecimal($part['harga_jual']);
@@ -87,10 +104,8 @@ final class InventoryService
         if (!in_array($source, ['stok_awal', 'pembelian'], true)) {
             $errors['sumber_mutasi'] = 'Pilih Stok Awal atau Pembelian.';
         }
-        $rawQuantity = $input['jumlah'] ?? null;
-        $quantity = (is_int($rawQuantity) || is_string($rawQuantity))
-            && preg_match('/\A0*([1-9][0-9]{0,9})\z/', (string) $rawQuantity, $digits) ? (int) $digits[1] : 0;
-        if ($quantity < 1 || $quantity > self::MAX_STOCK) {
+        $quantity = self::quantity($input['jumlah'] ?? null);
+        if ($quantity === null) {
             $errors['jumlah'] = 'Masukkan jumlah bilangan bulat positif hingga 2.147.483.647.';
         }
         $price = Rupiah::wholeDecimal($input['harga_beli'] ?? null);
@@ -125,6 +140,70 @@ final class InventoryService
         ];
     }
 
+    public function estimateIssue(array $input): array
+    {
+        $request = $this->validateIssue($input, true);
+        return $this->fifo->estimate($request['id_sparepart'], $request['jumlah']);
+    }
+
+    public function validateIssue(array $input, bool $estimate = false): array
+    {
+        $fields = $estimate ? ['id_sparepart', 'jumlah'] : ['id_sparepart', 'jumlah', 'keterangan', 'estimasi'];
+        if (array_diff(array_keys($input), $fields)) {
+            throw new InventoryProblem(422, 'Permintaan memuat atribut di luar formulir pengeluaran.');
+        }
+        $errors = [];
+        $part = CustomerService::positiveId($input['id_sparepart'] ?? null);
+        if ($part === null) {
+            $errors['id_sparepart'] = 'Pilih suku cadang yang tersedia.';
+        }
+        $quantity = self::quantity($input['jumlah'] ?? null);
+        if ($quantity === null) {
+            $errors['jumlah'] = 'Masukkan jumlah bilangan bulat positif hingga 2.147.483.647.';
+        }
+        $note = $input['keterangan'] ?? '';
+        $expected = $input['estimasi'] ?? '';
+        if (!$estimate) {
+            if (!is_string($note) || trim($note) === '' || strlen($note) > 65535) {
+                $errors['keterangan'] = 'Isi keterangan pengeluaran yang valid.';
+            }
+            if (!is_string($expected) || !preg_match('/\A[a-f0-9]{64}\z/', $expected)) {
+                $errors['estimasi'] = 'Muat dan periksa estimasi FIFO sebelum menyimpan.';
+            }
+        }
+        if ($errors !== []) {
+            throw new InventoryProblem(422, 'Periksa kembali data stok keluar.', $errors);
+        }
+        $request = ['id_sparepart' => $part, 'jumlah' => $quantity];
+        return $estimate ? $request : $request + ['keterangan' => trim($note), 'estimasi' => $expected];
+    }
+
+    public function issue(array $issue, int $user, ?int $savedId, callable $persistIssue): array
+    {
+        $id = $issue['id_sparepart'];
+        $this->pdo->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        $this->pdo->beginTransaction();
+        try {
+            if ($savedId !== null) {
+                // A retry can reach MySQL while the original request is still committing.
+                $this->repository->lockPart($id);
+                if ($this->repository->movementExists($savedId, $id, $user, 'keluar', 'pengeluaran_manual')) {
+                    $this->pdo->commit();
+                    return ['id' => $savedId, 'created' => false];
+                }
+            }
+            $result = $this->fifo->allocate($id, $issue['jumlah'], $user, $issue['keterangan'], expected: $issue['estimasi']);
+            $persistIssue($result['id']);
+            $this->pdo->commit();
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+        return ['id' => $result['id'], 'created' => true];
+    }
+
     public function receive(array $receipt, int $user, ?int $savedId, callable $persistReceipt): array
     {
         $id = $receipt['id_sparepart'];
@@ -136,32 +215,35 @@ final class InventoryService
             if ($part === null) {
                 throw new InventoryProblem(422, 'Periksa kembali data stok masuk.', ['id_sparepart' => 'Suku cadang tidak ditemukan.']);
             }
-            if ($savedId !== null && $this->repository->receiptExists($savedId, $id, $user)) {
+            if ($savedId !== null && $this->repository->movementExists($savedId, $id, $user, 'masuk')) {
                 $this->pdo->commit();
                 return ['id' => $savedId, 'created' => false];
             }
             if (!(bool) $part['is_active']) {
                 throw new InventoryProblem(422, 'Periksa kembali data stok masuk.', ['id_sparepart' => 'Suku cadang sudah nonaktif.']);
             }
-            if ((string) $part['stok'] !== $this->repository->remainingUnits($id)) {
-                throw new InventoryProblem(409, 'Saldo master berbeda dari jumlah sisa batch. Penerimaan dibatalkan.');
-            }
+            $this->fifo->reconcile($id, (int) $part['stok']);
             if ($receipt['sumber_mutasi'] === 'stok_awal' && $this->repository->hasMovement($id)) {
                 throw new InventoryProblem(409, 'Stok awal hanya tersedia sebelum mutasi pertama suku cadang.');
             }
             $stock = (int) $part['stok'] + $receipt['jumlah'];
-            if ($stock > self::MAX_STOCK) {
+            if ($stock > Inventory::MAX_STOCK) {
                 throw new InventoryProblem(422, 'Periksa kembali data stok masuk.', ['jumlah' => 'Saldo setelah penerimaan melebihi kapasitas.']);
             }
 
             $now = date('Y-m-d H:i:s');
             $date = $receipt['tanggal'] ?? $now;
+            if ($this->repository->receiptWouldReorderFifo($id, $date)) {
+                throw new InventoryProblem(409, 'Tanggal penerimaan akan mengubah urutan FIFO pengeluaran yang sudah dicatat.',
+                    ['tanggal' => 'Gunakan tanggal yang tidak mendahului batch yang sudah dipakai pada waktu tersebut.']);
+            }
             $latestPurchase = $this->repository->latestPurchaseDate($id);
             $newPrice = $latestPurchase === null || $date >= $latestPurchase ? $receipt['harga_beli'] : $part['harga_beli'];
 
             $movement = $this->repository->insertReceipt($receipt, $user, $date);
             $this->repository->insertBatch($movement, $date, $receipt['jumlah'], $receipt['harga_beli']);
             $this->repository->updatePart($id, $stock, $newPrice);
+            $this->fifo->reconcile($id, $stock);
             if ($newPrice !== $part['harga_beli']) {
                 $this->repository->insertPurchasePriceHistory($id, $user, $part['harga_beli'], $newPrice, $movement, $now);
             }
@@ -175,6 +257,15 @@ final class InventoryService
             throw $error;
         }
         return ['id' => $movement, 'created' => true];
+    }
+
+    private static function quantity(mixed $value): ?int
+    {
+        if ((!is_int($value) && !is_string($value)) || !preg_match('/\A0*([1-9][0-9]{0,9})\z/', (string) $value, $digits)) {
+            return null;
+        }
+        $quantity = (int) $digits[1];
+        return $quantity <= Inventory::MAX_STOCK ? $quantity : null;
     }
 
     private static function searchText(mixed $value): string

@@ -15,6 +15,7 @@
 | 05.4 — Data Jasa Servis | KF-06 dan bagian jasa dari KF-31 diimplementasikan. Uji HTTP, MySQL dan Chrome lulus. Siap ditinjau pengguna. |
 | 05 — Master Data | Keempat modul selesai diimplementasikan dan lulus regresi. Penutupan phase menunggu review pengguna. |
 | 06.1 — Inventory & Stock Receiving | Implementasi dan pengujian HTTP, MySQL, konkurensi, rollback, serta Chrome lulus. Siap ditinjau pengguna. |
+| 06.2 — Stok keluar dan FIFO | Pengeluaran manual, engine FIFO dan fondasi pengembalian lulus uji HTTP, MySQL, konkurensi, rollback dan Chrome. Siap ditinjau pengguna. |
 | 06.2–15 | Menunggu instruksi berikutnya. |
 
 ## Audit awal Phase 01
@@ -117,7 +118,7 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 - Tambahkan `/persediaan` dengan ringkasan global, mutasi, daftar batch, detail dua arah, pencarian, filter tanggal dan paginasi. Tampilan desktop memakai tabel dengan gulir internal. Tablet dan ponsel memakai kartu. Form Stok Masuk memakai selector SKU aktif dengan dukungan keyboard, estimasi nilai dan saldo, serta status pemuatan.
 - Pencatatan stok masuk menyimpan mutasi dan batch, memperbarui saldo dan mencatat perubahan harga beli di MySQL dalam satu transaksi. Sistem menggunakan kunci baris master dan memeriksa saldo sebelum menulis. Data Suku Cadang menampilkan saldo, kondisi stok, harga beli serta hitungan mutasi, batch, dan riwayat dari data yang sama. [Keputusan Phase 06.1](DECISIONS.md#keputusan-phase-061--persediaan-dan-stok-masuk)
 - Uji penerimaan, rekonsiliasi, konkurensi, rollback, idempotensi, Chrome dan regresi Phase 01–05 lulus. Pemeriksaan baca-saja pada skema lokal menemukan nol SKU dengan selisih antara master dan total sisa batch. Fixture pengujian hanya memakai skema uji. [Hasil pengujian dan review](TESTING.md#phase-061--persediaan-dan-stok-masuk)
-- Phase 06.2 akan mencakup stok keluar, FIFO, pengembalian, dan pengelolaan harga jual setelah review pengguna.
+- Kelanjutan pengerjaan mengikuti cakupan Phase 06.2 dalam prompt pengembangan.
 
 ## Penyesuaian filter bar bersama
 
@@ -125,3 +126,10 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 
 - Koreksi berikutnya mengembalikan tata letak filter dari checkpoint `a4e025c`. Perubahan CSS terhadap checkpoint tersebut sebatas ukuran teks 13 px di dalam kontrol filter. [Hasil verifikasi](TESTING.md#koreksi-layout-filter-bar)
 - Khusus Persediaan, teks kontrol filter memakai 12 px dan warna yang sama dengan placeholder pencarian. Susunan filter tetap mengikuti tata letak awal. [Verifikasi](TESTING.md#tipografi-filter-persediaan)
+
+## Perubahan Phase 06.2
+
+- Kurangi jarak dalam filter Sumber Mutasi dan gunakan indikator dropdown yang lebih ringkas agar label **Pengeluaran Manual** muat. Font 12 px, warna placeholder, ukuran kotak dan satu baris desktop dipertahankan.
+- Aktifkan Stok Keluar untuk pengeluaran manual. Form menampilkan SKU, status, satuan, saldo dan estimasi biaya FIFO. Setelah alokasi berubah server meminta konfirmasi ulang. Detail mutasi menampilkan total biaya dan alokasi, sedangkan detail batch menampilkan pemakaian dan pengembalian.
+- Pakai engine FIFO bersama untuk estimasi, alokasi dan pengembalian ke batch asal. Cegah penerimaan bertanggal lampau yang akan mengubah alokasi historis. Pengujian fixture meliputi alokasi transaksi, sisa pemakaian, HPP neto serta pengembalian kumulatif. Integrasi alur transaksi dan pembatalan dijadwalkan untuk Phase 07 dan Phase 08. [Kontrak dan keputusan](DECISIONS.md#phase-062--stok-keluar-dan-fifo)
+- Audit lokal baca-saja menemukan 2 SKU, 5 unit tersisa, senilai Rp250.000. Selisih saldo master, ledger batch dan jumlah alokasi semuanya nol. [Bukti uji dan review manual](TESTING.md#phase-062--stok-keluar-dan-fifo)

@@ -704,6 +704,64 @@ node storage/ui-testing/phase03.mjs
 
 `npm.cmd run build`, `node --check tests/inventory-browser.mjs`, dan `node tests/authentication.mjs --inventory --browser` lulus. Chrome 158 memverifikasi ukuran 12 px dan kesamaan warna input, placeholder, pilihan select, serta teks tanggal pada empat ukuran layar dan dua tema. Desktop tetap satu baris, susunan mobile mengikuti layout awal, dan cari/filter/reset lulus. Estimasi teks untuk opsi Pengeluaran Manual masih melebihi ruang select pada 1366 px.
 
+## Phase 06.2 — Stok keluar dan FIFO
+
+Pengujian pada 10 Desember 2026 (WIB) memakai PHP 8.3.37 NTS, MySQL 8.0.30 dan Chrome 158.0.8127.108. Semua mutasi fixture berlangsung di `total_motor_service_2_test`. Runner memeriksa jumlah baris setelah pembersihan fixture. Audit skema lokal berjalan dalam transaksi baca-saja.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| FIFO dan saldo | 2 × Rp50.000 + 1 × Rp60.000 menghasilkan Rp160.000. Sisa batch 0 dan 4, stok master 4, nilai sisa Rp240.000. Harga beli Rp60.000 dan jual Rp80.000 bertahan. Satu batch, beberapa batch, saldo tepat habis, batch bertanggal sama dan urutan ID diuji. | PASS |
+| Validasi dan keamanan | Rute tamu memperoleh 401, POST tanpa CSRF memperoleh 403. Qty nol, negatif, pecahan, di luar INT atau melebihi saldo, SKU kosong/hilang, saldo berselisih, alasan kosong, input waktu dan atribut biaya/admin ditolak. SKU nonaktif bersaldo dapat dikeluarkan. Modal historis Rp12,34 menghasilkan Rp24,68 untuk 2 unit. Subtotal yang melebihi kapasitas ditolak. Keterangan di-escape. | PASS |
+| Konkurensi dan idempotensi | Koneksi berbeda menunggu SKU yang sama. Dua pengeluaran 2 dari saldo 5 berhasil, menyisakan 1. Dua pengeluaran 3 dari saldo 5 menghasilkan 201 dan 422. SKU berbeda dapat berjalan saat satu SKU dikunci. Penerimaan dan pengeluaran serentak menghasilkan saldo batch 3 dan 2. Dua submit dari sesi dan payload sama menghasilkan satu ID dengan 201 dan 200. Kunci dengan payload berbeda, sesi berbeda atau yang tergeser setelah 64 kunci ditolak. | PASS |
+| Rollback | Kegagalan insert mutasi, insert alokasi pertama dan kedua, update batch dan master, serta sebelum commit memulihkan seluruh saldo dan riwayat. Retry dari ID tentatif yang di-rollback membuat satu mutasi baru dan replay membaca ID yang telah commit. | PASS |
+| Pengembalian | Kembali 1 unit ke Batch A senilai Rp50.000, sehingga saldo batch menjadi 1 dan 4, saldo master 5, nilai stok Rp290.000 dan biaya bersih Rp110.000. Fixture membuktikan pengembalian penuh, bertahap, kumulatif, penolakan referensi salah dan kuantitas berlebih, replay, dua koneksi bersamaan, serta rollback. | PASS |
+| Kronologi, transaksi dan batas keuangan | Penerimaan yang mendahului batch terpakai ditolak, tanggal sama dengan ID lebih besar dan tanggal setelah batch terpakai diterima. HPP lama bertahan. Fixture transaksi membuktikan alokasi nol saat baru dibuat, penggunaan bertahap, pembatasan qty, dan `total_hpp` Rp160.000 sebelum kembali dan Rp110.000 sesudah kembali. Pengeluaran manual mempertahankan jumlah penjualan, pembayaran, pengeluaran, pendapatan dan kas keluar pembelian. | PASS |
+| Audit lokal | 2 SKU, 5 unit, Rp250.000. Selisih master, ledger batch dan jumlah alokasi mutasi masing-masing 0. | PASS |
+| Fondasi dan proteksi | Environment 9/9. Lint PHP 128 file, lint JavaScript dan build Tailwind lulus. Kedua skema sama dengan baseline, 15 tabel dan nol tambahan. Uji database memverifikasi 122 atribut dan 22 FK, constraint, locking dan rollback. Smoke HEAD 36/36 mencakup vhost serta `localhost` port 80 dan 443. | PASS |
+| Chrome Persediaan | Lulus pada 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844 dalam kedua tema. Label **Pengeluaran Manual** muat, teks 12 px berwarna sama dengan placeholder, kontrol desktop tetap satu baris. Form, selector keyboard, estimasi, validasi, detail mutasi/batch, toast, filter, reset dan paginasi lulus tanpa overflow halaman. Satu fixture menunjukkan estimasi berubah dari Rp160.000 menjadi Rp120.000, meminta konfirmasi ulang, lalu memperoleh 200 saat respons pertama diputus setelah commit. | PASS |
+| Showcase, shell dan fokus | Showcase, kontras kedua tema dengan rasio minimum 4,83:1, reduced motion, spinner, alignment shell dan fokus field lulus. | PASS |
+| Regresi Phase 04–06.1 | Autentikasi, Pelanggan, Kendaraan, Suku Cadang, Jasa Servis dan penerimaan stok lulus HTTP/MySQL dan Chrome pada keempat viewport dalam kedua tema. Uji FIFO HTTP/MySQL diulang setelah verifikasi batas qty neto pada kontrak detail. | PASS |
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+npm.cmd run build
+npm.cmd run check:js
+node --check tests/inventory-fifo.mjs
+node --check tests/inventory-browser.mjs
+node --check tests/inventory.mjs
+rg --files -g '*.php' -g '!storage/**' -g '!node_modules/**' | ForEach-Object { & $tmsPhp -l $_ }
+& $tmsPhp tests/environment.php
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-inventory.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/database.php
+Remove-Item Env:APP_ENV
+node tests/authentication.mjs --inventory
+node tests/authentication.mjs --inventory --browser
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --vehicles --browser
+node tests/authentication.mjs --spareparts --browser
+node tests/authentication.mjs --service-items --browser
+node tests/authentication.mjs --browser
+node storage/ui-testing/phase03.mjs
+node storage/ui-testing/contrast.mjs
+node storage/ui-testing/spinner.mjs
+node storage/ui-testing/shell-alignment.mjs
+node tests/field-focus-browser.mjs --standalone
+```
+
+Smoke HEAD pada vhost menerima 200 untuk login dan aset JavaScript, 302 untuk halaman Persediaan tanpa sesi, 403 untuk berkas tersembunyi dan 404 untuk direktori internal. Default localhost menolak seluruh 12 jalur yang dicoba di setiap port.
+
+### Review manual Phase 06.2
+
+1. Gunakan skema dan akun dummy sesuai petunjuk pengujian Phase 06.1. Terima 2 unit seharga Rp50.000 dan 5 unit seharga Rp60.000 dengan tanggal masuk berurutan pada SKU berharga jual Rp80.000.
+2. Di **Persediaan → Stok Keluar**, pilih SKU, isi 3 unit dan alasan. Periksa dua baris estimasi, total Rp160.000 dan sisa 4 unit. Simpan dan periksa toast serta ringkasan.
+3. Pilih **Pengeluaran Manual** pada filter Sumber Mutasi pada lebar 1366 px. Buka **Aksi → Detail**, periksa biaya, jumlah dan administrator, lalu buka **Lihat Batch** untuk melihat pemakaian dan nilai sisa.
+4. Jalankan runner Persediaan untuk simulasi perubahan estimasi, retry setelah respons hilang, pengembalian, konkurensi, dan rollback. Mekanisme pengembalian tersedia melalui fixture untuk Phase 06.2. [Kontrak integrasi](DECISIONS.md#phase-062--stok-keluar-dan-fifo)
+
+Tangkapan layar Chrome tersedia di `storage/ui-testing/phase06-2/`. Pengujian pada perangkat fisik, pembaca layar, serta browser selain Chrome belum dijalankan.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

@@ -9,6 +9,7 @@ export async function inventoryTests({ base, client, login, server, php, root, t
     const path = '/persediaan';
     const env = { ...process.env, APP_ENV: 'test' };
     const args = (operation, ...values) => ['tests/inventory-fixture.php', operation, tag, ...values.map(String)];
+    const child = (operation, ...values) => spawn(php, args(operation, ...values), { cwd: root, env, windowsHide: true });
     const fixture = (operation, ...values) => {
         const result = spawnSync(php, args(operation, ...values), { cwd: root, env, encoding: 'utf8', windowsHide: true });
         assert.equal(result.status, 0, operation + ': ' + result.stderr);
@@ -247,8 +248,19 @@ export async function inventoryTests({ base, client, login, server, php, root, t
         assert.match(await filter({ q: "' OR 1=1 --" }), /0 mutasi/);
         assert.match(await filter({ q: '%' }), /0 mutasi/);
         await expect(send(path + '/cari', { awal: '2025-03-02', akhir: '2025-03-01' }), 422);
+        const { fifoTests } = await import('./inventory-fifo.mjs');
+        await fifoTests({ fixture, child, send, sendOther, sameSession, guest: request(guest, json),
+            noCsrf: request(main, json), record, expect });
         if (process.argv.includes('--browser')) {
             const { inventoryBrowserTests } = await import('./inventory-browser.mjs');
+            for (const width of [1440, 1366, 768, 390]) {
+                for (const theme of ['LIGHT', 'DARK']) {
+                    const id = fixture('create', `OUT-${width}-${theme}`);
+                    await record(payload({ id_sparepart: id, sumber_mutasi: 'stok_awal', metode_pembayaran: '', jumlah: 2, harga_beli: 50000 }));
+                    await record(payload({ id_sparepart: id, jumlah: 5, tanggal: '2025-02-02T09:00' }));
+                    if (theme === 'DARK') fixture('deactivate', id);
+                }
+            }
             await inventoryBrowserTests(base, { username, password, prefix });
         }
         console.log('[PASS] Filter kode, jenis, sumber, periode, empty state, dan 10 baris per halaman');

@@ -13,7 +13,7 @@ export async function inventoryBrowserTests(base, credentials) {
             ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
         headless: true, args: ['--no-proxy-server', '--disable-background-networking'],
     });
-    const screenshots = new URL('../storage/ui-testing/phase06-1/', import.meta.url);
+    const screenshots = new URL('../storage/ui-testing/phase06-2/', import.meta.url);
     try {
         await mkdir(screenshots, { recursive: true });
         console.log('Chrome ' + browser.version());
@@ -57,7 +57,7 @@ async function review(context, base, { username, password, prefix }, width, heig
         : page.locator('.sidebar').getByRole('link', { name: 'Persediaan', exact: true });
     assert.equal(await current.getAttribute('aria-current'), 'page');
     assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
-    assert.equal(await page.getByRole('button', { name: 'Stok Keluar · Phase 06.2' }).isDisabled(), true);
+    assert.equal(await page.getByRole('button', { name: 'Stok Keluar', exact: true }).isEnabled(), true);
     await overflow();
 
     const filter = page.locator('[data-live-filter]');
@@ -81,11 +81,12 @@ async function review(context, base, { username, password, prefix }, width, heig
         const css = getComputedStyle(select);
         const canvas = document.createElement('canvas').getContext('2d');
         canvas.font = css.fontWeight + ' ' + css.fontSize + ' ' + css.fontFamily;
-        const available = select.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 16;
+        const available = select.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)
+            - (css.appearance === 'auto' ? 16 : 0);
         return [...select.options].filter((option) => canvas.measureText(option.label).width > available).map((option) => option.label);
     });
     assert.ok(!sourceFit.includes('Semua Sumber'));
-    if (sourceFit.length) console.log('Opsi sumber yang melebihi estimasi ruang teks:', sourceFit.join(', '));
+    assert.ok(!sourceFit.includes('Pengeluaran Manual'), `Label Pengeluaran Manual muat pada ${width}px (${theme})`);
     const listing = page.locator('.inventory-list');
     const results = listing.locator('[data-list-content]');
     const records = listing.locator('[data-record]:visible');
@@ -209,7 +210,104 @@ async function review(context, base, { username, password, prefix }, width, heig
     await page.locator('.toast').filter({ hasText: 'Stok masuk berhasil dicatat.' }).waitFor();
     await modal.waitFor({ state: 'hidden' });
     assert.equal(calls, recover ? 2 : 1);
+    await page.unroute(base + route);
+    await reviewIssue(page, base, prefix, width, theme, screenshots, overflow);
     await overflow();
     assert.deepEqual(errors, []);
     console.log('[PASS] Chrome Persediaan ' + width + ' × ' + height + ' ' + theme);
+}
+
+async function reviewIssue(page, base, prefix, width, theme, screenshots, overflow) {
+    const route = base + '/persediaan/keluar';
+    const code = `${prefix}OUT-${width}-${theme.toUpperCase()}`;
+    const dialog = page.getByRole('dialog', { name: 'Stok Keluar' });
+    const onResponse = (url) => page.waitForResponse((response) => response.url() === url && response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Stok Keluar', exact: true }).click();
+    const selector = dialog.getByRole('combobox', { name: 'Suku Cadang' });
+    await selector.fill(code);
+    await dialog.getByRole('option', { name: new RegExp(code) }).waitFor();
+    await selector.press('ArrowDown');
+    await selector.press('Enter');
+    await dialog.locator('[data-part-field="is_active"]').filter({ hasText: theme === 'light' ? /^Aktif$/ : /^Nonaktif$/ }).waitFor();
+    const quantity = dialog.getByRole('spinbutton', { name: 'Jumlah Keluar' });
+    const note = dialog.getByRole('textbox', { name: 'Keterangan' });
+    const submit = dialog.getByRole('button', { name: 'Simpan', exact: true });
+    await quantity.fill('1.5');
+    await dialog.getByText(/Masukkan jumlah bilangan bulat positif/).waitFor();
+    assert.ok(await submit.isDisabled());
+    await quantity.fill('8');
+    await dialog.getByText('Jumlah keluar melebihi stok tersedia.').waitFor();
+    await quantity.fill('3');
+    await dialog.getByText('Rp160.000', { exact: true }).waitFor();
+    await dialog.getByText('4 pcs', { exact: true }).waitFor();
+    assert.equal(await dialog.locator('[data-issue-lines] li').count(), 2);
+    await submit.click();
+    await dialog.getByText('Isi keterangan pengeluaran yang valid.').waitFor();
+    assert.equal(await note.getAttribute('aria-invalid'), 'true');
+    await note.fill('Barang dummy rusak');
+    assert.equal(await note.getAttribute('aria-invalid'), null);
+    await overflow();
+    await page.screenshot({ path: fileURLToPath(new URL(width + '-' + theme + '-issue.png', screenshots)) });
+
+    const recover = width === 1440 && theme === 'light';
+    if (recover) {
+        const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content');
+        const headers = { Accept: 'application/json', 'X-CSRF-Token': csrf };
+        const formKey = await page.request.post(base + '/persediaan/formulir', { headers, data: {} });
+        const { request_key } = await formKey.json();
+        const receipt = await page.request.post(base + '/persediaan', { headers, data: {
+            id_sparepart: await dialog.locator('input[name="id_sparepart"]').inputValue(), request_key,
+            sumber_mutasi: 'pembelian', metode_pembayaran: 'tunai', jumlah: 3, harga_beli: 40000, tanggal: '2025-01-01T08:00',
+        } });
+        assert.equal(receipt.status(), 201);
+        const conflict = onResponse(route);
+        await submit.click();
+        assert.equal((await conflict).status(), 409);
+        await dialog.getByText(/Rincian FIFO berubah/).waitFor();
+        await dialog.getByText('Rp120.000', { exact: true }).waitFor();
+        assert.ok(await dialog.isVisible());
+        const confirm = dialog.getByRole('button', { name: 'Konfirmasi Stok Keluar' });
+        let release;
+        const hold = new Promise((resolve) => { release = resolve; });
+        let calls = 0;
+        await page.route(route, async (intercepted) => {
+            if (++calls !== 1) return intercepted.continue();
+            await hold;
+            assert.equal((await intercepted.fetch()).status(), 201);
+            await intercepted.abort();
+        });
+        await confirm.click();
+        await dialog.locator('button[aria-busy="true"]').waitFor();
+        assert.equal(await page.getByText('Stok keluar berhasil dicatat.', { exact: true }).count(), 0);
+        await page.keyboard.press('Escape');
+        assert.ok(await dialog.isVisible());
+        release();
+        await dialog.getByText(/Hasil penyimpanan belum diketahui/).waitFor();
+        const replay = onResponse(route);
+        await dialog.getByRole('button', { name: 'Coba Simpan Lagi' }).click();
+        assert.equal((await replay).status(), 200);
+        assert.equal(calls, 2);
+        await page.unroute(route);
+    } else {
+        const saved = onResponse(route);
+        await submit.click();
+        assert.equal((await saved).status(), 201);
+    }
+    await page.getByText('Stok keluar berhasil dicatat.', { exact: true }).waitFor();
+    await dialog.waitFor({ state: 'hidden' });
+    const filter = page.locator('[data-live-filter]');
+    await filter.getByRole('searchbox').fill(code);
+    await filter.locator('#inventory-source').selectOption('pengeluaran_manual');
+    await page.locator('[data-page-summary]').filter({ hasText: /^1–1 dari 1 mutasi$/ }).waitFor();
+    await page.locator('[data-record]:visible summary').click();
+    await page.getByRole('button', { name: 'Detail', exact: true }).click();
+    const detail = page.getByRole('dialog', { name: 'Detail Mutasi' });
+    await detail.getByText('Barang dummy rusak', { exact: true }).waitFor();
+    await detail.getByText(recover ? 'Rp120.000' : 'Rp160.000', { exact: true }).waitFor();
+    await page.screenshot({ path: fileURLToPath(new URL(width + '-' + theme + '-issue-detail.png', screenshots)) });
+    await detail.getByRole('button', { name: 'Lihat Batch' }).first().click();
+    const batch = page.getByRole('dialog', { name: 'Detail Batch' });
+    await batch.getByText('Riwayat Alokasi dan Pengembalian', { exact: true }).waitFor();
+    await batch.getByText('Pengeluaran Manual', { exact: true }).waitFor();
+    await overflow();
 }

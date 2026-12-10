@@ -32,6 +32,21 @@ final class InventoryRepository
             ) AS b USING (id_sparepart)")->fetch();
     }
 
+    public function allocationDiscrepancies(): array
+    {
+        return $this->query("SELECT (
+                SELECT COUNT(*) FROM batch_stok AS b LEFT JOIN (
+                    SELECT a.id_batch, SUM(CASE p.jenis WHEN 'keluar' THEN -a.jumlah WHEN 'pengembalian' THEN a.jumlah END) AS delta
+                    FROM alokasi_stok AS a JOIN persediaan AS p USING (id_persediaan) GROUP BY a.id_batch
+                ) AS history USING (id_batch) WHERE b.jumlah_sisa <> b.jumlah_awal + COALESCE(history.delta, 0)
+            ) AS batch_mismatches, (
+                SELECT COUNT(*) FROM persediaan AS p LEFT JOIN (
+                    SELECT id_persediaan, SUM(jumlah) AS units FROM alokasi_stok GROUP BY id_persediaan
+                ) AS history USING (id_persediaan)
+                WHERE COALESCE(history.units, 0) <> CASE WHEN p.jenis = 'masuk' THEN 0 ELSE p.jumlah END
+            ) AS movement_mismatches")->fetch();
+    }
+
     public function count(bool $batches, array $filters): int
     {
         $table = $batches ? self::BATCHES : self::MOVEMENTS;
@@ -60,6 +75,120 @@ final class InventoryRepository
         return $this->query('SELECT ' . self::BATCH_COLUMNS . ' FROM ' . self::BATCHES . ' WHERE b.id_batch = ?', [$id])->fetch() ?: null;
     }
 
+    public function allocations(int $id, bool $batch): array
+    {
+        $column = $batch ? 'a.id_batch' : 'a.id_persediaan';
+        $order = $batch ? 'p.tanggal, p.id_persediaan, a.id_alokasi' : 'b.tanggal_masuk, b.id_batch, a.id_alokasi';
+        return $this->query("SELECT a.*, b.tanggal_masuk, p.jenis, p.tanggal, p.sumber_mutasi
+            FROM alokasi_stok AS a JOIN batch_stok AS b USING (id_batch) JOIN persediaan AS p ON p.id_persediaan = a.id_persediaan
+            WHERE $column = ? ORDER BY $order", [$id])->fetchAll();
+    }
+
+    public function partsForIssue(string $search, int $limit): array
+    {
+        [$where, $params] = self::partSearch($search);
+        return $this->query("SELECT s.id_sparepart, s.kode_sparepart, s.nama_sparepart, s.satuan, s.stok, s.is_active
+            FROM sparepart AS s WHERE (s.is_active = 1 OR s.stok > 0) $where
+            ORDER BY s.kode_sparepart, s.id_sparepart LIMIT ?", [...$params, $limit])->fetchAll();
+    }
+
+    public function partForEstimate(int $id): ?array
+    {
+        return $this->query('SELECT stok, satuan FROM sparepart WHERE id_sparepart = ?', [$id])->fetch() ?: null;
+    }
+
+    public function fifoBatches(int $part): array
+    {
+        return $this->query('SELECT b.id_batch, b.tanggal_masuk, b.jumlah_sisa, b.harga_modal
+            FROM ' . self::BATCHES . ' WHERE p.id_sparepart = ? AND b.jumlah_sisa > 0
+            ORDER BY b.tanggal_masuk, b.id_batch', [$part])->fetchAll();
+    }
+
+    public function lockBatch(int $id): ?array
+    {
+        return $this->query('SELECT id_batch, tanggal_masuk, jumlah_sisa, harga_modal
+            FROM batch_stok WHERE id_batch = ? AND jumlah_sisa > 0 FOR UPDATE', [$id])->fetch() ?: null;
+    }
+
+    public function receiptWouldReorderFifo(int $part, string $date): bool
+    {
+        // An inserted batch has a higher ID than every existing batch, including at the same timestamp.
+        return (bool) $this->query("SELECT 1 FROM persediaan AS p JOIN alokasi_stok AS a USING (id_persediaan)
+            JOIN batch_stok AS b USING (id_batch)
+            WHERE p.id_sparepart = ? AND p.jenis = 'keluar' AND p.tanggal >= ? AND b.tanggal_masuk > ? LIMIT 1",
+            [$part, $date, $date])->fetchColumn();
+    }
+
+    public function latestAllocationMovementDate(int $part): ?string
+    {
+        return $this->query("SELECT MAX(tanggal) FROM persediaan WHERE id_sparepart = ? AND jenis <> 'masuk'", [$part])->fetchColumn();
+    }
+
+    public function insertAllocationMovement(int $part, int $user, ?int $detail, string $type, int $quantity, ?string $note, string $date): int
+    {
+        $source = match (true) {
+            $type === 'pengembalian' => 'pengembalian',
+            $detail !== null => 'transaksi',
+            default => 'pengeluaran_manual',
+        };
+        $this->query('INSERT INTO persediaan (id_sparepart, id_user, id_detail, jenis, jumlah, tanggal, keterangan, sumber_mutasi)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$part, $user, $detail, $type, $quantity, $date, $note, $source]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function insertAllocation(int $movement, int $batch, ?int $origin, int $quantity, string $cost, string $subtotal): void
+    {
+        $this->query('INSERT INTO alokasi_stok (id_persediaan, id_batch, id_alokasi_asal, jumlah, harga_modal, subtotal_hpp)
+            VALUES (?, ?, ?, ?, ?, ?)', [$movement, $batch, $origin, $quantity, $cost, $subtotal]);
+    }
+
+    public function updateBatchBalance(int $batch, int $quantity): void
+    {
+        $this->query('UPDATE batch_stok SET jumlah_sisa = ? WHERE id_batch = ?', [$quantity, $batch]);
+    }
+
+    public function updateStock(int $part, int $quantity): void
+    {
+        $this->query('UPDATE sparepart SET stok = ? WHERE id_sparepart = ?', [$quantity, $part]);
+    }
+
+    public function allocationOrigin(int $part, int $origin): ?array
+    {
+        return $this->query("SELECT a.id_batch, a.jumlah, a.harga_modal, p.id_detail, b.jumlah_awal, b.jumlah_sisa
+            FROM alokasi_stok AS a JOIN persediaan AS p USING (id_persediaan)
+            JOIN batch_stok AS b USING (id_batch) JOIN persediaan AS receipt ON receipt.id_persediaan = b.id_persediaan
+            WHERE a.id_alokasi = ? AND p.id_sparepart = ? AND receipt.id_sparepart = p.id_sparepart
+                AND receipt.jenis = 'masuk' AND p.jenis = 'keluar' AND a.id_alokasi_asal IS NULL
+                AND a.harga_modal = b.harga_modal FOR UPDATE OF a, b", [$origin, $part])->fetch() ?: null;
+    }
+
+    public function returnedUnits(int $origin): int
+    {
+        return (int) $this->query('SELECT COALESCE(SUM(jumlah), 0) FROM alokasi_stok WHERE id_alokasi_asal = ?', [$origin])->fetchColumn();
+    }
+
+    public function savedReturn(int $movement, int $origin, int $user, int $quantity, ?string $note): ?array
+    {
+        return $this->query("SELECT a.subtotal_hpp FROM alokasi_stok AS a JOIN persediaan AS p USING (id_persediaan)
+            WHERE a.id_persediaan = ? AND a.id_alokasi_asal = ? AND p.id_user = ? AND p.jenis = 'pengembalian'
+                AND a.jumlah = ? AND BINARY p.keterangan <=> BINARY ?", [$movement, $origin, $user, $quantity, $note])->fetch() ?: null;
+    }
+
+    public function detailUsage(int $detail): ?array
+    {
+        return $this->query("SELECT d.id_sparepart, d.qty,
+            COALESCE(SUM(CASE WHEN p.jenis = 'keluar' THEN a.jumlah ELSE 0 END), 0) AS allocated,
+            COALESCE(SUM(CASE WHEN p.jenis = 'pengembalian' THEN a.jumlah ELSE 0 END), 0) AS returned,
+            COALESCE(SUM(CASE p.jenis WHEN 'keluar' THEN a.subtotal_hpp WHEN 'pengembalian' THEN -a.subtotal_hpp END), 0.00) AS net_cost
+            FROM transaksi_detail AS d LEFT JOIN persediaan AS p USING (id_detail) LEFT JOIN alokasi_stok AS a USING (id_persediaan)
+            WHERE d.id_detail = ? AND d.tipe = 'sparepart' GROUP BY d.id_detail", [$detail])->fetch() ?: null;
+    }
+
+    public function updateDetailCost(int $detail, string $cost): void
+    {
+        $this->query('UPDATE transaksi_detail SET total_hpp = ? WHERE id_detail = ?', [$cost, $detail]);
+    }
+
     public function activeParts(string $search, int $limit): array
     {
         [$where, $params] = self::partSearch($search);
@@ -74,10 +203,11 @@ final class InventoryRepository
             ->fetch() ?: null;
     }
 
-    public function receiptExists(int $id, int $part, int $user): bool
+    public function movementExists(int $id, int $part, int $user, string $type, ?string $source = null): bool
     {
-        return (bool) $this->query("SELECT 1 FROM persediaan
-            WHERE id_persediaan = ? AND id_sparepart = ? AND id_user = ? AND jenis = 'masuk'", [$id, $part, $user])->fetchColumn();
+        return (bool) $this->query('SELECT 1 FROM persediaan
+            WHERE id_persediaan = ? AND id_sparepart = ? AND id_user = ? AND jenis = ? AND (? IS NULL OR sumber_mutasi = ?)',
+            [$id, $part, $user, $type, $source, $source])->fetchColumn();
     }
 
     public function remainingUnits(int $part): string

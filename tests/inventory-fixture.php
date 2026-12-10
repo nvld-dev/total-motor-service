@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 use App\Helpers\Database;
 use App\Repositories\InventoryRepository;
+use App\Services\FifoService;
+use App\Services\InventoryProblem;
 use App\Services\InventoryService;
 
 if (PHP_SAPI !== 'cli') {
@@ -12,14 +14,14 @@ if (PHP_SAPI !== 'cli') {
 
 final class FailingInventoryStatement extends PDOStatement
 {
-    protected function __construct(private readonly string $statementPrefix)
+    protected function __construct(private readonly string $statementPrefix, private readonly ?object $skip = null)
     {
     }
 
     public function execute(?array $params = null): bool
     {
-        if (str_starts_with($this->queryString, $this->statementPrefix)) {
-            throw new PDOException('Kegagalan fixture penerimaan.');
+        if (str_starts_with($this->queryString, $this->statementPrefix) && ($this->skip === null || $this->skip->remaining-- === 0)) {
+            throw new PDOException('Kegagalan fixture persediaan.');
         }
         return parent::execute($params);
     }
@@ -44,7 +46,9 @@ $emit = static function (mixed $value): void {
 if ($operation === 'counts') {
     $emit($query('SELECT (SELECT COUNT(*) FROM sparepart) AS parts, (SELECT COUNT(*) FROM persediaan) AS movements,
         (SELECT COUNT(*) FROM batch_stok) AS batches, (SELECT COUNT(*) FROM alokasi_stok) AS allocations,
-        (SELECT COUNT(*) FROM riwayat_harga) AS prices, (SELECT COUNT(*) FROM pengeluaran) AS expenses')->fetch());
+        (SELECT COUNT(*) FROM riwayat_harga) AS prices, (SELECT COUNT(*) FROM pengeluaran) AS expenses,
+        (SELECT COUNT(*) FROM transaksi) AS sales, (SELECT COUNT(*) FROM transaksi_detail) AS details,
+        (SELECT COUNT(*) FROM pembayaran) AS payments, (SELECT COALESCE(SUM(total), 0.00) FROM transaksi) AS revenue')->fetch());
     exit;
 }
 if ($operation === 'create') {
@@ -60,10 +64,16 @@ if ($operation === 'create') {
 }
 if ($operation === 'cleanup') {
     $pdo->beginTransaction();
+    foreach (['IS NOT NULL', 'IS NULL'] as $origin) {
+        $query("DELETE a FROM alokasi_stok AS a JOIN persediaan AS p USING (id_persediaan)
+            JOIN sparepart AS s USING (id_sparepart) WHERE s.kode_sparepart LIKE ? AND a.id_alokasi_asal $origin", [$prefix . '%']);
+    }
     $query('DELETE b FROM batch_stok AS b JOIN persediaan AS p USING (id_persediaan)
         JOIN sparepart AS s USING (id_sparepart) WHERE s.kode_sparepart LIKE ?', [$prefix . '%']);
     $query('DELETE p FROM persediaan AS p JOIN sparepart AS s USING (id_sparepart) WHERE s.kode_sparepart LIKE ?', [$prefix . '%']);
     $query('DELETE r FROM riwayat_harga AS r JOIN sparepart AS s USING (id_sparepart) WHERE s.kode_sparepart LIKE ?', [$prefix . '%']);
+    $query('DELETE d FROM transaksi_detail AS d JOIN transaksi AS t USING (id_transaksi) WHERE t.no_nota = ?', ['FIFO-' . $tag]);
+    $query('DELETE FROM transaksi WHERE no_nota = ?', ['FIFO-' . $tag]);
     $query('DELETE FROM sparepart WHERE kode_sparepart LIKE ?', [$prefix . '%']);
     $pdo->commit();
     exit;
@@ -86,6 +96,8 @@ switch ($operation) {
             'prices' => $query('SELECT * FROM riwayat_harga WHERE id_sparepart = ? ORDER BY id_riwayat', [$id])->fetchAll(),
             'allocations' => (int) $query('SELECT COUNT(*) FROM alokasi_stok AS a JOIN persediaan AS p USING (id_persediaan)
                 WHERE p.id_sparepart = ?', [$id])->fetchColumn(),
+            'allocationRows' => $query('SELECT a.* FROM alokasi_stok AS a JOIN persediaan AS p USING (id_persediaan)
+                WHERE p.id_sparepart = ? ORDER BY a.id_alokasi', [$id])->fetchAll(),
             'stockValue' => $query('SELECT COALESCE(SUM(b.jumlah_sisa * b.harga_modal), 0.00)
                 FROM batch_stok AS b JOIN persediaan AS p USING (id_persediaan) WHERE p.id_sparepart = ?', [$id])->fetchColumn(),
             'cashOut' => $query("SELECT COALESCE(SUM(jumlah * harga_beli), 0.00) FROM persediaan
@@ -107,6 +119,107 @@ switch ($operation) {
             throw new RuntimeException('Fixture konkurensi tidak menerima konfirmasi.');
         }
         $pdo->commit();
+        break;
+    case 'legacy':
+        $pdo->beginTransaction();
+        $query("INSERT INTO persediaan (id_sparepart, id_user, jenis, jumlah, harga_beli, tanggal, sumber_mutasi)
+            VALUES (?, ?, 'masuk', 2, ?, '2025-01-01 00:00:00', 'stok_awal')", [$id, $user, $argv[4]]);
+        $query("INSERT INTO batch_stok (id_persediaan, tanggal_masuk, jumlah_awal, jumlah_sisa, harga_modal)
+            VALUES (?, '2025-01-01 00:00:00', 2, 2, ?)", [(int) $pdo->lastInsertId(), $argv[4]]);
+        $query('UPDATE sparepart SET stok = 2 WHERE id_sparepart = ?', [$id]);
+        $pdo->commit();
+        break;
+    case 'issue-fail':
+        $inventory = new InventoryService($pdo, new InventoryRepository($pdo));
+        $plan = $inventory->estimateIssue(['id_sparepart' => $id, 'jumlah' => 3]);
+        $payload = $inventory->validateIssue(['id_sparepart' => $id, 'jumlah' => 3, 'keterangan' => 'Fixture', 'estimasi' => $plan['fingerprint']]);
+        $stage = $argv[4];
+        $sql = match ($stage) {
+            'movement' => 'INSERT INTO persediaan',
+            'allocation', 'allocation-second' => 'INSERT INTO alokasi_stok',
+            'batch' => 'UPDATE batch_stok SET',
+            'master' => 'UPDATE sparepart SET stok',
+            'journal' => 'unused statement',
+            default => throw new RuntimeException('Tahap fixture tidak valid.'),
+        };
+        $skip = $stage === 'allocation-second' ? (object) ['remaining' => 1] : null;
+        $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [FailingInventoryStatement::class, [$sql, $skip]]);
+        $tentative = null;
+        try {
+            $inventory->issue($payload, $user, null, static function (int $movement) use (&$tentative): never {
+                $tentative = $movement;
+                throw new PDOException('Fixture sebelum commit.');
+            });
+            throw new RuntimeException('Kegagalan stok keluar tidak terjadi.');
+        } catch (PDOException $error) {
+            if ($pdo->inTransaction() || ($stage === 'journal') !== ($tentative !== null)) {
+                throw new RuntimeException('Rollback stok keluar gagal.', previous: $error);
+            }
+        }
+        $emit($tentative);
+        break;
+    case 'issue-retry':
+        $inventory = new InventoryService($pdo, new InventoryRepository($pdo));
+        $plan = $inventory->estimateIssue(['id_sparepart' => $id, 'jumlah' => 3]);
+        $payload = $inventory->validateIssue(['id_sparepart' => $id, 'jumlah' => 3, 'keterangan' => 'Fixture', 'estimasi' => $plan['fingerprint']]);
+        $result = $inventory->issue($payload, $user, (int) $argv[4], static function (): void {});
+        $replay = $inventory->issue($payload, $user, $result['id'], static function (): never {
+            throw new RuntimeException('Mutasi yang sudah commit harus dibaca kembali.');
+        });
+        $emit(compact('result', 'replay'));
+        break;
+    case 'return':
+        $fifo = new FifoService($pdo, new InventoryRepository($pdo));
+        $origin = (int) $argv[4];
+        $quantity = (int) $argv[5];
+        $mode = $argv[6] ?? '';
+        $pdo->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        $pdo->beginTransaction();
+        try {
+            $result = $fifo->returnToOrigin($id, $origin, $quantity, $user, 'Fixture', $mode === 'replay' ? (int) $argv[7] : null);
+            if ($mode === 'rollback') {
+                $pdo->rollBack();
+            } else {
+                $pdo->commit();
+            }
+            $emit($result);
+        } catch (InventoryProblem $error) {
+            $pdo->rollBack();
+            $emit(['status' => $error->status]);
+        }
+        break;
+    case 'detail-contract':
+        $fifo = new FifoService($pdo, new InventoryRepository($pdo));
+        $pdo->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        $pdo->beginTransaction();
+        try {
+            $query("INSERT INTO transaksi (no_nota, id_user, jenis, subtotal, total, tanggal, status_pembayaran)
+                VALUES (?, ?, 'retail', 240000, 240000, '2025-12-01 09:00:00', 'lunas')", ['FIFO-' . $tag, $user]);
+            $sale = (int) $pdo->lastInsertId();
+            $query("INSERT INTO transaksi_detail (id_transaksi, id_sparepart, tipe, nama_item, qty, harga, subtotal)
+                VALUES (?, ?, 'sparepart', 'Fixture', 3, 80000, 240000)", [$sale, $id]);
+            $detail = (int) $pdo->lastInsertId();
+            $empty = $fifo->detailUsage($detail);
+            $first = $fifo->allocate($id, 1, $user, null, $detail);
+            $usage = $fifo->detailUsage($detail);
+            $fifo->allocate($id, (int) $usage['qty'] - (int) $usage['allocated'], $user, null, $detail);
+            $full = $fifo->detailUsage($detail);
+            try {
+                $fifo->allocate($id, 1, $user, null, $detail);
+                throw new RuntimeException('Pemakaian detail tercatat dua kali.');
+            } catch (InventoryProblem $error) {
+                if ($error->status !== 409) {
+                    throw $error;
+                }
+            }
+            $origin = (int) $query('SELECT id_alokasi FROM alokasi_stok WHERE id_persediaan = ?', [$first['id']])->fetchColumn();
+            $fifo->returnToOrigin($id, $origin, 1, $user, 'Fixture');
+            $net = $fifo->detailUsage($detail);
+            $stored = $query('SELECT total_hpp FROM transaksi_detail WHERE id_detail = ?', [$detail])->fetchColumn();
+            $emit(compact('empty', 'full', 'net', 'stored'));
+        } finally {
+            $pdo->rollBack();
+        }
         break;
     case 'fail':
         $stage = $argv[4] ?? '';

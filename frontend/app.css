@@ -517,9 +517,18 @@
     .inventory-list .data-table .dropdown > summary { min-height: calc(var(--table-row-height) - 1px); }
     .inventory-detail dd { white-space: pre-wrap; }
     :is(.inventory-detail, .inventory-preview) dt { flex-shrink: 0; max-width: 60%; }
-    #inventory-receipt-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
-    #inventory-receipt-dialog .dialog-body { overflow-y: auto; overscroll-behavior: contain; }
-    .inventory-receipt-form .inventory-preview dd { overflow-wrap: anywhere; }
+    :is(#inventory-receipt-dialog, #inventory-issue-dialog, #inventory-detail-dialog)[open] {
+        display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden;
+    }
+    :is(#inventory-receipt-dialog, #inventory-issue-dialog, #inventory-detail-dialog) .dialog-body {
+        overflow-y: auto; overscroll-behavior: contain;
+    }
+    .inventory-preview dd { overflow-wrap: anywhere; }
+    :is(.inventory-allocation-history, .inventory-issue-estimate) h3 { font-size: 14px; font-weight: 600; }
+    :is(.inventory-allocation-history, .inventory-issue-estimate) ul { display: grid; gap: 6px; margin-block: 6px; }
+    :is(.inventory-allocation-history, .inventory-issue-estimate) li {
+        padding: 7px 10px; background: var(--subtle); border-radius: var(--control-radius); font-size: 13px; overflow-wrap: anywhere;
+    }
     .inventory-receipt-feedback:not([hidden]) { margin-bottom: 10px; }
 }
 
@@ -636,3 +645,9 @@
 .inventory-list .filter-bar .field :is(input, select),
 .inventory-list .filter-bar input::placeholder { color: var(--muted); font-size: 12px; }
 .inventory-list .filter-bar input[type="date"]::-webkit-datetime-edit { color: inherit; }
+.inventory-list .field-control:has(> #inventory-source)::after {
+    content: ''; position: absolute; inset-inline-end: 7px; top: 50%; width: 5px; height: 5px;
+    border: solid var(--muted); border-width: 0 1px 1px 0; transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+}
+.inventory-list #inventory-source { appearance: none; padding-inline: 5px 16px; }

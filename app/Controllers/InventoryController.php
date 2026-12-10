@@ -16,6 +16,7 @@ use JsonException;
 final class InventoryController
 {
     private const RECEIPTS = 'inventory_receipts';
+    private const ISSUES = 'inventory_issues';
 
     public function __construct(
         private readonly string $appName,
@@ -52,8 +53,18 @@ final class InventoryController
 
     public function parts(): void
     {
+        $this->findParts(false);
+    }
+
+    public function issueParts(): void
+    {
+        $this->findParts(true);
+    }
+
+    private function findParts(bool $forIssue): void
+    {
         try {
-            WebResponse::json($this->service()->activeParts($this->body()['q'] ?? null));
+            WebResponse::json($this->service()->parts($this->body()['q'] ?? null, $forIssue));
         } catch (InventoryProblem $error) {
             $this->problem($error);
         }
@@ -61,38 +72,71 @@ final class InventoryController
 
     public function issueKey(): void
     {
-        $receipts = $this->session->get(self::RECEIPTS) ?? [];
+        $this->createKey(self::RECEIPTS);
+    }
+
+    public function stockOutKey(): void
+    {
+        $this->createKey(self::ISSUES);
+    }
+
+    private function createKey(string $journal): void
+    {
+        $entries = $this->session->get($journal) ?? [];
         $key = bin2hex(random_bytes(16));
-        $receipts[$key] = [];
-        $this->session->put(self::RECEIPTS, array_slice($receipts, -64, null, true));
+        $entries[$key] = [];
+        $this->session->put($journal, array_slice($entries, -64, null, true));
         $this->session->persistAndClose();
         WebResponse::json(['request_key' => $key]);
     }
 
     public function receive(array $account): void
     {
+        $this->saveMovement($account, self::RECEIPTS);
+    }
+
+    public function issue(array $account): void
+    {
+        $this->saveMovement($account, self::ISSUES);
+    }
+
+    public function estimateIssue(): void
+    {
+        try {
+            WebResponse::json($this->service()->estimateIssue($this->body()));
+        } catch (InventoryProblem $error) {
+            $this->problem($error);
+        }
+    }
+
+    private function saveMovement(array $account, string $journal): void
+    {
         try {
             $data = $this->body();
             $key = $data['request_key'] ?? null;
-            $receipts = $this->session->get(self::RECEIPTS) ?? [];
-            if (!is_string($key) || !preg_match('/\A[a-f0-9]{32}\z/', $key) || !isset($receipts[$key])) {
+            $entries = $this->session->get($journal) ?? [];
+            if (!is_string($key) || !preg_match('/\A[a-f0-9]{32}\z/', $key) || !isset($entries[$key])) {
                 throw new InventoryProblem(409, 'Kunci formulir tidak tersedia. Periksa riwayat sebelum membuka formulir baru.');
             }
             unset($data['request_key']);
             $service = $this->service();
-            $receipt = $service->validateReceipt($data);
-            $fingerprint = hash('sha256', json_encode($receipt, JSON_THROW_ON_ERROR));
-            $previous = $receipts[$key];
+            $receipt = $journal === self::RECEIPTS;
+            $movement = $receipt ? $service->validateReceipt($data) : $service->validateIssue($data);
+            $fingerprint = hash('sha256', json_encode($movement, JSON_THROW_ON_ERROR));
+            $previous = $entries[$key];
             if (isset($previous['fingerprint']) && !hash_equals($previous['fingerprint'], $fingerprint)) {
                 throw new InventoryProblem(409, 'Isi formulir berubah setelah percobaan simpan. Periksa riwayat atau kirim ulang dengan isi yang sama.');
             }
-            $result = $service->receive($receipt, (int) $account['id_user'], $previous['id'] ?? null,
-                function (int $id) use ($key, $receipts, $fingerprint): void {
-                    $receipts[$key] = compact('id', 'fingerprint');
-                    $this->session->put(self::RECEIPTS, $receipts);
-                    $this->session->persistAndClose();
-                });
-            WebResponse::json(['id' => $result['id'], 'message' => 'Stok masuk berhasil dicatat.'], $result['created'] ? 201 : 200);
+            $persist = function (int $id) use ($key, $entries, $journal, $fingerprint): void {
+                $entries[$key] = compact('id', 'fingerprint');
+                $this->session->put($journal, $entries);
+                $this->session->persistAndClose();
+            };
+            $user = (int) $account['id_user'];
+            $result = $receipt ? $service->receive($movement, $user, $previous['id'] ?? null, $persist)
+                : $service->issue($movement, $user, $previous['id'] ?? null, $persist);
+            $message = $receipt ? 'Stok masuk berhasil dicatat.' : 'Stok keluar berhasil dicatat.';
+            WebResponse::json(['id' => $result['id'], 'message' => $message], $result['created'] ? 201 : 200);
         } catch (InventoryProblem $error) {
             $this->problem($error);
         }

@@ -111,6 +111,18 @@ return [
     '/persediaan/formulir' => [
         'methods' => ['POST' => $inventory->issueKey(...)],
     ],
+    '/persediaan/keluar' => [
+        'methods' => ['POST' => $inventory->issue(...)],
+    ],
+    '/persediaan/keluar/formulir' => [
+        'methods' => ['POST' => $inventory->stockOutKey(...)],
+    ],
+    '/persediaan/keluar/suku-cadang' => [
+        'methods' => ['POST' => $inventory->issueParts(...)],
+    ],
+    '/persediaan/keluar/estimasi' => [
+        'methods' => ['POST' => $inventory->estimateIssue(...)],
+    ],
     '/logout' => [
         'methods' => ['POST' => $authController->logout(...)],
     ],

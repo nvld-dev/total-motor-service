@@ -7,7 +7,7 @@ View::render('components/page-header', [
     'title' => 'Persediaan',
     'description' => 'Kelola stok dan pergerakan persediaan suku cadang.',
     'action' => ['label' => 'Stok Masuk', 'icon' => 'plus', 'controls' => ['open-dialog' => 'inventory-receipt-dialog']],
-    'secondaryAction' => ['label' => 'Stok Keluar · Phase 06.2', 'variant' => 'secondary', 'disabled' => true],
+    'secondaryAction' => ['label' => 'Stok Keluar', 'variant' => 'secondary', 'controls' => ['open-dialog' => 'inventory-issue-dialog']],
 ]);
 ?>
 <nav class="inventory-navigation" aria-label="Bagian persediaan">
@@ -20,6 +20,7 @@ View::render('components/page-header', [
 </div>
 <?php
 View::render('pages/inventory-receipt');
+View::render('pages/inventory-issue');
 View::render('components/dialog', [
     'id' => 'inventory-detail-dialog', 'title' => 'Detail Persediaan',
     'body' => '<p class="field-error" data-inventory-detail-error role="alert" hidden></p><div data-inventory-detail aria-live="polite"></div>',

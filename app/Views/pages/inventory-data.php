@@ -24,7 +24,7 @@ $noun = $batches ? 'batch' : 'mutasi';
         <?php endforeach; ?>
     </div>
     <?php if ((int) $summary['mismatches'] > 0): ?>
-        <p class="inventory-reconciliation field-error" role="alert"><?= View::e($number((int) $summary['mismatches'])) ?> SKU memiliki selisih saldo master dan sisa batch. Periksa riwayat SKU sebelum mencatat penerimaan.</p>
+        <p class="inventory-reconciliation field-error" role="alert"><?= View::e($number((int) $summary['mismatches'])) ?> SKU memiliki selisih saldo master dan sisa batch. Periksa riwayat SKU sebelum mencatat perubahan stok.</p>
     <?php endif; ?>
 </section>
 <section id="daftar-persediaan" class="card inventory-list" aria-labelledby="inventory-list-title">
@@ -56,7 +56,7 @@ $noun = $batches ? 'batch' : 'mutasi';
             <?php View::render('components/data-state', [
                 'state' => 'empty', 'title' => 'Belum ada ' . $noun,
                 'message' => array_filter($filters) ? 'Ubah pencarian atau reset filter untuk melihat hasil lain.'
-                    : 'Penerimaan stok yang tercatat akan tampil di sini.',
+                    : ($batches ? 'Batch dari penerimaan stok akan tampil di sini.' : 'Mutasi stok yang tercatat akan tampil di sini.'),
             ]); ?>
         <?php else: ?>
             <?php
