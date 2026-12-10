@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Helpers\Database;
+use App\Repositories\InventoryAuditRepository;
 use App\Repositories\InventoryRepository;
 
 if (PHP_SAPI !== 'cli') {
@@ -16,7 +17,7 @@ $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
 $pdo->beginTransaction();
 try {
     $summary = $repository->summary();
-    $checks = $repository->allocationDiscrepancies();
+    $checks = $repository->allocationDiscrepancies() + (new InventoryAuditRepository($pdo))->discrepancies();
     $pdo->commit();
 } finally {
     if ($pdo->inTransaction()) {

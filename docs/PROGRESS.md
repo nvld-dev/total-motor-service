@@ -17,7 +17,9 @@
 | 06.1 — Inventory & Stock Receiving | Implementasi dan pengujian HTTP, MySQL, konkurensi, rollback, serta Chrome lulus. Siap ditinjau pengguna. |
 | 06.2 — Stok keluar dan FIFO | Pengeluaran manual, engine FIFO dan fondasi pengembalian lulus uji HTTP, MySQL, konkurensi, rollback dan Chrome. Siap ditinjau pengguna. |
 | 06.3 — Pengelolaan Harga | Daftar harga, pembaruan harga jual, riwayat beli dan jual, serta integrasi Persediaan dan Data Suku Cadang tersedia. Siap ditinjau pengguna. |
-| Phase setelah 06.3 | Menunggu instruksi berikutnya. |
+| 06.4 — Integrasi dan audit persediaan | Skenario lintas modul, audit baca-saja, kontrak FIFO, konkurensi, rollback, dan regresi lulus. |
+| 06 — Inventory, FIFO & Pricing | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna sebelum Phase 07. |
+| 07 — Transaction & POS | Menunggu arahan pengguna dan keputusan integrasi yang tercatat. |
 
 ## Audit awal Phase 01
 
@@ -141,3 +143,10 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 - Administrator dapat memperbarui harga jual SKU aktif dengan konfirmasi eksplisit di bawah harga beli. Perubahan master dan riwayat disimpan dalam satu transaksi. Versi formulir mencegah penimpaan harga dari sesi lain. Riwayat memuat perubahan beli dari Persediaan dan perubahan jual, termasuk histori SKU nonaktif. [Keputusan Phase 06.3](DECISIONS.md#phase-063--pengelolaan-harga)
 - Data Suku Cadang dan Persediaan menampilkan harga jual berlaku dan menyediakan tautan menuju Pengelolaan Harga. Uji membuktikan integritas saldo, modal batch, alokasi FIFO, dan snapshot transaksi.
 - Verifikasi ulang checkpoint implementasi `9de1e7d` mencakup uji modul harga, skema, proteksi HTTP dan regresi. Audit lokal baca-saja terbaru mencatat 2 SKU, 25 unit, dan nilai stok Rp650.000. Selisih saldo master, ledger batch, dan mutasi/alokasi masing-masing nol. [Hasil uji dan review manual](TESTING.md#phase-063--pengelolaan-harga)
+
+## Perubahan Phase 06.4
+
+- Verifikasi alur pembuatan SKU, stok awal, pembelian, perubahan harga jual dan pengeluaran manual melalui HTTP dan service yang dipakai aplikasi. Hasil akhir 4 unit senilai Rp240.000, HPP FIFO Rp160.000, kas keluar pembelian Rp300.000, dan tiga perubahan harga tercatat. Fixture dummy di skema uji sudah dibersihkan. [Bukti uji](TESTING.md#phase-064--integrasi-dan-audit-persediaan)
+- Perluas audit baca-saja untuk memeriksa relasi, saldo dan nilai batch, alokasi, HPP detail, pengembalian dan harga. Audit lokal mencatat 2 SKU, 25 unit, Rp650.000, dan nol selisih di seluruh pemeriksaan. Baseline MySQL tetap 15 tabel, 122 atribut dan 22 FK.
+- Selaraskan kontrol filter Data Suku Cadang menjadi 12 px dan memakai warna placeholder. Pengujian lintas modul dengan SKU yang sama lulus pada empat viewport serta kedua tema.
+- Verifikasi penulisan yang bersaing memakai kunci master SKU. Tes caller FIFO membuktikan transaksi, detail, alokasi dan pengembalian ikut rollback bersama. Risiko hilangnya tanda terima harga setelah commit dan keputusan idempotensi, koreksi pemakaian, dan pengembalian untuk phase berikutnya dicatat. [Kontrak dan keputusan](DECISIONS.md#phase-064--integrasi-dan-audit-persediaan)

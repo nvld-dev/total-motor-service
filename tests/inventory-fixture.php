@@ -2,12 +2,15 @@
 declare(strict_types=1);
 
 use App\Helpers\Database;
+use App\Repositories\InventoryAuditRepository;
 use App\Repositories\InventoryRepository;
 use App\Repositories\PriceRepository;
+use App\Repositories\SparepartRepository;
 use App\Services\FifoService;
 use App\Services\InventoryProblem;
 use App\Services\InventoryService;
 use App\Services\PriceService;
+use App\Services\SparepartService;
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -64,6 +67,31 @@ if ($operation === 'create') {
     $emit((int) $pdo->lastInsertId());
     exit;
 }
+if ($operation === 'service-flow') {
+    $user = (int) $query('SELECT id_user FROM users WHERE username = ?', ['auth-' . $tag . '-active'])->fetchColumn();
+    $master = new SparepartService($pdo, new SparepartRepository($pdo));
+    $inventory = new InventoryService($pdo, new InventoryRepository($pdo));
+    $prices = new PriceService($pdo, new PriceRepository($pdo));
+    $id = $master->create(['kode_sparepart' => $prefix . 'SERVICE', 'nama_sparepart' => 'Dummy Service',
+        'satuan' => 'pcs', 'harga_jual' => '80000']);
+    $persist = static function (int $id): void {};
+    $opening = $inventory->receive($inventory->validateReceipt([
+        'id_sparepart' => $id, 'sumber_mutasi' => 'stok_awal', 'jumlah' => 2, 'harga_beli' => 50000,
+        'tanggal' => '2025-04-01T08:00',
+    ]), $user, null, $persist);
+    $purchase = $inventory->receive($inventory->validateReceipt([
+        'id_sparepart' => $id, 'sumber_mutasi' => 'pembelian', 'jumlah' => 5, 'harga_beli' => 60000,
+        'metode_pembayaran' => 'tunai', 'tanggal' => '2025-04-02T08:00',
+    ]), $user, null, $persist);
+    $before = $prices->detail($id, true);
+    $salePrice = $prices->update($id, $user, $prices->validate(['version' => $before['version'], 'harga_jual' => '90000']));
+    $plan = $inventory->estimateIssue(['id_sparepart' => $id, 'jumlah' => 3]);
+    $issued = $inventory->issue($inventory->validateIssue([
+        'id_sparepart' => $id, 'jumlah' => 3, 'keterangan' => 'Dummy keluar', 'estimasi' => $plan['fingerprint'],
+    ]), $user, null, $persist);
+    $emit(compact('id', 'opening', 'purchase', 'salePrice', 'plan', 'issued'));
+    exit;
+}
 if ($operation === 'cleanup') {
     $pdo->beginTransaction();
     foreach (['IS NOT NULL', 'IS NULL'] as $origin) {
@@ -89,6 +117,23 @@ $id = (int) $part['id_sparepart'];
 $user = (int) $query('SELECT id_user FROM users WHERE username = ?', ['auth-' . $tag . '-active'])->fetchColumn();
 
 switch ($operation) {
+    case 'audit-drift':
+        $pdo->beginTransaction();
+        try {
+            $query('UPDATE sparepart SET stok = stok + 1, harga_beli = harga_beli + 1 WHERE id_sparepart = ?', [$id]);
+            $query('UPDATE batch_stok SET harga_modal = harga_modal + 1 WHERE id_batch = ?', [(int) $argv[4]]);
+            $query('UPDATE riwayat_harga SET keterangan = NULL WHERE id_riwayat = ?', [(int) $argv[5]]);
+            $repository = new InventoryRepository($pdo);
+            $emit(['mismatches' => $repository->summary()['mismatches']] + (new InventoryAuditRepository($pdo))->discrepancies());
+        } finally {
+            $pdo->rollBack();
+        }
+        break;
+    case 'price-commit-without-receipt':
+        $service = new PriceService($pdo, new PriceRepository($pdo));
+        $data = $service->validate(['version' => $argv[4], 'harga_jual' => $argv[5]]);
+        $emit($service->update($id, $user, $data));
+        break;
     case 'price-category':
         $query('UPDATE sparepart SET kategori = ? WHERE id_sparepart = ?', ['Uji Harga ' . substr($tag, 0, 8), $id]);
         break;
@@ -229,6 +274,8 @@ switch ($operation) {
             $query("INSERT INTO transaksi_detail (id_transaksi, id_sparepart, tipe, nama_item, qty, harga, subtotal)
                 VALUES (?, ?, 'sparepart', 'Fixture', 3, 80000, 240000)", [$sale, $id]);
             $detail = (int) $pdo->lastInsertId();
+            $saleBefore = $query('SELECT * FROM transaksi WHERE id_transaksi = ?', [$sale])->fetch();
+            $detailBefore = $query('SELECT * FROM transaksi_detail WHERE id_detail = ?', [$detail])->fetch();
             $empty = $fifo->detailUsage($detail);
             $first = $fifo->allocate($id, 1, $user, null, $detail);
             $usage = $fifo->detailUsage($detail);
@@ -245,7 +292,13 @@ switch ($operation) {
             $origin = (int) $query('SELECT id_alokasi FROM alokasi_stok WHERE id_persediaan = ?', [$first['id']])->fetchColumn();
             $fifo->returnToOrigin($id, $origin, 1, $user, 'Fixture');
             $net = $fifo->detailUsage($detail);
-            $stored = $query('SELECT total_hpp FROM transaksi_detail WHERE id_detail = ?', [$detail])->fetchColumn();
+            $detailAfter = $query('SELECT * FROM transaksi_detail WHERE id_detail = ?', [$detail])->fetch();
+            $stored = $detailAfter['total_hpp'];
+            $detailAfter['total_hpp'] = $detailBefore['total_hpp'];
+            if (!$pdo->inTransaction() || $detailAfter !== $detailBefore
+                || $query('SELECT * FROM transaksi WHERE id_transaksi = ?', [$sale])->fetch() !== $saleBefore) {
+                throw new RuntimeException('FIFO harus mempertahankan transaksi pemanggil dan snapshot selain HPP neto.');
+            }
             $emit(compact('empty', 'full', 'net', 'stored'));
         } finally {
             $pdo->rollBack();

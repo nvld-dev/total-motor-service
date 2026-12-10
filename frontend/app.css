@@ -642,8 +642,8 @@
 .filter-bar .field :is(input, select),
 .filter-bar input::placeholder { font-size: 13px; }
 
-.inventory-list .filter-bar .field :is(input, select),
-.inventory-list .filter-bar input::placeholder { color: var(--muted); font-size: 12px; }
+:is(.inventory-list, .sparepart-list) .filter-bar .field :is(input, select),
+:is(.inventory-list, .sparepart-list) .filter-bar input::placeholder { color: var(--muted); font-size: 12px; }
 .inventory-list .filter-bar input[type="date"]::-webkit-datetime-edit { color: inherit; }
 .inventory-list .field-control:has(> #inventory-source)::after {
     content: ''; position: absolute; inset-inline-end: 7px; top: 50%; width: 5px; height: 5px;
@@ -652,9 +652,6 @@
 }
 .inventory-list #inventory-source { appearance: none; padding-inline: 5px 16px; }
 
-.price-list .filter-bar .field :is(input, select),
-.price-list .filter-bar input::placeholder { color: var(--muted); font-size: 12px; }
-.price-list .filter-bar input[type="date"]::-webkit-datetime-edit { color: inherit; }
 .price-warning { padding: 10px; border-radius: var(--control-radius); background: var(--warning-bg); color: var(--warning-text); }
 .price-negative { color: var(--danger-text); font-weight: 600; }
 #price-form { margin-top: 12px; }

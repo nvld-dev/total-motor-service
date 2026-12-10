@@ -819,6 +819,53 @@ Verifikasi ulang checkpoint `9de1e7d` pada 10 Desember 2026 WIB menggunakan peri
 
 Tangkapan layar kelulusan tersimpan di `storage/ui-testing/phase06-3/`. Pengujian pada perangkat fisik, pembaca layar dan browser selain Chrome belum dijalankan.
 
+## Phase 06.4 — Integrasi dan audit persediaan
+
+Verifikasi 10 Desember 2026 WIB pada PHP 8.3.37, MySQL 8.0.30, Tailwind 4.3.2, dan Chrome 158.0.8127.108. Semua operasi pengujian yang menulis data memakai `total_motor_service_2_test`. Audit skema lokal dijalankan baca-saja.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| Alur lintas modul | `POST /suku-cadang` membuat SKU stok 0 dan jual Rp80.000. Stok awal 2 × Rp50.000 dan pembelian 5 × Rp60.000 menghasilkan 7 unit senilai Rp400.000. Perubahan jual ke Rp90.000 mempertahankan batch, modal, saldo dan beli. Pengeluaran 3 unit memakai 2 unit batch pertama dan 1 unit batch kedua, dengan biaya Rp160.000. Sisa 4 unit senilai Rp240.000, beli terbaru Rp60.000 dan jual Rp90.000. Skenario kedua menjalankan ketiga service langsung dan menghasilkan stok, harga, HPP, kas keluar, dan relasi yang sama. | PASS |
+| Relasi, histori dan kas keluar | Histori beli Rp0 → Rp50.000 → Rp60.000 dan jual Rp80.000 → Rp90.000 tercatat dengan akun fixture. Rute mutasi, batch, detail master dan riwayat cocok dengan ID terkait. Kas keluar Rp300.000 hanya berasal dari pembelian. Jumlah transaksi, detail, pembayaran, pengeluaran dan agregat pendapatan tetap sama selama skenario manual. | PASS |
+| Invariant dan audit lokal | `database/audit-inventory.php` mengembalikan kode 0. Hasil lokal 2 SKU, 25 unit, Rp650.000. Kelima belas penghitung selisih bernilai nol, mencakup saldo master, saldo dan nilai batch terhadap ledger, penerimaan, alokasi, pengembalian, HPP detail, relasi, dan harga. Uji negatif menyimpangkan stok, modal dan riwayat beli pada fixture dalam transaksi yang di-rollback. Audit mendeteksi selisih tersebut. Uji kronologi mencakup pembelian pertama yang bertanggal sebelum stok awal, pembelian lebih lama yang tidak memindahkan harga master, dua pembelian pada waktu efektif yang sama dan harga beli Rp0. | PASS |
+| Penulisan bersamaan dan rollback | Dua proses/koneksi menunggu lock SKU yang sama. Uji meliputi harga dengan penerimaan, FIFO dan pengembalian, dua pengeluaran atas stok terbatas, pengembalian bersaing terhadap alokasi asal, serta penerimaan dengan nonaktif/hapus. Stok, nilai dan harga direkonsiliasi setelah operasi, dan SKU bersejarah ditolak saat dihapus. Injeksi kegagalan penerimaan, FIFO, dan insert riwayat harga membuktikan rollback utuh. | PASS |
+| Kontrak FIFO pemanggil | Satu transaksi fixture menambah transaksi/detail, mencatat pemakaian, menolak pemakaian di atas qty detail, mengembalikan sebagian ke alokasi asal, dan memeriksa HPP neto. Rollback pemanggil mengembalikan saldo, alokasi dan jumlah baris ke kondisi semula. Nilai snapshot di luar HPP tetap sama. Regresi FIFO juga memeriksa alokasi lintas batch, tie-break ID, pecahan historis, kapasitas penyimpanan dan replay pengembalian. | PASS |
+| Idempotensi | Receipt dan issue mengembalikan 201 pada simpan dan 200 dengan ID yang sama saat replay. Sesudah commit harga, fixture melewati penulisan tanda terima sesi dengan memanggil service secara langsung memakai versi formulir yang sudah ada. Ulang melalui HTTP mengembalikan 409 dan riwayat jual tetap satu baris. Ini menguji keadaan pascacommit tersebut. Cakupan jaminan sesi dan opsi persistensi dicatat di DECISIONS. | PASS |
+| Chrome lintas modul | Satu SKU ditelusuri melalui Data Suku Cadang, Persediaan, Pengelolaan Harga, dan Riwayat Harga pada 1440 × 1024, 1366 × 768, 768 × 1024, serta 390 × 844 dalam tema terang dan gelap. Font 12 px, warna kontrol sesuai placeholder, ukuran kontrol saat fokus, border oranye 1 px, debounce pencarian 350 ms, filter langsung, reset, pembungkus spinner statis, dan dropdown yang menjaga posisi sidebar lulus. Awalnya Chrome membaca 13 px pada kontrol Data Suku Cadang. CSS sekarang memakai aturan tipografi yang sama dengan Persediaan dan Harga. | PASS |
+| Regresi Phase 01–05 dan 06.1–06.3 | Environment 9/9. PHP lint 139/139, `npm.cmd run check:js`, sintaks 19 skrip uji JS, dan build Tailwind lulus. Autentikasi/CSRF, Pelanggan, Kendaraan, Suku Cadang, Jasa Servis, Persediaan/FIFO dan Harga lulus HTTP serta Chrome. Showcase, kontras, spinner, alignment dan fokus lulus. Baseline kedua skema cocok, 15 tabel, 122 atribut dan 22 FK. Fixture database di-rollback atau dibersihkan sesuai runner. | PASS |
+| Smoke dan proteksi Laragon | 37 URL diperiksa. Root dan empat halaman internal tanpa sesi memberi 302. Login, CSS dan showcase memberi 200. Sembilan URL privat di vhost aplikasi memberi 403/404. Dua puluh permintaan dengan prefiks proyek via default `localhost` HTTP port 80/443 memberi 403. | PASS |
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+& $tmsPhp tests/environment.php
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-inventory.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/database.php
+Remove-Item Env:APP_ENV
+
+npm.cmd run build
+npm.cmd run check:js
+rg --files app config database public routes tests -g '*.php' | ForEach-Object { & $tmsPhp -l $_ }
+rg --files tests -g '*.mjs' | ForEach-Object { node --check $_ }
+node tests/authentication.mjs --browser
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --vehicles --browser
+node tests/authentication.mjs --spareparts --browser
+node tests/authentication.mjs --service-items --browser
+node tests/authentication.mjs --inventory --browser
+node tests/authentication.mjs --prices --browser
+node tests/authentication.mjs --inventory-integration --browser
+node storage/ui-testing/phase03.mjs
+node storage/ui-testing/contrast.mjs
+node storage/ui-testing/spinner.mjs
+node storage/ui-testing/shell-alignment.mjs
+```
+
+Jalankan runner dummy bergantian agar pembandingan jumlah baris akurat. Perintah smoke Laragon mengikuti README dan memakai URL privat pada vhost aplikasi serta prefiks proyek pada `localhost` kedua port. Cakupan uji HTTP Phase 06 melalui server PHP loopback dengan profil test. Audit konsistensi snapshot tidak dapat membuktikan bahwa beberapa nilai historis tidak pernah diubah bersama. Tes POS produksi, pembayaran, pembatalan, dan cetak nota masih tercatat untuk phase berikutnya. [Kontrak FIFO dan keputusan operasional](DECISIONS.md#phase-064--integrasi-dan-audit-persediaan)
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.
