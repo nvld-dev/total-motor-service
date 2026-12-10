@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 use App\Helpers\Database;
 use App\Repositories\InventoryRepository;
+use App\Repositories\PriceRepository;
 use App\Services\FifoService;
 use App\Services\InventoryProblem;
 use App\Services\InventoryService;
+use App\Services\PriceService;
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -87,6 +89,34 @@ $id = (int) $part['id_sparepart'];
 $user = (int) $query('SELECT id_user FROM users WHERE username = ?', ['auth-' . $tag . '-active'])->fetchColumn();
 
 switch ($operation) {
+    case 'price-category':
+        $query('UPDATE sparepart SET kategori = ? WHERE id_sparepart = ?', ['Uji Harga ' . substr($tag, 0, 8), $id]);
+        break;
+    case 'price-sale-snapshot':
+        $sale = $query('SELECT id_transaksi FROM transaksi WHERE no_nota = ?', ['FIFO-' . $tag])->fetchColumn();
+        if ($sale === false) {
+            $query("INSERT INTO transaksi (no_nota, id_user, jenis, subtotal, total, tanggal, status_pembayaran)
+                VALUES (?, ?, 'retail', 80000, 80000, '2025-12-01 09:00:00', 'lunas')", ['FIFO-' . $tag, $user]);
+            $sale = (int) $pdo->lastInsertId();
+            $query("INSERT INTO transaksi_detail (id_transaksi, id_sparepart, tipe, nama_item, qty, harga, subtotal)
+                VALUES (?, ?, 'sparepart', 'Dummy Harga', 1, 80000, 80000)", [$sale, $id]);
+        }
+        $emit($query('SELECT d.* FROM transaksi_detail d WHERE d.id_transaksi = ? AND d.id_sparepart = ?', [$sale, $id])->fetch());
+        break;
+    case 'price-fail':
+        $service = new PriceService($pdo, new PriceRepository($pdo));
+        $version = $service->detail($id, true)['version'];
+        $data = $service->validate(['version' => $version, 'harga_jual' => '99000']);
+        $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [FailingInventoryStatement::class, ['INSERT INTO riwayat_harga']]);
+        try {
+            $service->update($id, $user, $data);
+            throw new RuntimeException('Kegagalan insert riwayat tidak terjadi.');
+        } catch (PDOException $error) {
+            if ($pdo->inTransaction() || $error->getMessage() !== 'Kegagalan fixture persediaan.') {
+                throw $error;
+            }
+        }
+        break;
     case 'snapshot':
         $emit([
             'part' => $part, 'user' => $user,

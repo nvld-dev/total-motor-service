@@ -762,6 +762,61 @@ Smoke HEAD pada vhost menerima 200 untuk login dan aset JavaScript, 302 untuk ha
 
 Tangkapan layar Chrome tersedia di `storage/ui-testing/phase06-2/`. Pengujian pada perangkat fisik, pembaca layar, serta browser selain Chrome belum dijalankan.
 
+## Phase 06.3 — Pengelolaan Harga
+
+Uji 10 Desember 2026 WIB menggunakan PHP 8.3.37 NTS, MySQL 8.0.30, dan Chrome 158.0.8127.108. Fixture dummy memakai `total_motor_service_2_test`. Runner membandingkan jumlah baris awal dan akhir di skema uji.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| Daftar dan ringkasan | Auth admin, empat KPI dari data aktual, hasil 10 + 5, filter kategori/status/nama/kode, empty state dan detail lulus. SKU tanpa penerimaan dikeluarkan dari KPI biaya dan selisih. Penerimaan aktual Rp0 dihitung. Harga awal Rp50.000 diambil sebelum pembelian. Pembelian historis tidak menimpa pembelian terbaru. Pembelian bertanggal sama memakai ID mutasi terbesar. | PASS |
+| Pembaruan harga | Input kosong, negatif, float JSON, array dan nilai di luar kapasitas ditolak. Rp0 diterima. Rp45.999,50 menjadi Rp46.000. Pada biaya aktual Rp62.000, perubahan meminta konfirmasi dan menolak konfirmasi untuk Rp60.000. Harga sama menghasilkan nol riwayat. Form dan update setelah dinonaktifkan sama-sama ditolak. | PASS |
+| Riwayat | Perubahan Rp80.000 ke Rp46.000 menghasilkan satu baris jual, dengan ID admin sesi, waktu WIB dan keterangan yang di-escape. Riwayat beli dan jual ditelusuri melalui filter SKU, jenis dan tanggal. Paginasi riwayat menghasilkan 10 + 1. Urutan hasil diverifikasi dari baris terbaru. Riwayat SKU nonaktif dapat dibuka. | PASS |
+| Konkurensi dan retry | Dua sesi di dua proses menunggu kunci master yang sama dan menghasilkan HTTP 200 serta 409. Versi formulir lama juga ditolak setelah harga sempat berubah dan kembali ke nilai awal. Perubahan harga jual dan penerimaan pembelian serentak berhasil dan menyimpan jual Rp85.000 serta beli Rp64.000. Submit ganda lintas proses dengan sesi dan isi yang sama mengembalikan ID riwayat yang sama. Kunci tersebut ditolak di sesi lain dan saat isi replay berbeda. | PASS |
+| Rollback dan integritas | Fixture memaksa kegagalan INSERT riwayat setelah UPDATE master. Harga dan seluruh snapshot pulih. Update sukses mempertahankan saldo master, harga beli, baris mutasi, biaya dan saldo batch, alokasi FIFO, nilai stok dan snapshot transaksi. Detail Persediaan serta Data Suku Cadang membaca Rp46.000 setelah simpan. | PASS |
+| Proteksi | Tamu memperoleh redirect atau 401. CSRF hilang/salah menghasilkan 403. ID array dan input ID bermetakarakter ditolak, pencarian literal di-escape, nominal dan keterangan divalidasi. Percobaan menulis harga beli, stok, admin atau modal melalui update ditolak. Rute riwayat menolak DELETE dengan 405. Smoke HEAD memblokir 36/36 permintaan berkas internal pada vhost serta HTTP localhost port 80 dan 443. Vhost mengembalikan 302 untuk kedua halaman harga tanpa sesi, serta 200 untuk login dan aset JS. | PASS |
+| Browser | 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844 dalam tema terang dan gelap. Navigasi aktif, tabel/kartu, filter 12 px berwarna sama dengan placeholder, filter satu baris di desktop, dropdown dan fokus keyboard, modal, nominal lokal, konfirmasi, toast, paginasi dan detail riwayat lulus. Lebar halaman sesuai viewport. | PASS |
+| Fondasi dan audit | PHP lint 138 file, lint JavaScript dan build Tailwind lulus. Environment 9/9, migrasi kedua skema terverifikasi, baseline 15 tabel, 122 atribut dan 22 FK. Audit baca-saja skema lokal menemukan 2 SKU, 5 unit, Rp250.000, dengan nol selisih master, ledger batch dan mutasi/alokasi. | PASS |
+| Regresi Phase 01–06.2 | PHP, MySQL, proteksi DocumentRoot, showcase, kontras, reduced motion, spinner, alignment dan fokus lulus. Autentikasi, Pelanggan, Kendaraan, Suku Cadang, Jasa Servis dan Persediaan lulus HTTP/MySQL dan Chrome pada empat viewport serta kedua tema. FIFO, penerimaan, pengembalian batch asal dan helper Rupiah lulus pada fixture. | PASS |
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+npm.cmd run build
+npm.cmd run check:js
+node --check tests/prices.mjs
+node --check tests/prices-browser.mjs
+rg --files -g '*.php' -g '!storage/**' -g '!node_modules/**' | ForEach-Object { & $tmsPhp -l $_ }
+& $tmsPhp tests/environment.php
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-inventory.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/database.php
+Remove-Item Env:APP_ENV
+node tests/authentication.mjs --prices --browser
+node tests/authentication.mjs --inventory --browser
+node tests/authentication.mjs --customers --browser
+node tests/authentication.mjs --vehicles --browser
+node tests/authentication.mjs --spareparts --browser
+node tests/authentication.mjs --service-items --browser
+node tests/authentication.mjs --browser
+node storage/ui-testing/phase03.mjs
+node storage/ui-testing/contrast.mjs
+node storage/ui-testing/spinner.mjs
+node storage/ui-testing/shell-alignment.mjs
+node tests/field-focus-browser.mjs --standalone
+```
+
+Jalankan suite yang menulis ke skema uji secara bergiliran. Pemeriksaan jumlah baris sempat membaca fixture suite yang berjalan bersamaan dan lulus setelah diulang secara serial.
+
+### Review manual Phase 06.3
+
+1. Gunakan skema dan akun dummy. Terima stok dengan modal Rp62.000 di Persediaan. Buka **Pengelolaan Harga**, cari SKU dan periksa harga beli serta harga jual awal.
+2. Dari **Aksi → Ubah Harga Jual**, masukkan `45.999,50` dan keterangan. Periksa preview Rp46.000 serta persetujuan di bawah harga beli. Konfirmasi, simpan, dan periksa toast, selisih negatif, serta KPI.
+3. Buka **Detail Harga** dan **Riwayat Harga** dari SKU. Filter menurut jenis dan periode, lalu lihat harga lama/baru, admin, waktu dan keterangan. Gunakan **Reset Filter** untuk kembali ke semua SKU.
+4. Buka Detail Suku Cadang dan Detail Persediaan untuk memeriksa harga jual berlaku. Bandingkan saldo, modal batch dan alokasi dengan kondisi sebelum simpan. Ulangi dengan form dari dua sesi untuk melihat konflik versi.
+
+Tangkapan layar kelulusan tersimpan di `storage/ui-testing/phase06-3/`. Pengujian pada perangkat fisik, pembaca layar dan browser selain Chrome belum dijalankan.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

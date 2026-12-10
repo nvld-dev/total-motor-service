@@ -44,7 +44,7 @@ export function setupListing(id) {
     const search = form.querySelector('input[type="search"]');
     const selects = [...form.querySelectorAll('select')];
     const filtersOnChange = [...selects, ...form.querySelectorAll('input[type="date"]')];
-    const fields = [search, ...filtersOnChange];
+    const fields = [search, ...filtersOnChange, ...form.querySelectorAll('[data-list-extra-filter]')];
     const content = listing.querySelector('[data-list-content]');
     const status = listing.querySelector('[data-list-status]');
     const failure = listing.querySelector('[data-list-error]');

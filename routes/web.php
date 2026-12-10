@@ -123,6 +123,27 @@ return [
     '/persediaan/keluar/estimasi' => [
         'methods' => ['POST' => $inventory->estimateIssue(...)],
     ],
+    '/pengelolaan-harga' => [
+        'methods' => ['GET' => $prices->index(...), 'HEAD' => $prices->index(...)],
+    ],
+    '/pengelolaan-harga/cari' => [
+        'methods' => ['POST' => $prices->index(...)],
+    ],
+    '/pengelolaan-harga/rekaman' => [
+        'methods' => ['GET' => $prices->detail(...), 'HEAD' => $prices->detail(...), 'PATCH' => $prices->update(...)],
+    ],
+    '/pengelolaan-harga/formulir' => [
+        'methods' => ['POST' => $prices->form(...)],
+    ],
+    '/pengelolaan-harga/riwayat' => [
+        'methods' => ['GET' => $prices->history(...), 'HEAD' => $prices->history(...)],
+    ],
+    '/pengelolaan-harga/riwayat/cari' => [
+        'methods' => ['POST' => $prices->history(...)],
+    ],
+    '/pengelolaan-harga/riwayat/rekaman' => [
+        'methods' => ['GET' => $prices->historyDetail(...), 'HEAD' => $prices->historyDetail(...)],
+    ],
     '/logout' => [
         'methods' => ['POST' => $authController->logout(...)],
     ],

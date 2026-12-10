@@ -11,9 +11,9 @@ final class InventoryRepository
 {
     private const MOVEMENTS = 'persediaan AS p JOIN sparepart AS s USING (id_sparepart)';
     private const BATCHES = self::MOVEMENTS . ' JOIN batch_stok AS b USING (id_persediaan)';
-    private const MOVEMENT_COLUMNS = 'p.*, s.kode_sparepart, s.nama_sparepart, s.satuan, u.nama AS administrator,
+    private const MOVEMENT_COLUMNS = 'p.*, s.kode_sparepart, s.nama_sparepart, s.satuan, s.harga_jual, u.nama AS administrator,
         CASE WHEN p.jenis = \'masuk\' THEN p.jumlah * p.harga_beli END AS receipt_value';
-    private const BATCH_COLUMNS = 'b.*, p.sumber_mutasi, s.kode_sparepart, s.nama_sparepart, s.satuan,
+    private const BATCH_COLUMNS = 'b.*, p.sumber_mutasi, s.kode_sparepart, s.nama_sparepart, s.satuan, s.harga_jual,
         b.jumlah_sisa * b.harga_modal AS remaining_value';
 
     public function __construct(private readonly PDO $pdo)

@@ -4,6 +4,15 @@ declare(strict_types=1);
 use App\Helpers\View;
 
 $variant ??= 'primary';
+if (isset($href)) {
+    ?>
+    <a class="button button--<?= View::e($variant) ?>" href="<?= View::e($href) ?>">
+        <?php if (isset($icon)): ?><?php View::icon($icon, 17); ?><?php endif; ?>
+        <?= View::e($label) ?>
+    </a>
+    <?php
+    return;
+}
 $type = ($type ?? 'button') === 'submit' ? 'submit' : 'button';
 $busy = $busy ?? false;
 ?>

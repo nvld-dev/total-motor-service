@@ -651,3 +651,19 @@
     pointer-events: none;
 }
 .inventory-list #inventory-source { appearance: none; padding-inline: 5px 16px; }
+
+.price-list .filter-bar .field :is(input, select),
+.price-list .filter-bar input::placeholder { color: var(--muted); font-size: 12px; }
+.price-list .filter-bar input[type="date"]::-webkit-datetime-edit { color: inherit; }
+.price-warning { padding: 10px; border-radius: var(--control-radius); background: var(--warning-bg); color: var(--warning-text); }
+.price-negative { color: var(--danger-text); font-weight: 600; }
+#price-form { margin-top: 12px; }
+[data-price-loading] .spinner { display: inline-flex; vertical-align: middle; }
+.price-detail dt { flex-shrink: 0; max-width: 50%; }
+.price-detail dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.price-list a.dropdown-item:hover { background: var(--hover); }
+@media (min-width: 1024px) {
+    .price-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .price-list .filter-bar { grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr)); }
+    .price-list--history .filter-bar { grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr)); }
+}

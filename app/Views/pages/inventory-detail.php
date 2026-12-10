@@ -11,6 +11,7 @@ $allocations = $record['allocations'];
 $allocationMovement = !$batch && $record['jenis'] !== 'masuk';
 $details = [
     'Kode' => $record['kode_sparepart'], 'Nama Suku Cadang' => $record['nama_sparepart'],
+    'Harga Jual Berlaku' => $money($record['harga_jual']),
     'Tanggal dan Waktu (WIB)' => $batch ? $record['tanggal_masuk'] : $record['tanggal'],
     'Sumber Mutasi' => Inventory::SOURCES[$record['sumber_mutasi']],
 ] + ($batch ? [
@@ -36,6 +37,10 @@ $details = [
             <div><dt><?= View::e($label) ?></dt><dd><?= View::e($value) ?></dd></div>
         <?php endforeach; ?>
     </dl>
+    <?php View::render('components/button', [
+        'label' => 'Pengelolaan Harga', 'icon' => 'tags', 'variant' => 'secondary',
+        'href' => '/pengelolaan-harga?q=' . rawurlencode($record['kode_sparepart']),
+    ]); ?>
     <?php if ($batch || $record['id_batch'] !== null): ?>
         <?php View::render('components/button', [
             'label' => $batch ? 'Lihat Mutasi' : 'Lihat Batch',

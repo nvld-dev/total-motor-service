@@ -18,6 +18,10 @@ use App\Models\Sparepart;
         <div><dt>Kondisi Stok</dt><dd><?php View::render('components/badge', ['status' => Sparepart::stockCondition((int) $part['stok'])]); ?></dd></div>
         <div><dt>Status</dt><dd><?php View::render('components/badge', ['status' => $part['is_active'] ? 'aktif' : 'nonaktif']); ?></dd></div>
     </dl>
+    <?php View::render('components/button', [
+        'label' => 'Pengelolaan Harga', 'icon' => 'tags', 'variant' => 'secondary',
+        'href' => '/pengelolaan-harga?q=' . rawurlencode($part['kode_sparepart']),
+    ]); ?>
     <?php if (array_sum($part['history']) > 0): ?>
         <section>
             <h3>Ringkasan Riwayat</h3>

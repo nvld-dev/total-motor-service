@@ -244,6 +244,16 @@ Jika koneksi terputus saat menyimpan, pilih **Coba Simpan Lagi** untuk mengulang
 
 Jalankan `php database/audit-inventory.php` dengan PHP 8.3 untuk memeriksa saldo master, saldo batch terhadap riwayat, dan kecocokan jumlah mutasi/alokasi dalam transaksi baca-saja. Kode keluar 1 menandakan selisih. Untuk review dengan data dummy, jalankan `node tests/authentication.mjs --inventory --browser` pada konfigurasi Chrome dan skema `total_motor_service_2_test`. [Langkah review dan hasil uji](docs/TESTING.md#phase-062--stok-keluar-dan-fifo) · [Kontrak FIFO untuk Phase 07 dan 08](docs/DECISIONS.md#phase-062--stok-keluar-dan-fifo)
 
+### Phase 06.3 — Pengelolaan Harga
+
+Masuk sebagai administrator dan buka [Pengelolaan Harga](http://total-motor-service-2.test/pengelolaan-harga) atau [Riwayat Harga](http://total-motor-service-2.test/pengelolaan-harga/riwayat). Detail Data Suku Cadang dan Persediaan menyediakan tautan menuju daftar harga SKU terkait. Aksi **Riwayat Harga** pada setiap SKU membuka riwayat khusus SKU tersebut. **Reset Filter** kembali ke semua SKU.
+
+Gunakan **Ubah Harga Jual** pada SKU aktif. Form menerima, misalnya, `125.000,50` dan membulatkannya menjadi Rp125.001. Harga di bawah harga beli terbaru memerlukan persetujuan eksplisit. Harga beli mengikuti mutasi pembelian terbaru di Persediaan, atau modal stok awal sebelum pembelian pertama. SKU tanpa penerimaan menampilkan **Belum tersedia**. Selisih harga dan estimasi margin memakai harga beli tersebut, sedangkan HPP FIFO mengikuti modal batch yang dipakai.
+
+Perubahan menulis harga jual master dan satu riwayat dalam transaksi yang mengunci baris SKU. Jika administrator lain telah mengubah harga jual, buka kembali formulir untuk memuat nilai terbaru. Jika respons terputus, kirim ulang isian yang sama selama formulir dan sesi masih aktif. Jika kunci formulir sudah kedaluwarsa, periksa riwayat sebelum membuka formulir baru.
+
+Jalankan `node tests/authentication.mjs --prices --browser` untuk review dengan fixture dummy pada `total_motor_service_2_test`. [Langkah review dan hasil pengujian](docs/TESTING.md#phase-063--pengelolaan-harga) · [Aturan KPI, transaksi dan retry](docs/DECISIONS.md#phase-063--pengelolaan-harga)
+
 ### Filter langsung master data
 
 Pelanggan, Kendaraan, Suku Cadang, dan Jasa Servis memakai pencarian otomatis setelah jeda 350 ms. Perubahan pilihan dan **Reset Filter** langsung mengambil halaman pertama. Navigasi halaman mempertahankan filter yang sedang tampil. Parameter dikirim lewat badan POST ke rute `/cari`, sehingga kata kunci seperti nomor WhatsApp tetap di luar URL.

@@ -1,6 +1,6 @@
 # Progres proyek
 
-**Pembaruan:** 9 Desember 2026 (WIB)
+**Pembaruan:** 10 Desember 2026 (WIB)
 
 | Phase | Status aktual |
 |---|---|
@@ -16,7 +16,8 @@
 | 05 — Master Data | Keempat modul selesai diimplementasikan dan lulus regresi. Penutupan phase menunggu review pengguna. |
 | 06.1 — Inventory & Stock Receiving | Implementasi dan pengujian HTTP, MySQL, konkurensi, rollback, serta Chrome lulus. Siap ditinjau pengguna. |
 | 06.2 — Stok keluar dan FIFO | Pengeluaran manual, engine FIFO dan fondasi pengembalian lulus uji HTTP, MySQL, konkurensi, rollback dan Chrome. Siap ditinjau pengguna. |
-| 06.2–15 | Menunggu instruksi berikutnya. |
+| 06.3 — Pengelolaan Harga | Daftar harga, pembaruan harga jual, riwayat beli dan jual, serta integrasi Persediaan dan Data Suku Cadang tersedia. Siap ditinjau pengguna. |
+| Phase setelah 06.3 | Menunggu instruksi berikutnya. |
 
 ## Audit awal Phase 01
 
@@ -133,3 +134,10 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 - Aktifkan Stok Keluar untuk pengeluaran manual. Form menampilkan SKU, status, satuan, saldo dan estimasi biaya FIFO. Setelah alokasi berubah server meminta konfirmasi ulang. Detail mutasi menampilkan total biaya dan alokasi, sedangkan detail batch menampilkan pemakaian dan pengembalian.
 - Pakai engine FIFO bersama untuk estimasi, alokasi dan pengembalian ke batch asal. Cegah penerimaan bertanggal lampau yang akan mengubah alokasi historis. Pengujian fixture meliputi alokasi transaksi, sisa pemakaian, HPP neto serta pengembalian kumulatif. Integrasi alur transaksi dan pembatalan dijadwalkan untuk Phase 07 dan Phase 08. [Kontrak dan keputusan](DECISIONS.md#phase-062--stok-keluar-dan-fifo)
 - Audit lokal baca-saja menemukan 2 SKU, 5 unit tersisa, senilai Rp250.000. Selisih saldo master, ledger batch dan jumlah alokasi semuanya nol. [Bukti uji dan review manual](TESTING.md#phase-062--stok-keluar-dan-fifo)
+
+## Perubahan Phase 06.3
+
+- Tambahkan Pengelolaan Harga dan Riwayat Harga, dengan empat KPI global, pencarian langsung, filter, reset, paginasi 10 baris di server, tabel ringkas dan kartu layar kecil. Modal membaca informasi harga dan riwayat langsung dari MySQL.
+- Administrator dapat memperbarui harga jual SKU aktif dengan konfirmasi eksplisit di bawah harga beli. Perubahan master dan riwayat disimpan dalam satu transaksi. Versi formulir mencegah penimpaan harga dari sesi lain. Riwayat memuat perubahan beli dari Persediaan dan perubahan jual, termasuk histori SKU nonaktif. [Keputusan Phase 06.3](DECISIONS.md#phase-063--pengelolaan-harga)
+- Data Suku Cadang dan Persediaan menampilkan harga jual berlaku dan menyediakan tautan menuju Pengelolaan Harga. Uji membuktikan integritas saldo, modal batch, alokasi FIFO, dan snapshot transaksi.
+- Audit lokal baca-saja mencatat 2 SKU, 5 unit, dan nilai stok Rp250.000. Selisih saldo master, ledger batch, dan mutasi/alokasi masing-masing nol. [Hasil uji dan review manual](TESTING.md#phase-063--pengelolaan-harga)
