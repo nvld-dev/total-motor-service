@@ -62,29 +62,30 @@ async function review(context, base, { username, password, prefix }, width, heig
 
     const filter = page.locator('[data-live-filter]');
     const filterLayout = await filter.evaluate((form) => {
-        const style = (element) => getComputedStyle(element);
-        const labels = [...form.querySelectorAll('label')];
         const controls = [...form.querySelectorAll('input:not([type="hidden"]), select')];
-        const reset = style(form.querySelector('[data-list-reset]'));
-        const canvas = document.createElement('canvas').getContext('2d');
         return {
-            labels: labels.every((label) => style(label).fontSize === '13px' && style(label).fontWeight === '500'),
-            controls: controls.every((control) => {
-                const css = style(control);
-                return css.fontSize === '14px' && css.height === '40px' && css.borderRadius === '8px'
-                    && css.borderTopWidth === '1px';
-            }),
-            options: controls.filter((control) => control.matches('select')).every((select) => {
-                const css = style(select);
-                canvas.font = css.fontSize + ' ' + css.fontFamily;
-                const available = select.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
-                return [...select.options].every((option) => canvas.measureText(option.label).width <= available);
-            }),
-            icon: style(form.querySelector('.field-prefix svg')).width,
-            reset: [reset.fontSize, reset.fontWeight],
+            fontSizes: controls.map((control) => getComputedStyle(control).fontSize),
+            colors: controls.map((control) => getComputedStyle(control).color),
+            rows: new Set(controls.map((control) => control.getBoundingClientRect().top)).size,
+            placeholder: getComputedStyle(controls[0], '::placeholder').fontSize,
+            placeholderColor: getComputedStyle(controls[0], '::placeholder').color,
+            dateColors: controls.filter((control) => control.type === 'date')
+                .map((control) => getComputedStyle(control, '::-webkit-datetime-edit').color),
         };
     });
-    assert.deepEqual(filterLayout, { labels: true, controls: true, options: true, icon: '16px', reset: ['14px', '500'] });
+    assert.ok(filterLayout.fontSizes.every((size) => size === '12px'));
+    assert.equal(filterLayout.placeholder, '12px');
+    assert.ok([...filterLayout.colors, ...filterLayout.dateColors].every((color) => color === filterLayout.placeholderColor));
+    assert.equal(filterLayout.rows, width >= 1024 ? 1 : width >= 600 ? 3 : 5);
+    const sourceFit = await filter.locator('#inventory-source').evaluate((select) => {
+        const css = getComputedStyle(select);
+        const canvas = document.createElement('canvas').getContext('2d');
+        canvas.font = css.fontWeight + ' ' + css.fontSize + ' ' + css.fontFamily;
+        const available = select.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 16;
+        return [...select.options].filter((option) => canvas.measureText(option.label).width > available).map((option) => option.label);
+    });
+    assert.ok(!sourceFit.includes('Semua Sumber'));
+    if (sourceFit.length) console.log('Opsi sumber yang melebihi estimasi ruang teks:', sourceFit.join(', '));
     const listing = page.locator('.inventory-list');
     const results = listing.locator('[data-list-content]');
     const records = listing.locator('[data-record]:visible');

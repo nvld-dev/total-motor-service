@@ -122,3 +122,6 @@ Checkpoint penutupan Phase 04 tersimpan di commit lokal `03cfe50`.
 ## Penyesuaian filter bar bersama
 
 - Standarkan label filter menjadi 13 px medium serta kontrol dan Reset Filter menjadi 14 px. Kontrol setinggi 40 px memakai radius 8 px dan border fokus oranye 1 px. Field dan tombol berpindah baris sesuai ruang agar teks dan ikon tetap terbaca. [Bukti pengujian](TESTING.md#penyesuaian-filter-bar-bersama)
+
+- Koreksi berikutnya mengembalikan tata letak filter dari checkpoint `a4e025c`. Perubahan CSS terhadap checkpoint tersebut sebatas ukuran teks 13 px di dalam kontrol filter. [Hasil verifikasi](TESTING.md#koreksi-layout-filter-bar)
+- Khusus Persediaan, teks kontrol filter memakai 12 px dan warna yang sama dengan placeholder pencarian. Susunan filter tetap mengikuti tata letak awal. [Verifikasi](TESTING.md#tipografi-filter-persediaan)

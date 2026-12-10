@@ -151,3 +151,5 @@ Phase 06.2 mencakup stok keluar, penguncian dan alokasi FIFO, pengembalian, sert
 | ID | Keputusan dan dampak |
 |---|---|
 | T55 | Gunakan ukuran tipografi dan kontrol yang sama pada komponen filter. Lebar minimum fleksibel dan pembungkusan baris mengikuti ruang tiap kartu sehingga modul memakai aturan CSS bersama. Select menyisihkan ruang untuk indikator dropdown, dan date input mempertahankan tombol kalender bawaan browser. |
+| T56 | Menggantikan T55 sesuai koreksi pengguna. Pulihkan grid desktop dan responsivitas dari `a4e025c`, termasuk ukuran dan posisi field, label, serta Reset Filter. Gunakan 13 px hanya untuk teks kontrol filter dan placeholder. |
+| T57 | Khusus filter Persediaan, gunakan 12 px dan warna placeholder pencarian untuk teks input, placeholder, select, serta tanggal. Tata letak dan ukuran kontrol mengikuti T56. |

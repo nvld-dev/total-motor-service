@@ -696,6 +696,14 @@ node tests/authentication.mjs --service-items --browser
 node storage/ui-testing/phase03.mjs
 ```
 
+## Koreksi layout filter bar
+
+`git diff a4e025c -- frontend/app.css` menunjukkan bahwa perbedaan terhadap tata letak awal sebatas deklarasi ukuran font 13 px. `npm.cmd run build`, `node --check tests/inventory-browser.mjs`, dan `node tests/authentication.mjs --inventory --browser` lulus. Chrome memverifikasi satu baris kontrol pada 1440 dan 1366 px, susunan awal tablet/ponsel pada 768 dan 390 px, serta pencarian, filter, reset, dan paginasi dalam kedua tema. **Semua Sumber** muat pada seluruh ukuran yang diuji. Estimasi lebar teks Chrome menunjukkan bahwa opsi **Pengeluaran Manual** saat terpilih dapat melebihi ruang teks dropdown pada 1440 px. Ukuran kotak dan padding mengikuti tata letak awal.
+
+## Tipografi filter Persediaan
+
+`npm.cmd run build`, `node --check tests/inventory-browser.mjs`, dan `node tests/authentication.mjs --inventory --browser` lulus. Chrome 158 memverifikasi ukuran 12 px dan kesamaan warna input, placeholder, pilihan select, serta teks tanggal pada empat ukuran layar dan dua tema. Desktop tetap satu baris, susunan mobile mengikuti layout awal, dan cari/filter/reset lulus. Estimasi teks untuk opsi Pengeluaran Manual masih melebihi ruang select pada 1366 px.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.
