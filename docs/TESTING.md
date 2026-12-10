@@ -808,6 +808,8 @@ node tests/field-focus-browser.mjs --standalone
 
 Jalankan suite yang menulis ke skema uji secara bergiliran. Pemeriksaan jumlah baris sempat membaca fixture suite yang berjalan bersamaan dan lulus setelah diulang secara serial.
 
+Verifikasi ulang checkpoint `9de1e7d` pada 10 Desember 2026 WIB menggunakan perintah di atas. Lint PHP 138/138, build Tailwind, lint JavaScript, environment 9/9, kedua verifikasi migrasi dan uji baseline lulus. Runner harga lulus HTTP/MySQL dan delapan kombinasi Chrome, lalu jumlah baris di skema uji kembali ke kondisi awal. Regresi Persediaan/FIFO, Pelanggan, Kendaraan, Suku Cadang, Jasa Servis, autentikasi, showcase, kontras, spinner, alignment dan fokus seluruhnya lulus. Smoke HEAD menolak 36/36 akses internal dan mengonfirmasi 302 untuk kedua halaman harga tanpa sesi serta 200 untuk login dan aset harga. Audit lokal baca-saja terbaru mencatat 2 SKU, 25 unit dan Rp650.000, dengan nol selisih saldo master, ledger batch, dan mutasi/alokasi. Seluruh fixture dijalankan di skema uji.
+
 ### Review manual Phase 06.3
 
 1. Gunakan skema dan akun dummy. Terima stok dengan modal Rp62.000 di Persediaan. Buka **Pengelolaan Harga**, cari SKU dan periksa harga beli serta harga jual awal.

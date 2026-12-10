@@ -202,7 +202,7 @@ Masuk sebagai administrator lalu buka [Data Suku Cadang](http://total-motor-serv
 | `PATCH /suku-cadang/status?id=…` | Menetapkan status Aktif atau Nonaktif. |
 | `DELETE /suku-cadang/rekaman?id=…` | Menghapus master bersaldo nol tanpa riwayat setelah konfirmasi. |
 
-Kode dipangkas di kedua ujung dan disimpan dalam huruf kapital. Kode, nama, satuan, dan harga jual awal wajib. Kategori boleh kosong. Harga jual awal diisi dalam rupiah utuh. Detail menampilkan harga beli aktual setelah ada penerimaan stok tercatat. Penonaktifan mempertahankan saldo dan riwayat. Persediaan dan Pengelolaan Harga dijadwalkan untuk Phase 06.
+Kode dipangkas di kedua ujung dan disimpan dalam huruf kapital. Kode, nama, satuan, dan harga jual awal wajib. Kategori boleh kosong. Harga jual awal diisi dalam rupiah utuh. Detail menampilkan harga beli aktual setelah ada penerimaan stok tercatat. Penonaktifan mempertahankan saldo dan riwayat. Gunakan Persediaan untuk mencatat mutasi stok dan Pengelolaan Harga untuk memperbarui harga jual.
 
 Jalankan `node tests/authentication.mjs --spareparts --browser` dengan konfigurasi Chrome yang sama seperti runner autentikasi. Runner membutuhkan `total_motor_service_2_test` yang telah dimigrasi dan tabel suku cadang serta riwayat terkait yang kosong. [Hasil uji dan langkah review](docs/TESTING.md#phase-053--data-suku-cadang)
 
