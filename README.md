@@ -267,11 +267,13 @@ API internal memakai sesi administrator aktif, `Accept: application/json` dan, u
 | Metode dan rute | Masukan dan hasil |
 |---|---|
 | `POST /api/transaksi/kunci` | `operasi` berisi `transaksi.buat`, `transaksi.ubah`, `transaksi.pemakaian` atau `transaksi.selesai`. Respons `201` mengembalikan `kunci` untuk header `Idempotency-Key`. |
+| `POST /api/transaksi/kunci/status` | `operasi` dan header `Idempotency-Key`. Mengembalikan `belum_tercatat`, `tersimpan` beserta tanda terima, atau `ditutup` untuk kunci nonaktif milik administrator yang sama. |
+| `POST /api/transaksi/kunci/tutup` | `operasi` dan header `Idempotency-Key`. Menonaktifkan kunci yang belum memiliki hasil atau mengembalikan tanda terima jika operasi sudah commit. POS memakainya setelah penolakan definitif. |
 | `GET /api/transaksi/harga` | Query `tipe` dan `id_sparepart` atau `id_jasa`. Mengembalikan `nama_item` dan `harga` master aktif. |
 | `POST /api/transaksi` | `jenis`, `id_pelanggan` dan `id_kendaraan` sesuai jenis, serta `items`. Setiap item baru berisi `tipe`, `id_sparepart` atau `id_jasa`, `qty` dan `harga_dilihat`. Diskon opsional memakai `tipe_diskon` (`nominal`/`persen` atau `null`) dan `nilai_diskon`. |
 | `PATCH /api/transaksi/rekaman` | `id_transaksi`, `versi`, daftar akhir `items`, dan diskon akhir. Gunakan `{ "id_detail": 123, "qty": 2 }` untuk mempertahankan snapshot baris lama. Baris lama yang tidak ada di daftar dihapus sebelum penguncian. Format item baru mengikuti pembuatan. |
 | `POST /api/transaksi/pemakaian` | `id_transaksi`, `versi`, `konfirmasi: true`, serta `pemakaian` berisi `id_detail`, `jumlah` dan opsional `estimasi` FIFO. Estimasi untuk SKU dan jumlah yang sama tersedia melalui `POST /persediaan/keluar/estimasi`. |
-| `POST /api/transaksi/selesai` | `id_transaksi`, `versi`, dan `konfirmasi: true` untuk konfirmasi pekerjaan atau penyerahan aktual seluruh jumlah yang belum tercatat. |
+| `POST /api/transaksi/selesai` | `id_transaksi`, `versi`, dan `konfirmasi: true` untuk konfirmasi pekerjaan atau penyerahan aktual seluruh jumlah yang belum tercatat. POS Servis mengirim `pemakaian_akhir` berisi `id_detail` dan `jumlah` per baris tersisa, atau `[]` jika seluruh pemakaian sudah tercatat. |
 | `GET /api/transaksi` | Filter query `jenis`, `status_transaksi`, `status_pembayaran`, `dari`, `sampai` (`YYYY-MM-DD`) dan `halaman`. Daftar terurut tanggal dan ID menurun, maksimum 20 baris per halaman. |
 | `POST /api/transaksi/cari` | Filter daftar di badan JSON dan `q` untuk mencari nomor nota, nama pelanggan snapshot atau nomor polisi snapshot. |
 | `GET /api/transaksi/rekaman?id_transaksi=…` | Header, item, jejak alokasi, pembayaran aktual, `versi`, dan `edit_terkunci`. |
@@ -281,6 +283,27 @@ Mutasi mengembalikan `id_transaksi`, `hasil`, dan `diulang`. Pembuatan pertama m
 Nomor nota `TMS-YYYYMMDD-ID` memakai tanggal WIB dan ID transaksi. Snapshot tiap item disimpan sebagai baris terpisah. Nama/harga master berubah hanya memengaruhi penambahan item baru. Histori transaksi dan HPP tetap terhubung ke detail serta batch FIFO. Setelah pembayaran atau alokasi pertama, detail terkunci dari edit bebas. Koreksi internal mempertahankan histori batch. Retail anonim bernilai positif memerlukan bukti pelunasan aktual sebelum serah barang. Total Rp0 berstatus Lunas tanpa baris pembayaran. Penyerahan retail anonim Rp0 menunggu keputusan Phase 08. [Keputusan, penguncian dan kontrak koreksi](docs/DECISIONS.md#phase-071--transaction-engine)
 
 Gunakan `node tests/authentication.mjs --transactions` untuk pengujian service, HTTP dan konkurensi di database uji. `APP_ENV=test` dan `php tests/migrations.php` menjalankan pengujian DDL dengan dua skema scratch bernama acak pada server test. Akun database test memerlukan izin membuat dan menghapus skema scratch tersebut. [Bukti pengujian](docs/TESTING.md#phase-071--transaction-engine)
+
+## POS Servis Phase 07.2
+
+Buka **Transaksi** dari sidebar atau navigasi seluler. Daftar memakai data MySQL, 10 baris per halaman, dan pencarian nomor nota, nama pelanggan, atau nomor polisi. Filter jenis, status transaksi, status pembayaran, dan tanggal berlaku saat diubah. KPI **Total Hari Ini** memakai tanggal transaksi WIB. Tiga KPI status menghitung semua tanggal dan tetap terlihat saat daftar difilter.
+
+| Halaman | URL lokal |
+|---|---|
+| Daftar transaksi | [/transaksi](http://total-motor-service-2.test/transaksi) |
+| POS Servis baru | [/transaksi/servis/baru](http://total-motor-service-2.test/transaksi/servis/baru) |
+| Detail | `/transaksi/detail?id_transaksi=<id>` dari menu Aksi |
+| Edit servis | `/transaksi/servis/edit?id_transaksi=<id>` saat transaksi masih dapat diedit |
+
+Pilih pelanggan aktif memakai nama atau WhatsApp, lalu pilih kendaraan aktif miliknya. Tambahkan jasa, suku cadang, atau keduanya dan periksa nominal atau persentase diskon. **Simpan Transaksi** mencatat status Proses tanpa mengurangi stok. Baris yang sudah tersimpan mempertahankan ID, nama, dan harga snapshot saat diedit. Konflik harga master menampilkan harga yang dilihat dan harga terbaru. Setelah menyetujui harga, tinjau ringkasan dan tekan **Simpan Transaksi** kembali. Konflik versi menyediakan detail terbaru di tab baru agar isian edit tetap dapat dibaca.
+
+Pada detail, **Catat Pemakaian** menerima tambahan yang benar-benar digunakan dan mengalokasikan FIFO. **Selesaikan Transaksi** meminta jumlah aktual terakhir di setiap baris yang masih punya sisa rencana. Jumlah aktual yang berbeda dari rencana memerlukan penyesuaian lewat edit selama detail masih dapat diedit. Pembayaran aktual atau pemakaian pertama mengunci edit bebas. Servis dapat selesai dengan status Belum Bayar. Total Rp0 mendapat status Lunas otomatis tanpa catatan pembayaran.
+
+Jika respons hilang, buka kembali halaman Transaksi pada tab yang sama setelah masuk dengan administrator awal. Pilih **Periksa Hasil** untuk membaca tanda terima server. Jika hasil belum tercatat, buka kembali formulir asal dan pilih **Coba Lagi dengan Kunci Sama**. Tab mempertahankan kunci dan payload teknis selama pemulihan. [Alur retry dan batas browser](docs/DECISIONS.md#phase-072--pos-servis)
+
+`TransactionPageController` merender daftar, detail dan form. `transactions.js` mengikat daftar melalui `setupListing`, `transaction-pos.js` mengelola selector serta keranjang servis, dan `transaction-operation.js` mengikat aksi ke API dan kunci. Form pelanggan memakai selector bersama Data Kendaraan. Endpoint `POST /api/transaksi/pilihan` menerima `tipe`, `q`, dan `id_pelanggan` untuk kendaraan. Daftar, detail, status, selector item, perhitungan uang, dan pengelolaan operasi dapat digunakan saat POS Retail ditambahkan. Data retail yang sah sudah dapat dibaca dari daftar dan detail.
+
+Jalankan `node tests/authentication.mjs --service-pos --browser` untuk review dengan Chrome dan `total_motor_service_2_test`. [Hasil uji dan instruksi review manual](docs/TESTING.md#phase-072--pos-servis)
 
 ## DocumentRoot dan perlindungan localhost
 

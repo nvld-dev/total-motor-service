@@ -902,6 +902,55 @@ Remove-Item Env:APP_ENV
 
 Regresi browser mengikuti perintah Phase 06.4 dan dijalankan bergantian pada skema uji yang sama. Audit upgrade lokal membandingkan SHA-256 agregat `CHECKSUM TABLE … EXTENDED` dari 15 tabel bisnis berurutan berdasarkan nama. Uji putus respons memakai router fixture pada `cli-server` dengan `APP_ENV=test` untuk menahan respons setelah commit. Uji anonim lunas memakai ledger pembayaran fixture. Pengujian alur pencatatan pembayaran, refund, pembatalan, dan cetak nota dilakukan pada Phase 08. [Perintah regresi](#phase-064--integrasi-dan-audit-persediaan) · [Kontrak dan keputusan](DECISIONS.md#phase-071--transaction-engine)
 
+## Phase 07.2 — POS Servis
+
+Verifikasi 11 Desember 2026 WIB memakai PHP 8.3.37 NTS, MySQL 8.0.30 dan Chrome 158.0.8127.108. Runner POS keluar dengan kode 0 setelah delapan kombinasi viewport/tema dan lima kelompok alur transaksi lulus. Fixture transaksi, pelanggan, kendaraan, item, akun, pembayaran uji, dan stok hanya dibuat di `total_motor_service_2_test`. Runner mencocokkan jumlah baris seluruh 16 tabel sebelum menambah fixture dan setelah pembersihan.
+
+| Cakupan | Bukti |
+|---|---|
+| Daftar dan detail | Daftar aktual menampilkan KPI, 10 transaksi per halaman, pagination berdasarkan tanggal dan ID, cari nota/pelanggan/nopol, filter jenis/status transaksi/status pembayaran/tanggal, reset dan hasil kosong. Fixture retail Batal bisa dibaca melalui detail dan status pembayarannya tampil tersendiri. |
+| Pelanggan dan kendaraan | Selector menerima pilihan dengan keyboard, menampilkan WA dan ID pembeda pelanggan, dan memuat kendaraan aktif berdasarkan pemilik. Mengganti pelanggan mengosongkan kendaraan. Skenario tanpa kendaraan, master nonaktif, ID kendaraan milik orang lain dan perubahan master juga mencakup regresi engine. Snapshot nopol lama tetap tampil setelah master diubah. |
+| Cart, diskon dan snapshot | Jasa saja, barang saja dan kombinasi dapat disimpan. Tambah, hapus, ubah jumlah, validasi qty, cart kosong, master nonaktif, diskon di luar batas, harga Rp0 dan diskon 100% diuji. Dua oli @Rp80.000 dan satu jasa Rp50.000 menghasilkan subtotal Rp210.000. Diskon Rp10.000 menghasilkan Rp200.000. Diskon 10% menghasilkan Rp189.000. Harga konflik Rp80.000 → Rp90.000 memerlukan persetujuan, lalu simpan dengan kunci baru. Dua baris SKU yang sama mempertahankan harga dan ID snapshot masing-masing. |
+| Pemulihan operasi | Submit ganda dicoba melalui tombol. Putus respons setelah commit dibuktikan dengan hasil MySQL dan dipulihkan setelah reload melalui **Periksa Hasil**. Timeout sebelum commit menghasilkan status belum tercatat. Login ulang di tab sama dan retry memakai kunci serta body yang identik. Pemeriksaan endpoint menguji kepemilikan, CSRF, penutupan paralel, dan tanda terima yang tetap tersedia bila sudah commit. |
+| Edit dan lock | Edit diskon dan penambahan baris baru mempertahankan ID detail historis. Konflik versi menjaga cart dan memberi akses ke detail terbaru. Edit langsung memberi 409 setelah pemakaian dan catatan pembayaran. Engine menolak edit transaksi Selesai dan Batal. |
+| Pemakaian dan penyelesaian | Rencana tiga unit membuat stok tetap 7. Pemakaian dua unit menyisakan 5 dengan HPP Rp100.000. Completion dengan konfirmasi satu unit terakhir menghasilkan stok 4 bernilai Rp240.000 dan HPP Rp160.000. Replay completion mempertahankan saldo itu. Kekurangan stok mempertahankan input. Bukti mencakup konfirmasi belum lengkap, pemakaian melebihi sisa, penyelesaian servis Belum Bayar dan jasa Rp0, serta nol baris pembayaran atau jadwal baru. Konflik pengeluaran manual, kegagalan SKU berikutnya dan rollback diuji melalui regresi engine. |
+| Antarmuka | Matrix Chrome desktop 1440 × 1024, laptop 1366 × 768, tablet 768 × 1024 dan ponsel 390 × 844. Kedua tema mencakup KPI, live filter, selector keyboard, cart, ringkasan, dialog, dropdown, batas viewport dan navigasi bawah. |
+| Audit lokal | Verifikasi skema dan DBML cocok untuk 16 tabel, 130 atribut dan 24 FK. Audit persediaan baca-saja menemukan 2 SKU, 25 unit, nilai Rp650.000, serta nol selisih pada 15 pemeriksaan. SHA-256 atas checksum 15 tabel bisnis sama pada dua audit. Audit nomor polisi baca-saja menemukan satu kandidat format lama tanpa konflik. |
+| HTTP Laragon | Empat halaman Transaksi mengarahkan tamu HTML ke login. Permintaan JSON tanpa sesi memberi 401. GET pada tiga endpoint POST baru memberi 405. Login, CSS dan JS merespons 200. Berkas privat diblokir pada vhost serta prefiks proyek di default localhost port 80 dan 443. |
+| Regresi | PASS untuk environment 9/9, migrasi DDL 5/5, dan fixture database 49/49. Engine transaksi lulus 24 kelompok service dan 9 kelompok HTTP termasuk status/penutupan kunci. Delapan runner HTTP dan Chrome lulus untuk autentikasi, pelanggan, kendaraan, suku cadang, jasa, stok masuk/keluar dan FIFO, harga, serta integrasi persediaan. Showcase, kontras, spinner dan alignment shell lulus. PHP lint 162/162, lint sintaks 43 file JavaScript, dan build Tailwind 4.3.2 berhasil. |
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+& $tmsPhp tests/environment.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/migrations.php
+& $tmsPhp tests/database.php
+node tests/authentication.mjs --service-pos --browser
+node tests/authentication.mjs --transactions
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-inventory.php
+& $tmsPhp database/audit-license-plates.php --dry-run
+Remove-Item Env:APP_ENV
+npm.cmd run build
+npm.cmd run check:js
+rg --files app config database public routes tests -g '*.php' | ForEach-Object { & $tmsPhp -l $_ }
+rg --files tests -g '*.mjs' | ForEach-Object { node --check $_ }
+```
+
+Jalankan runner yang memutasi skema uji secara bergantian. Bukti PNG dengan data dummy tersimpan di `storage/ui-testing/phase07-2/`, termasuk `daftar-1440-light.png`, `pos-390-dark.png`, `detail-768-light.png`, `pemakaian-1366-dark.png`, `selesai-390-dark.png`, dan `konflik-harga-1440-light.png`. [Perintah regresi bersama](#phase-064--integrasi-dan-audit-persediaan)
+
+### Review manual
+
+1. Masuk ke lingkungan uji dan buka **Transaksi**. Cari nomor nota, pilih filter transaksi dan pembayaran, lalu reset. Uji satu aksi dari tabel dan satu dari kartu pada layar sempit.
+2. Buka **Transaksi Baru**. Pilih pelanggan, pilih kendaraan, lalu ganti pelanggan dan pastikan kendaraan dikosongkan. Tambahkan dua oli @Rp80.000 dan satu jasa Rp50.000. Bandingkan total nominal dan 10% dengan tabel di atas.
+3. Simpan sebagai Proses dan buka edit. Ubah kuantitas atau diskon sebelum ada pemakaian. Untuk konflik harga, gunakan sesi admin kedua pada skema uji untuk mengubah harga master setelah item masuk keranjang, lalu simpan.
+4. Pada transaksi dummy dengan rencana tiga oli, catat pemakaian dua dan periksa saldo serta HPP. Buka penyelesaian dan verifikasi konfirmasi satu unit akhir. Periksa kedua badge pada detail.
+5. Jika menguji koneksi terputus, gunakan tab awal dan akun uji yang sama. Buka **Periksa Hasil** sebelum mencoba ulang dengan kunci yang sama.
+
+Matrix memakai emulasi viewport Chrome. Pemeriksaan perangkat fisik dan pembaca layar masih terbuka. Review visual mengacu pada DESIGN.md dan komponen yang tersedia di repositori.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

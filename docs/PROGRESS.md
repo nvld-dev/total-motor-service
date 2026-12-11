@@ -20,7 +20,23 @@
 | 06.4 — Integrasi dan audit persediaan | Skenario lintas modul, audit baca-saja, kontrak FIFO, konkurensi, rollback, dan regresi lulus. |
 | 06 — Inventory, FIFO & Pricing | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna sebelum Phase 07. |
 | 07.1 — Transaction Engine | Engine, migration 002, dan API internal tersedia. Uji service, HTTP, konkurensi, rollback dan regresi Phase 01–06.4 lulus. Siap ditinjau pengguna. |
-| 07.2–07.3 — POS Servis dan Retail | Menunggu review Phase 07.1 dan instruksi pengguna. |
+| 07.2 — POS Servis | Selesai diimplementasikan. Uji POS, engine, regresi browser, migrasi, smoke HTTP, dan audit baca-saja lulus. Siap ditinjau pengguna. |
+| 07.3 — POS Retail | Menunggu review Phase 07.2 dan instruksi pengguna. |
+
+## Perubahan Phase 07.2
+
+- Mulai dari checkpoint `f7cea10`. Daftar Transaksi membaca servis dan retail aktual. Daftar memakai KPI WIB, pencarian, filter langsung, 10 hasil per halaman, action dropdown, dan kartu pada viewport sempit.
+- POS Servis memakai selector pelanggan aktif dan kendaraan aktif sesuai pemilik. Cart menampilkan jasa dan suku cadang, kuantitas, harga snapshot, diskon nominal/persen, dan total. Penyimpanan Proses mengarahkan administrator ke detail. Konflik harga meminta persetujuan sebelum ringkasan diperbarui.
+- Detail menampilkan status transaksi dan pembayaran, snapshot identitas, item, riwayat alokasi FIFO, dan HPP aktual. Edit memakai form POS yang sama dan dikunci setelah alokasi atau pembayaran. Penyelesaian merekam jumlah aktual terakhir yang dikonfirmasi dan mempertahankan status pembayaran yang sah.
+- Retry persisten memakai kunci per administrator dan operasi. Tab dapat memeriksa tanda terima dan mengulang permintaan setelah reload atau login ulang. Server memeriksa hasil atomik sebelum mengizinkan kunci yang ditolak ditutup. [Keputusan teknis](DECISIONS.md#phase-072--pos-servis) · [Hasil uji](TESTING.md#phase-072--pos-servis) · [Panduan penggunaan](../README.md#pos-servis-phase-072)
+- Chrome lulus pada empat viewport dan kedua tema. Audit lokal mengonfirmasi 16 tabel, 130 atribut dan 24 FK, serta nol selisih persediaan. Jumlah baris seluruh tabel uji kembali ke kondisi awal setelah pembersihan fixture POS.
+
+| Bagian | File baru | File diubah |
+|---|---|---|
+| PHP | `app/Controllers/TransactionPageController.php`, `app/Services/TransactionOptionsService.php` | `app/Controllers/TransactionController.php`, `app/Repositories/IdempotencyRepository.php`, `app/Repositories/TransactionRepository.php`, `app/Repositories/VehicleRepository.php`, `app/Services/PersistentIdempotencyService.php`, `app/Services/TransactionService.php`, `public/index.php`, `routes/web.php` |
+| Template | `app/Views/components/transaction-recovery.php`, `app/Views/pages/transactions.php`, `app/Views/pages/transactions-data.php`, `app/Views/pages/transaction-actions.php`, `app/Views/pages/transaction-detail.php`, `app/Views/pages/transaction-pos.php`, `app/Views/pages/transaction-stock-dialog.php` | `app/Views/components/customer-selector.php`, `app/Views/components/searchable-selector.php`, `app/Views/layouts/application.php`, `app/Views/partials/mobile-navigation.php` |
+| Frontend | `public/assets/js/transaction-money.js`, `public/assets/js/transaction-operation.js`, `public/assets/js/transaction-pos.js`, `public/assets/js/transactions.js` | `frontend/app.css`, `frontend/build-assets.mjs`, `package.json`, `public/assets/css/app.css`, `public/assets/icons/lucide.svg`, `public/assets/js/customer-selector.js`, `public/assets/js/master-data.js`, `public/assets/js/overlays.js`, `public/assets/js/searchable-selector.js` |
+| Tes dan dokumentasi | `tests/service-pos-browser.mjs` | `tests/authentication.mjs`, `tests/transaction-fixture.php`, `tests/transactions.mjs`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, `docs/TESTING.md` |
 
 ## Perubahan Phase 07.1
 

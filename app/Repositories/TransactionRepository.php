@@ -9,6 +9,7 @@ use PDOStatement;
 final class TransactionRepository
 {
     private const PAGE_SIZE = 20;
+    public const SCREEN_PAGE_SIZE = 10;
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -118,7 +119,26 @@ final class TransactionRepository
             WHERE d.id_transaksi = ? ORDER BY p.id_detail, p.id_persediaan, a.id_alokasi', [$id])->fetchAll();
     }
 
-    public function page(array $filter): array
+    public function administrator(int $id): string
+    {
+        return (string) $this->query('SELECT nama FROM users WHERE id_user = ?', [$id])->fetchColumn();
+    }
+
+    public function itemStock(int $id): array
+    {
+        return $this->query('SELECT DISTINCT s.id_sparepart, s.stok, s.satuan FROM transaksi_detail d
+            JOIN sparepart s USING (id_sparepart) WHERE d.id_transaksi = ?', [$id])->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+    }
+
+    public function summary(string $today): array
+    {
+        return $this->query("SELECT COUNT(CASE WHEN tanggal >= ? AND tanggal < DATE_ADD(?, INTERVAL 1 DAY) THEN 1 END) AS hari_ini,
+            COUNT(CASE WHEN status_transaksi = 'proses' THEN 1 END) AS proses,
+            COUNT(CASE WHEN status_transaksi = 'selesai' THEN 1 END) AS selesai,
+            COUNT(CASE WHEN status_transaksi = 'batal' THEN 1 END) AS batal FROM transaksi", [$today, $today])->fetch();
+    }
+
+    public function page(array $filter, bool $forScreen = false): array
     {
         $conditions = [];
         $parameters = [];
@@ -129,9 +149,10 @@ final class TransactionRepository
             }
         }
         if ($filter['q'] !== '') {
-            $conditions[] = "(no_nota LIKE ? ESCAPE '!' OR nama_pelanggan LIKE ? ESCAPE '!' OR no_polisi LIKE ? ESCAPE '!')";
+            $conditions[] = "(no_nota LIKE ? ESCAPE '!' OR nama_pelanggan LIKE ? ESCAPE '!'
+                OR REPLACE(no_polisi, ' ', '') LIKE ? ESCAPE '!')";
             $pattern = '%' . strtr($filter['q'], ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
-            array_push($parameters, $pattern, $pattern, $pattern);
+            array_push($parameters, $pattern, $pattern, str_replace(' ', '', $pattern));
         }
         foreach (['dari' => ['>=', ' 00:00:00'], 'sampai' => ['<=', ' 23:59:59']] as $field => [$operator, $time]) {
             if (isset($filter[$field])) {
@@ -141,11 +162,19 @@ final class TransactionRepository
         }
         $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
         $count = (int) $this->query('SELECT COUNT(*) FROM transaksi' . $where, $parameters)->fetchColumn();
-        $pages = max(1, intdiv($count + self::PAGE_SIZE - 1, self::PAGE_SIZE));
+        $limit = $forScreen ? self::SCREEN_PAGE_SIZE : self::PAGE_SIZE;
+        $pages = max(1, intdiv($count + $limit - 1, $limit));
         $page = min($pages, $filter['halaman']);
+        $flags = $forScreen ? ", EXISTS(SELECT 1 FROM pembayaran p WHERE p.id_transaksi = t.id_transaksi) AS ada_pembayaran,
+            EXISTS(SELECT 1 FROM transaksi_detail d JOIN persediaan p USING (id_detail)
+                WHERE d.id_transaksi = t.id_transaksi) AS ada_pemakaian,
+            EXISTS(SELECT 1 FROM transaksi_detail d WHERE d.id_transaksi = t.id_transaksi) AS ada_item,
+            EXISTS(SELECT 1 FROM transaksi_detail d WHERE d.id_transaksi = t.id_transaksi AND d.tipe = 'sparepart'
+                AND d.qty > (SELECT COALESCE(SUM(CASE WHEN p.jenis = 'keluar' THEN p.jumlah ELSE -p.jumlah END), 0)
+                    FROM persediaan p WHERE p.id_detail = d.id_detail)) AS ada_sisa" : '';
         $rows = $this->query('SELECT id_transaksi, no_nota, tanggal, jenis, nama_pelanggan, no_polisi, total,
-            status_transaksi, status_pembayaran FROM transaksi' . $where . ' ORDER BY tanggal DESC, id_transaksi DESC LIMIT ? OFFSET ?',
-            [...$parameters, self::PAGE_SIZE, ($page - 1) * self::PAGE_SIZE])->fetchAll();
+            status_transaksi, status_pembayaran' . $flags . ' FROM transaksi t' . $where . ' ORDER BY tanggal DESC, id_transaksi DESC LIMIT ? OFFSET ?',
+            [...$parameters, $limit, ($page - 1) * $limit])->fetchAll();
         return ['transaksi' => $rows, 'halaman' => $page, 'jumlah_halaman' => $pages, 'jumlah_hasil' => $count];
     }
 

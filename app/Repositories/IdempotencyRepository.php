@@ -28,8 +28,13 @@ final class IdempotencyRepository
 
     public function lock(string $key, string $operation, int $user): ?array
     {
+        return $this->find($key, $operation, $user, true);
+    }
+
+    public function find(string $key, string $operation, int $user, bool $lock = false): ?array
+    {
         $statement = $this->pdo->prepare('SELECT id, fingerprint, id_transaksi, result FROM idempotency_keys
-            WHERE key_hash = ? AND operation = ? AND id_user = ? FOR UPDATE');
+            WHERE key_hash = ? AND operation = ? AND id_user = ?' . ($lock ? ' FOR UPDATE' : ''));
         $statement->execute([$key, $operation, $user]);
         return $statement->fetch() ?: null;
     }
@@ -38,5 +43,11 @@ final class IdempotencyRepository
     {
         $statement = $this->pdo->prepare('UPDATE idempotency_keys SET fingerprint = ?, id_transaksi = ?, result = ? WHERE id = ?');
         $statement->execute([$fingerprint, $transaction, $result, $id]);
+    }
+
+    public function retire(string $id, string $operation): void
+    {
+        $statement = $this->pdo->prepare('UPDATE idempotency_keys SET operation = ? WHERE id = ? AND fingerprint IS NULL');
+        $statement->execute([$operation, $id]);
     }
 }

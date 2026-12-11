@@ -1,0 +1,451 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const listPath = '/transaksi';
+const posPath = '/transaksi/servis/baru';
+const api = '/api/transaksi';
+const detailPath = (id) => '/transaksi/detail?id_transaksi=' + id;
+const editPath = (id) => '/transaksi/servis/edit?id_transaksi=' + id;
+const size = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
+const evidence = new URL('../storage/ui-testing/phase07-2/', import.meta.url);
+
+export async function servicePosTests({ base, php, root, tag, username, password }) {
+    const fixture = (operation, ...args) => {
+        const result = spawnSync(php, ['tests/transaction-fixture.php', operation, tag, ...args.map(String)], {
+            cwd: root, env: { ...process.env, APP_ENV: 'test' }, encoding: 'utf8', windowsHide: true,
+        });
+        assert.equal(result.status, 0, result.stderr + result.stdout);
+        return JSON.parse(result.stdout || 'null');
+    };
+    const baseline = fixture('pos-counts');
+    const library = process.env.TMS_PLAYWRIGHT_PATH ? pathToFileURL(process.env.TMS_PLAYWRIGHT_PATH)
+        : new URL('../storage/ui-testing/node_modules/playwright-core/index.mjs', import.meta.url);
+    const { chromium } = await import(library.href);
+    const browser = await chromium.launch({
+        executablePath: process.env.TMS_CHROME_PATH
+            ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
+        headless: true, args: ['--no-proxy-server', '--disable-background-networking'],
+    });
+    console.log('Chrome ' + browser.version());
+    await mkdir(evidence, { recursive: true });
+    try {
+        const data = fixture('setup');
+        const canceled = fixture('pos-list');
+        const prefix = 'TRX-' + tag + '-';
+        const plate = 'D' + tag.slice(0, 12) + 'A';
+        const identity = { jenis: 'servis', id_pelanggan: data.customer, id_kendaraan: data.vehicle };
+        const labor = { tipe: 'jasa', id_jasa: data.labor, qty: 1, harga_dilihat: '50000.00' };
+        const oil = { tipe: 'sparepart', id_sparepart: data.oil, qty: 2, harga_dilihat: '80000.00' };
+        const open = (page, url) => page.goto(base + url);
+        const screenshot = async (page, name) => {
+            await page.evaluate(() => document.fonts.ready);
+            await page.screenshot({ path: fileURLToPath(new URL(name + '.png', evidence)), animations: 'disabled' });
+        };
+        const login = async (page) => {
+            await open(page, '/login');
+            await page.locator('#username').fill(username);
+            await page.locator('#password').fill(password);
+            await Promise.all([page.waitForURL('**/dashboard'), page.getByRole('button', { name: 'Masuk', exact: true }).click()]);
+        };
+        async function withPage(viewport, theme, review) {
+            const context = await browser.newContext({ viewport, colorScheme: theme, isMobile: viewport.width === 390, hasTouch: viewport.width < 1024 });
+            const page = await context.newPage();
+            const errors = [];
+            page.on('pageerror', (error) => errors.push(error.stack));
+            page.on('response', (response) => {
+                if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/assets/')) errors.push(response.url());
+            });
+            page.on('dialog', (dialog) => dialog.accept());
+            page.setDefaultTimeout(9000);
+            try {
+                await login(page);
+                await review(page, context);
+                assert.deepEqual(errors, []);
+            } catch (error) {
+                await screenshot(page, 'gagal-' + viewport.width + '-' + theme);
+                if (errors.length) console.error(errors.join('\n'));
+                throw error;
+            } finally {
+                await context.close();
+            }
+        }
+        const send = (page, url, body, key, method = body === undefined ? 'GET' : 'POST') => page.evaluate(async (args) => {
+            const headers = { Accept: 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content };
+            if (args.body !== undefined) headers['Content-Type'] = 'application/json';
+            if (args.key) headers['Idempotency-Key'] = args.key;
+            const response = await fetch(args.url, { method: args.method, headers, body: JSON.stringify(args.body) });
+            return { status: response.status, data: await response.json() };
+        }, { url, body, key, method });
+        const read = async (page, id) => {
+            const response = await page.request.get(base + api + '/rekaman?id_transaksi=' + id, { headers: { Accept: 'application/json' } });
+            assert.equal(response.status(), 200);
+            return await response.json();
+        };
+        const create = async (page, fields) => {
+            const issued = await send(page, api + '/kunci', { operasi: 'transaksi.buat' });
+            assert.equal(issued.status, 201);
+            const result = await send(page, api, fields, issued.data.kunci);
+            assert.equal(result.status, 201, JSON.stringify(result.data));
+            return result.data;
+        };
+        const summary = async (page, field, amount) => {
+            const output = page.locator('[data-summary-' + field + ']');
+            await output.getByText(amount, { exact: true }).waitFor();
+        };
+        const selector = (page, id) => page.locator('#' + id);
+        async function choose(page, id, value, keyboard = false) {
+            const input = selector(page, id);
+            await input.fill(value);
+            const option = page.locator('#' + id + '-options').getByRole('option').filter({ hasText: value }).first();
+            await option.waitFor();
+            if (keyboard) {
+                await input.press('ArrowDown');
+                await input.press('Enter');
+            } else await option.click();
+        }
+        async function selectIdentity(page) {
+            await choose(page, 'pos-customer', prefix + 'Pelanggan', true);
+            await choose(page, 'pos-vehicle', plate, true);
+        }
+        async function addOil(page, quantity = 2) {
+            await page.locator('#pos-item-type').selectOption('sparepart');
+            await choose(page, 'pos-item', prefix + 'OIL');
+            await page.locator('[data-quantity]').last().fill(String(quantity));
+        }
+        async function addLabor(page, name = 'Ganti Oli') {
+            await page.locator('#pos-item-type').selectOption('jasa');
+            await choose(page, 'pos-item', prefix + name, true);
+        }
+        const noOverflow = (page, width) => page.evaluate(() => ({
+            viewport: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
+        })).then((measure) => assert.deepEqual(measure, { viewport: width, scroll: width }));
+        const nextDetail = (page) => page.waitForURL('**/transaksi/detail?id_transaksi=*');
+        const currentId = (page) => Number(new URL(page.url()).searchParams.get('id_transaksi'));
+        const savePos = (page) => page.getByRole('button', { name: 'Simpan Transaksi', exact: true });
+        let sample;
+
+        for (const [width, height] of size) {
+            for (const theme of ['light', 'dark']) {
+                await withPage({ width, height }, theme, async (page) => {
+                    if (!sample) sample = await create(page, { ...identity, items: [oil, labor] });
+                    const nav = width >= 1024 ? page.locator('#desktop-sidebar') : page.locator('.bottom-navigation');
+                    await Promise.all([page.waitForURL('**/transaksi'), nav.getByRole('link', { name: 'Transaksi', exact: true }).click()]);
+                    const results = page.locator('[data-list-content]');
+                    const records = results.locator('[data-record]:visible');
+                    await results.getByText('1–10 dari 13 transaksi').waitFor();
+                    assert.equal(await records.count(), 10);
+                    assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+                    assert.equal(await page.locator('[data-list-summary] .kpi').count(), 4);
+                    await noOverflow(page, width);
+                    if (width >= 1024) {
+                        assert.deepEqual(await records.evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height))),
+                            Array(10).fill(44));
+                        assert.equal(await page.locator('.transaction-list .table-wrap').evaluate((node) => node.scrollWidth - node.clientWidth), 0);
+                    }
+                    await screenshot(page, 'daftar-' + width + '-' + theme);
+                    const trigger = records.first().locator('[data-dropdown] summary');
+                    await trigger.click();
+                    const menu = records.first().locator('.dropdown-panel');
+                    await menu.getByRole('link', { name: 'Detail', exact: true }).waitFor();
+                    const box = await menu.boundingBox();
+                    assert.ok(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+                    await page.keyboard.press('Escape');
+                    assert.equal(await trigger.evaluate((node) => node === document.activeElement), true);
+                    const q = page.getByRole('searchbox');
+                    if (width === 1440 && theme === 'light') {
+                        await q.fill('POS-' + tag.slice(0, 12));
+                        await results.getByText('1–10 dari 12 transaksi').waitFor();
+                        await page.getByRole('button', { name: 'Halaman berikutnya' }).click();
+                        await results.getByText('11–12 dari 12 transaksi').waitFor();
+                        await page.locator('#transaction-status').selectOption('batal');
+                        await results.getByText('1–1 dari 1 transaksi').waitFor();
+                        await page.locator('#transaction-payment').selectOption('belum_bayar');
+                        await results.getByText('Transaksi tidak ditemukan').waitFor();
+                        await page.locator('#transaction-payment').selectOption('lunas');
+                        await page.locator('#transaction-kind').selectOption('servis');
+                        await results.getByText('Transaksi tidak ditemukan').waitFor();
+                        await page.locator('#transaction-kind').selectOption('retail');
+                        await page.locator('#transaction-from').fill('2026-12-02');
+                        await results.getByText('Transaksi tidak ditemukan').waitFor();
+                        await page.locator('#transaction-from').fill('2026-12-01');
+                        await page.locator('#transaction-until').fill('2026-12-01');
+                        await results.getByText('1–1 dari 1 transaksi').waitFor();
+                        await page.getByRole('link', { name: 'Reset Filter' }).click();
+                        await results.getByText('1–10 dari 13 transaksi').waitFor();
+                        for (const value of [sample.hasil.no_nota, prefix + 'Pelanggan', plate]) {
+                            await q.fill(value);
+                            await results.getByText('1–1 dari 1 transaksi').waitFor();
+                            assert.match(await records.first().textContent(), new RegExp(sample.hasil.no_nota));
+                        }
+                        await open(page, detailPath(canceled));
+                        await page.locator('[data-transaction-detail]').getByText('Batal', { exact: true }).waitFor();
+                        assert.equal(await page.getByRole('link', { name: 'Edit Transaksi' }).count(), 0);
+                        await open(page, listPath);
+                    }
+                    const createLink = width >= 1024 ? page.getByRole('link', { name: 'Transaksi Baru', exact: true }).filter({ visible: true })
+                        : nav.getByRole('link', { name: 'Transaksi Baru', exact: true });
+                    await Promise.all([page.waitForURL('**' + posPath), createLink.click()]);
+                    assert.equal(new URL(page.url()).pathname, posPath);
+                    assert.equal(await selector(page, 'pos-vehicle').isDisabled(), true);
+                    await selectIdentity(page);
+                    await addOil(page);
+                    await addLabor(page);
+                    await summary(page, 'subtotal', 'Rp210.000');
+                    await page.locator('#pos-discount-type').selectOption('persen');
+                    await page.locator('#pos-discount-value').fill('10');
+                    await summary(page, 'total', 'Rp189.000');
+                    await noOverflow(page, width);
+                    assert.equal(await page.locator('.transaction-summary-column').evaluate((node) => getComputedStyle(node).position),
+                        width >= 1024 ? 'sticky' : 'static');
+                    if (width < 1024) {
+                        await savePos(page).evaluate((node) => node.scrollIntoView({ block: 'center' }));
+                        assert.ok(await savePos(page).evaluate((node) => node.getBoundingClientRect().bottom
+                            <= document.querySelector('.bottom-navigation').getBoundingClientRect().top));
+                    }
+                    await screenshot(page, 'pos-' + width + '-' + theme);
+                    await open(page, detailPath(sample.id_transaksi));
+                    await page.locator('[data-transaction-detail]').getByText('Belum Bayar', { exact: true }).waitFor();
+                    await noOverflow(page, width);
+                    await screenshot(page, 'detail-' + width + '-' + theme);
+                    for (const [label, id, name] of [
+                        ['Catat Pemakaian', 'usage', 'pemakaian'], ['Selesaikan Transaksi', 'complete', 'selesai'],
+                    ]) {
+                        await page.getByRole('button', { name: label, exact: true }).click();
+                        const dialog = page.locator('#transaction-' + id + '-dialog');
+                        await dialog.waitFor();
+                        await dialog.locator('[data-stock-loading]').waitFor({ state: 'hidden' });
+                        await dialog.getByText('7', { exact: true }).waitFor();
+                        const bounds = await dialog.boundingBox();
+                        assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width && bounds.y + bounds.height <= height);
+                        await screenshot(page, name + '-' + width + '-' + theme);
+                        await page.keyboard.press('Escape');
+                        await dialog.waitFor({ state: 'hidden' });
+                    }
+                    assert.equal(fixture('stock', data.oil).stok, 7);
+                });
+                console.log('[PASS] Daftar, POS, selector keyboard, detail, modal, navigasi dan overflow ' + width + '×' + height + ' ' + theme);
+            }
+        }
+
+        await withPage({ width: 1440, height: 1024 }, 'light', async (page, context) => {
+            await open(page, posPath);
+            await savePos(page).click();
+            await page.locator('[data-cart-error]').getByText('Tambahkan minimal satu item.').waitFor();
+            const customer = selector(page, 'pos-customer');
+            await customer.fill(prefix + 'Nonaktif');
+            await page.getByText('Pelanggan aktif tidak ditemukan.').waitFor();
+            await choose(page, 'pos-customer', prefix + 'Pemilik Lain');
+            await selector(page, 'pos-vehicle').focus();
+            await page.getByText('Pelanggan ini belum memiliki kendaraan aktif.').waitFor();
+            await selectIdentity(page);
+            await choose(page, 'pos-customer', prefix + 'Pemilik Lain');
+            assert.equal(await selector(page, 'pos-vehicle').inputValue(), '');
+            await selectIdentity(page);
+            await selector(page, 'pos-vehicle').fill(plate.slice(0, -1) + 'B');
+            await page.getByText('Kendaraan aktif tidak ditemukan.').waitFor();
+            await choose(page, 'pos-vehicle', plate);
+            await selector(page, 'pos-item').fill(prefix + 'Nonaktif');
+            await page.getByText('Item aktif tidak ditemukan.').waitFor();
+            await addOil(page);
+            await addLabor(page);
+            await page.locator('[data-quantity]').first().fill('0');
+            await page.getByText('Gunakan kuantitas berupa bilangan bulat positif.').waitFor();
+            await page.locator('[data-quantity]').first().fill('2');
+            await page.locator('[data-remove-line]').last().click();
+            await summary(page, 'subtotal', 'Rp160.000');
+            await addLabor(page);
+            await page.locator('#pos-discount-type').selectOption('nominal');
+            await page.locator('#pos-discount-value').fill('999.999');
+            await page.getByText('Diskon setelah pembulatan dan nilai nominal harus berada dalam subtotal.').waitFor();
+            await page.locator('#pos-discount-value').fill('10.000');
+            await summary(page, 'total', 'Rp200.000');
+
+            const before = fixture('pos-counts');
+            let firstRequest;
+            let savedId;
+            await page.route('**/api/transaksi', async (route) => {
+                firstRequest = route.request();
+                const result = await route.fetch();
+                assert.equal(result.status(), 201);
+                savedId = (await result.json()).id_transaksi;
+                await route.abort('connectionreset');
+            }, { times: 1 });
+            await savePos(page).evaluate((button) => { button.click(); button.click(); });
+            await page.getByText('Hasil operasi belum diketahui').waitFor();
+            assert.equal(fixture('pos-counts').transaksi, before.transaksi + 1);
+            assert.equal(fixture('pos-counts').pembayaran, before.pembayaran);
+            assert.equal(fixture('stock', data.oil).stok, 7);
+            assert.equal(await page.locator('[data-quantity]').count(), 2);
+            await page.reload();
+            await page.getByText('Hasil operasi belum diketahui').waitFor();
+            assert.equal(await page.locator('[data-quantity]').count(), 2);
+            const stored = await page.evaluate(() => Object.values(sessionStorage).find((value) => value.includes('transaksi/servis/baru')));
+            for (const secret of ['620000000001', prefix, 'csrf', password]) assert.equal(stored.includes(secret), false);
+            await page.getByRole('button', { name: 'Periksa Hasil' }).click();
+            await nextDetail(page);
+            assert.equal(currentId(page), savedId);
+            assert.equal((await read(page, savedId)).transaksi.total, '200000.00');
+            assert.ok((await firstRequest.allHeaders())['idempotency-key']);
+            console.log('[PASS] Submit ganda, respons putus sesudah commit, reload, periksa hasil dan tidak ada mutasi stok atau pembayaran');
+
+            await open(page, editPath(savedId));
+            await page.locator('#pos-discount-type').selectOption('persen');
+            await page.locator('#pos-discount-value').fill('10');
+            await summary(page, 'total', 'Rp189.000');
+            await Promise.all([nextDetail(page), savePos(page).click()]);
+            const historical = await read(page, savedId);
+            assert.equal(historical.transaksi.total, '189000.00');
+            assert.equal(fixture('pos-plate', data.vehicle, 'BM 2000 ZZ'), 1);
+            await open(page, detailPath(savedId));
+            await page.getByText(plate, { exact: true }).waitFor();
+            await open(page, editPath(savedId));
+            await addOil(page, 1);
+            assert.equal(fixture('pos-price', data.oil, '90000.00'), 1);
+            const rejectedKeys = [];
+            page.on('request', (req) => {
+                if (req.method() === 'PATCH' && new URL(req.url()).pathname === api + '/rekaman') {
+                    rejectedKeys.push(req.headers()['idempotency-key']);
+                }
+            });
+            await savePos(page).click();
+            const conflict = page.getByRole('dialog', { name: 'Harga Item Berubah' });
+            await conflict.getByText(/Harga dilihat Rp80.000 · Harga terbaru Rp90.000/).waitFor();
+            await screenshot(page, 'konflik-harga-1440-light');
+            assert.equal(fixture('pos-counts').transaksi_detail, before.transaksi_detail + 2);
+            await conflict.getByRole('button', { name: 'Gunakan Harga Terbaru' }).click();
+            await summary(page, 'total', 'Rp270.000');
+            await Promise.all([nextDetail(page), savePos(page).click()]);
+            assert.equal(new Set(rejectedKeys).size, 2);
+            const edited = await read(page, savedId);
+            assert.deepEqual(edited.items.map((line) => line.harga), ['80000.00', '50000.00', '90000.00']);
+            assert.deepEqual(edited.items.slice(0, 2).map((line) => line.id_detail), historical.items.map((line) => line.id_detail));
+            await open(page, editPath(savedId));
+            const peerKey = (await send(page, api + '/kunci', { operasi: 'transaksi.ubah' })).data.kunci;
+            const changed = await send(page, api + '/rekaman', {
+                id_transaksi: savedId, versi: edited.versi, items: edited.items.map(({ id_detail, qty }) => ({ id_detail, qty })),
+                tipe_diskon: 'nominal', nilai_diskon: '1000',
+            }, peerKey, 'PATCH');
+            assert.equal(changed.status, 200);
+            await savePos(page).click();
+            await page.getByText('Lihat detail terbaru di tab baru').waitFor();
+            assert.equal(await page.locator('[data-quantity]').count(), 3);
+            console.log('[PASS] Validasi selector, keranjang, Rp200.000 dan Rp189.000, konflik harga eksplisit, snapshot lama dan konflik versi');
+
+            await open(page, detailPath(savedId));
+            await page.getByRole('button', { name: 'Catat Pemakaian' }).click();
+            let dialog = page.locator('#transaction-usage-dialog');
+            await dialog.locator('[data-stock-loading]').waitFor({ state: 'hidden' });
+            await dialog.locator('[data-detail-id]').first().fill('3');
+            await dialog.getByRole('button', { name: 'Simpan Pemakaian' }).click();
+            await dialog.getByText('Isi bilangan bulat positif hingga batas sisa rencana.').waitFor();
+            await dialog.locator('[data-detail-id]').first().fill('2');
+            await dialog.getByRole('checkbox').check();
+            await Promise.all([page.waitForResponse((response) => response.url() === base + detailPath(savedId)
+                && response.request().isNavigationRequest()), dialog.getByRole('button', { name: 'Simpan Pemakaian' }).click()]);
+            assert.deepEqual(fixture('stock', data.oil), { stok: 5, nilai: '300000.00', keluar: 1 });
+            await page.getByText('Rp100.000', { exact: true }).waitFor();
+            assert.equal(await page.getByRole('link', { name: 'Edit Transaksi' }).count(), 0);
+            const direct = await open(page, editPath(savedId));
+            assert.equal(direct.status(), 409);
+            await page.getByText(/Edit terkunci/).waitFor();
+            await open(page, detailPath(savedId));
+            await page.getByRole('button', { name: 'Selesaikan Transaksi' }).click();
+            dialog = page.locator('#transaction-complete-dialog');
+            await dialog.locator('[data-stock-loading]').waitFor({ state: 'hidden' });
+            await dialog.getByRole('checkbox').check();
+            await dialog.getByRole('button', { name: 'Konfirmasi Selesai' }).click();
+            await dialog.getByText(/Jumlah aktual harus sama/).waitFor();
+            await dialog.locator('[data-detail-id]').fill('1');
+            await page.route('**/api/transaksi/selesai', async (route) => {
+                const result = await route.fetch();
+                assert.equal(result.status(), 200);
+                await route.abort('connectionreset');
+            }, { times: 1 });
+            await dialog.getByRole('button', { name: 'Konfirmasi Selesai' }).click();
+            await page.getByText('Hasil operasi belum diketahui').waitFor();
+            await page.getByRole('button', { name: 'Coba Lagi dengan Kunci Sama' }).click();
+            await page.getByText('Selesai', { exact: true }).waitFor();
+            const finished = await read(page, savedId);
+            assert.equal(finished.transaksi.status_transaksi, 'selesai');
+            assert.equal(finished.transaksi.status_pembayaran, 'belum_bayar');
+            assert.equal(finished.items.filter((line) => line.tipe === 'sparepart').map((line) => line.total_hpp).join(), '100000.00,60000.00');
+            assert.equal(finished.pembayaran.length, 0);
+            assert.equal(fixture('pos-counts').jadwal_servis, baseline.jadwal_servis);
+            assert.deepEqual(fixture('stock', data.oil), { stok: 4, nilai: '240000.00', keluar: 2 });
+            console.log('[PASS] FIFO 7→5→4, HPP Rp100.000→Rp160.000, Rp240.000 tersisa, lock, konfirmasi eksplisit dan replay completion');
+
+            await open(page, posPath);
+            await choose(page, 'pos-customer', prefix + 'Pelanggan');
+            await choose(page, 'pos-vehicle', 'BM 2000 ZZ');
+            await addLabor(page, 'Gratis');
+            await summary(page, 'total', 'Rp0');
+            let timedOut;
+            await page.route('**/api/transaksi', async (route) => {
+                timedOut = { key: route.request().headers()['idempotency-key'], body: route.request().postData() };
+                await route.abort('timedout');
+            }, { times: 1 });
+            await savePos(page).click();
+            await page.getByText('Hasil operasi belum diketahui').waitFor();
+            await page.getByRole('button', { name: 'Periksa Hasil' }).click();
+            await page.getByText(/Server belum mencatat hasil/).waitFor();
+            await context.clearCookies();
+            await login(page);
+            await open(page, posPath);
+            await page.getByText('Hasil operasi belum diketahui').waitFor();
+            await page.route('**/api/transaksi', async (route) => {
+                assert.equal(route.request().headers()['idempotency-key'], timedOut.key);
+                assert.equal(route.request().postData(), timedOut.body);
+                await route.continue();
+            }, { times: 1 });
+            await Promise.all([nextDetail(page), page.getByRole('button', { name: 'Coba Lagi dengan Kunci Sama' }).click()]);
+            const zeroId = currentId(page);
+            await page.getByText('Total Rp0. Status Lunas otomatis.').waitFor();
+            await page.getByRole('button', { name: 'Selesaikan Transaksi' }).click();
+            dialog = page.locator('#transaction-complete-dialog');
+            await dialog.getByRole('checkbox').check();
+            await Promise.all([page.waitForResponse((response) => response.url() === base + detailPath(zeroId)
+                && response.request().isNavigationRequest()), dialog.getByRole('button', { name: 'Konfirmasi Selesai' }).click()]);
+            const zero = await read(page, zeroId);
+            assert.equal(zero.transaksi.status_pembayaran, 'lunas');
+            assert.equal(zero.transaksi.status_transaksi, 'selesai');
+            assert.equal(zero.pembayaran.length, 0);
+            assert.equal(await page.getByRole('link', { name: 'Edit Transaksi' }).count(), 0);
+            console.log('[PASS] Timeout sebelum commit, pemeriksaan pending, login ulang, replay dengan payload identik dan completion jasa Rp0');
+
+            await open(page, posPath);
+            await choose(page, 'pos-customer', prefix + 'Pelanggan');
+            await choose(page, 'pos-vehicle', 'BM 2000 ZZ');
+            await addOil(page, 5);
+            await page.locator('#pos-discount-type').selectOption('persen');
+            await page.locator('#pos-discount-value').fill('100');
+            await summary(page, 'total', 'Rp0');
+            await Promise.all([nextDetail(page), savePos(page).click()]);
+            const shortageId = currentId(page);
+            const shortage = await read(page, shortageId);
+            assert.equal(shortage.items.length, 1);
+            assert.equal(shortage.transaksi.status_pembayaran, 'lunas');
+            await page.getByRole('button', { name: 'Catat Pemakaian' }).click();
+            dialog = page.locator('#transaction-usage-dialog');
+            await dialog.locator('[data-stock-loading]').waitFor({ state: 'hidden' });
+            await dialog.locator('[data-detail-id]').fill('5');
+            await dialog.getByRole('checkbox').check();
+            await dialog.getByRole('button', { name: 'Simpan Pemakaian' }).click();
+            await dialog.getByText(/Jumlah keluar melebihi stok tersedia/).waitFor();
+            assert.equal(await dialog.locator('[data-detail-id]').inputValue(), '5');
+            assert.equal(fixture('stock', data.oil).stok, 4);
+            await dialog.getByRole('button', { name: 'Tutup dialog' }).click();
+            fixture('pay', sample.id_transaksi, '1.00');
+            await open(page, detailPath(sample.id_transaksi));
+            await page.getByText(/Edit terkunci karena sudah ada catatan pembayaran/).waitFor();
+            const beta = await open(page, editPath(sample.id_transaksi));
+            assert.equal(beta.status(), 409);
+            console.log('[PASS] Suku cadang saja, diskon 100%, jumlah rencana di atas stok, error stok utuh dan lock pembayaran');
+        });
+    } finally {
+        await browser.close();
+        fixture('cleanup');
+        assert.deepEqual(fixture('pos-counts'), baseline);
+    }
+}

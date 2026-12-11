@@ -55,6 +55,15 @@ final class VehicleRepository
         return $this->query('SELECT * FROM kendaraan WHERE id_kendaraan = ? FOR UPDATE', [$id])->fetch() ?: null;
     }
 
+    public function activeOptions(int $owner, string $search, string $plate, int $limit): array
+    {
+        $pattern = self::contains($search);
+        return $this->query('SELECT v.id_kendaraan, v.no_polisi, v.merek, v.model, v.tahun ' . self::FROM_OWNER
+            . " WHERE v.id_pelanggan = ? AND v.is_active = 1 AND p.is_active = 1 AND ("
+            . self::CANONICAL_PLATE . " LIKE ? ESCAPE '!' OR v.merek LIKE ? ESCAPE '!' OR v.model LIKE ? ESCAPE '!')
+            ORDER BY v.no_polisi, v.id_kendaraan LIMIT ?", [$owner, self::contains($plate), $pattern, $pattern, $limit])->fetchAll();
+    }
+
     public function history(int $id): array
     {
         return $this->query(

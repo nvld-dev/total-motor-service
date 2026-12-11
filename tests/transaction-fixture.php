@@ -126,6 +126,34 @@ final class TransactionFixture
             [$amount, $id, $this->user]);
     }
 
+    public function posList(): int
+    {
+        $retail = 0;
+        for ($index = 1; $index <= 12; $index++) {
+            $status = $index === 12 ? 'batal' : 'proses';
+            $this->query("INSERT INTO transaksi (id_user, no_nota, jenis, tanggal, subtotal, total,
+                status_transaksi, status_pembayaran, tanggal_batal, alasan_batal)
+                VALUES (?, ?, 'retail', '2026-12-01 09:00:00', 0, 0, ?, 'lunas', ?, ?)", [
+                $this->user, 'POS-' . substr($this->tag, 0, 12) . '-' . $index, $status,
+                $status === 'batal' ? '2026-12-01 10:00:00' : null, $status === 'batal' ? 'Fixture' : null,
+            ]);
+            $retail = (int) $this->pdo->lastInsertId();
+        }
+        return $retail;
+    }
+
+    public function posCounts(): array
+    {
+        $counts = [];
+        foreach ($this->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $table) {
+            if (!preg_match('/\A[a-z_]+\z/', $table)) {
+                throw new RuntimeException('Nama tabel fixture tidak valid.');
+            }
+            $counts[$table] = (int) $this->query("SELECT COUNT(*) FROM `$table`")->fetchColumn();
+        }
+        return $counts;
+    }
+
     public function keySaved(string $key): int
     {
         return (int) $this->query('SELECT id_transaksi IS NOT NULL FROM idempotency_keys WHERE key_hash = ?', [hash('sha256', $key, true)])->fetchColumn();
@@ -221,6 +249,12 @@ $fixture = new TransactionFixture($db, $tag);
 try {
     $output = match ($operation) {
         'setup' => $fixture->setup(),
+        'pos-list' => $fixture->posList(),
+        'pos-counts' => $fixture->posCounts(),
+        'pos-price' => $fixture->query('UPDATE sparepart SET harga_jual = ? WHERE id_sparepart = ? AND kode_sparepart LIKE ?',
+            [$argv[4], (int) $argv[3], 'TRX-' . $tag . '-%'])->rowCount(),
+        'pos-plate' => $fixture->query('UPDATE kendaraan v JOIN pelanggan p USING (id_pelanggan) SET v.no_polisi = ?
+            WHERE v.id_kendaraan = ? AND p.nama_pelanggan LIKE ?', [$argv[4], (int) $argv[3], 'TRX-' . $tag . '-%'])->rowCount(),
         'cleanup' => $fixture->cleanup(),
         'stock' => $fixture->stock((int) $argv[3]),
         'pay' => $fixture->pay((int) $argv[3], $argv[4]),

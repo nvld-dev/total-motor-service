@@ -47,6 +47,7 @@ export function setupSearchableSelector(root, config) {
 
     async function load(direction = 0) {
         stop();
+        if (input.disabled) return;
         const controller = new AbortController();
         pending = controller;
         const q = value.value ? '' : input.value.trim();
@@ -96,7 +97,7 @@ export function setupSearchableSelector(root, config) {
 
     function scheduleSearch() {
         clearSelection();
-        timer = setTimeout(() => void load(), 180);
+        timer = setTimeout(() => void load(), config.delay ?? 180);
     }
 
     input.addEventListener('focus', () => {
@@ -139,6 +140,12 @@ export function setupSearchableSelector(root, config) {
     return {
         input,
         stop,
+        restore(id, label) {
+            stop();
+            value.value = id;
+            input.value = label;
+            status.textContent = '';
+        },
         reset() {
             input.value = '';
             clearSelection();

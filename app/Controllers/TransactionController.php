@@ -36,7 +36,7 @@ final class TransactionController
     public function detail(): void
     {
         $this->respond(static fn (TransactionService $service): array => $service->detail(
-            TransactionInput::positiveInt($_GET['id_transaksi'] ?? null, 'id_transaksi')));
+            TransactionInput::positiveInt($_GET['id_transaksi'] ?? null, 'id_transaksi'), ($_GET['tampilan'] ?? null) === '1'));
     }
 
     public function quote(): void
@@ -50,6 +50,22 @@ final class TransactionController
             $operation = TransactionInput::choice($this->body()['operasi'] ?? null, TransactionService::HTTP_OPERATIONS, 'operasi');
             return ['kunci' => $service->issueKey($operation, (int) $account['id_user'])];
         }, 201);
+    }
+
+    public function keyStatus(array $account): void
+    {
+        $this->operationStatus($account, false);
+    }
+
+    public function retireKey(array $account): void
+    {
+        $this->operationStatus($account, true);
+    }
+
+    private function operationStatus(array $account, bool $retire): void
+    {
+        $this->respond(fn (TransactionService $service): array => $service->operationStatus(
+            $this->body(), (int) $account['id_user'], $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? null, $retire));
     }
 
     public function create(array $account): void

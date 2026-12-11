@@ -1,9 +1,11 @@
 import { request } from './master-data.js';
 import { setupSearchableSelector } from './searchable-selector.js';
 
-export function setupCustomerSelector(root) {
+export function setupCustomerSelector(root, config = {}) {
     let exclude = '';
     const selector = setupSearchableSelector(root, {
+        delay: config.delay,
+        onSelection: config.onSelection,
         loading: 'Memuat pelanggan aktif…',
         more: 'Persempit pencarian untuk melihat pelanggan lainnya.',
         empty: (query) => query ? 'Pelanggan aktif tidak ditemukan.'
@@ -14,7 +16,8 @@ export function setupCustomerSelector(root) {
         },
         describe(owner) {
             return {
-                id: owner.id_pelanggan, name: owner.nama_pelanggan, description: owner.no_whatsapp,
+                id: owner.id_pelanggan, name: owner.nama_pelanggan,
+                description: config.showId ? `${owner.no_whatsapp} · ID ${owner.id_pelanggan}` : owner.no_whatsapp,
                 selection: 'WhatsApp: ' + owner.no_whatsapp,
             };
         },

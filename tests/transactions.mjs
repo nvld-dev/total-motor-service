@@ -99,6 +99,24 @@ export async function transactionTests({ base, client, login, server, stopServer
         const replay = JSON.parse(together[1].body);
         assert.equal(original.id_transaksi, replay.id_transaksi);
         assert.deepEqual(original.hasil, replay.hasil);
+        const createOperation = { operasi: 'transaksi.buat' };
+        const draft = await key('buat');
+        assert.equal((await expect(call(a, '/kunci/status', createOperation, draft), 200)).status, 'belum_tercatat');
+        await expect(call(another, '/kunci/status', createOperation, draft), 404);
+        await expect(send(a, route + '/kunci/tutup', createOperation, draft, 'POST', { 'X-CSRF-Token': 'invalid' }), 403);
+        const [retired, retiredAgain] = await Promise.all([
+            expect(call(a, '/kunci/tutup', createOperation, draft), 200),
+            expect(call(b, '/kunci/tutup', createOperation, draft), 200),
+        ]);
+        assert.equal(retired.status, 'ditutup');
+        assert.deepEqual(retiredAgain, retired);
+        assert.deepEqual(await expect(call(a, '/kunci/status', createOperation, draft), 200), retired);
+        await expect(call(a, '', service, draft), 409);
+        const receipt = await expect(call(b, '/kunci/tutup', createOperation, same), 200);
+        assert.equal(receipt.status, 'tersimpan');
+        assert.equal(receipt.id_transaksi, original.id_transaksi);
+        assert.deepEqual(receipt.hasil, original.hasil);
+        console.log('[PASS] Status dan penutupan kunci terikat administrator, idempotent, menjaga hasil commit dan menolak operasi dengan kunci tertutup');
         await expect(call(a, '', { ...service, nilai_diskon: 10, tipe_diskon: 'nominal' }, same), 409);
         await expect(call(another, '', service, same), 409);
         const revoke = spawnSync(php, ['tests/auth-fixture.php', 'revoke', tag], options);

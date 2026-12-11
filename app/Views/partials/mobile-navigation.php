@@ -16,7 +16,8 @@ use App\Helpers\View;
         ?>
         <<?= $tag ?> class="<?= $key === 'transaksi-baru' ? 'nav-new' : '' ?>"
             <?php if ($href === null): ?>type="button" data-module="<?= View::e($module) ?>" aria-haspopup="dialog"
-            <?php else: ?>href="<?= View::e($href) ?>" <?= $active === $key ? 'aria-current="page"' : '' ?><?php endif; ?>>
+            <?php else: ?>href="<?= View::e($href) ?>" <?= $active === $key ? 'aria-current="page"' : '' ?>
+                <?= $key === 'transaksi-baru' ? 'aria-label="Transaksi Baru"' : '' ?><?php endif; ?>>
             <span><?php View::icon($icon); ?></span> <?= View::e($label) ?>
         </<?= $tag ?>>
     <?php endforeach; ?>

@@ -144,6 +144,24 @@ return [
     '/pengelolaan-harga/riwayat/rekaman' => [
         'methods' => ['GET' => $prices->historyDetail(...), 'HEAD' => $prices->historyDetail(...)],
     ],
+    '/transaksi' => [
+        'methods' => ['GET' => $transactionPages->index(...), 'HEAD' => $transactionPages->index(...)],
+    ],
+    '/transaksi/cari' => [
+        'methods' => ['POST' => $transactionPages->filter(...)],
+    ],
+    '/transaksi/servis/baru' => [
+        'methods' => ['GET' => $transactionPages->create(...), 'HEAD' => $transactionPages->create(...)],
+    ],
+    '/transaksi/detail' => [
+        'methods' => ['GET' => $transactionPages->detail(...), 'HEAD' => $transactionPages->detail(...)],
+    ],
+    '/transaksi/servis/edit' => [
+        'methods' => ['GET' => $transactionPages->edit(...), 'HEAD' => $transactionPages->edit(...)],
+    ],
+    '/api/transaksi/pilihan' => [
+        'methods' => ['POST' => $transactionPages->options(...)],
+    ],
     '/api/transaksi' => [
         'methods' => ['GET' => $transactions->index(...), 'HEAD' => $transactions->index(...), 'POST' => $transactions->create(...)],
     ],
@@ -158,6 +176,12 @@ return [
     ],
     '/api/transaksi/kunci' => [
         'methods' => ['POST' => $transactions->issueKey(...)],
+    ],
+    '/api/transaksi/kunci/status' => [
+        'methods' => ['POST' => $transactions->keyStatus(...)],
+    ],
+    '/api/transaksi/kunci/tutup' => [
+        'methods' => ['POST' => $transactions->retireKey(...)],
     ],
     '/api/transaksi/pemakaian' => [
         'methods' => ['POST' => $transactions->recordUsage(...)],

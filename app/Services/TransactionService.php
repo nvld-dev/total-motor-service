@@ -49,6 +49,13 @@ final class TransactionService
         return $this->details->quote($input);
     }
 
+    public function operationStatus(array $input, int $user, mixed $key, bool $retire): array
+    {
+        $operation = TransactionInput::choice($input['operasi'] ?? null, self::HTTP_OPERATIONS, 'operasi');
+        return $retire ? $this->idempotency->retire($operation, $user, $key)
+            : $this->idempotency->status($operation, $user, $key);
+    }
+
     public function create(int $user, mixed $key, array $input): array
     {
         $kind = TransactionInput::choice($input['jenis'] ?? null, ['servis', 'retail'], 'jenis');
@@ -68,7 +75,8 @@ final class TransactionService
                 $totals = TransactionMoney::totals($details, $discount);
                 $record = $this->repository->insert($user, $kind, $owner, $car, date('Y-m-d H:i:s'), $totals);
                 $id = $record['id_transaksi'];
-                return $this->receipt($id, ['no_nota' => $record['no_nota'], 'id_detail' => $this->details->save($id, $details)]);
+                return $this->receipt($id, ['no_nota' => $record['no_nota'], 'id_detail' => $this->details->save($id, $details),
+                    'subtotal' => $totals['subtotal'], 'diskon' => $totals['diskon'], 'total' => $totals['total']]);
             });
     }
 
@@ -85,7 +93,7 @@ final class TransactionService
                 $totals = TransactionMoney::totals($details, $discount);
                 $ids = $this->details->save($id, $details, $state['details']);
                 $this->repository->updateTotals($id, $totals);
-                return ['id_detail' => $ids];
+                return ['id_detail' => $ids, 'subtotal' => $totals['subtotal'], 'diskon' => $totals['diskon'], 'total' => $totals['total']];
             });
     }
 
@@ -113,21 +121,38 @@ final class TransactionService
     public function complete(int $user, mixed $key, array $input): array
     {
         $this->confirm($input);
-        return $this->mutate(self::COMPLETE, $user, $key, $input, [], function (int $id, array $state) use ($user): array {
-            $header = $state['header'];
-            $this->requireHandover($id, $header);
-            $this->validateCompletion($header, $state['details']);
-            $remaining = $this->stock->availableLines($state['details'], $state['usage']);
-            $lines = array_map(static fn (int $quantity): array => ['jumlah' => $quantity], array_filter($remaining));
-            $this->stock->lockDetailsStock($state['details']);
-            $movements = $this->stock->allocate($state['details'], $lines, $user);
-            $date = date('Y-m-d H:i:s');
-            if ($date < $header['tanggal']) {
-                throw new TransactionProblem(409, 'Waktu server lebih awal dari tanggal transaksi.');
+        $confirmed = null;
+        if (array_key_exists('pemakaian_akhir', $input)) {
+            $confirmed = [];
+            $entries = $input['pemakaian_akhir'] === [] ? [] : TransactionInput::entries($input['pemakaian_akhir'], 'pemakaian_akhir');
+            foreach ($entries as $entry) {
+                $detail = TransactionInput::positiveInt($entry['id_detail'] ?? null, 'id_detail');
+                if (isset($confirmed[$detail])) {
+                    throw TransactionInput::invalid('pemakaian_akhir', 'Isi satu jumlah akhir untuk setiap detail.');
+                }
+                $confirmed[$detail] = TransactionInput::positiveInt($entry['jumlah'] ?? null, 'jumlah');
             }
-            $this->repository->complete($id, $date);
-            return ['id_mutasi' => $movements, 'tanggal_selesai' => $date];
-        });
+            ksort($confirmed, SORT_NUMERIC);
+        }
+        return $this->mutate(self::COMPLETE, $user, $key, $input, $confirmed === null ? [] : [$confirmed],
+            function (int $id, array $state) use ($user, $confirmed): array {
+                $header = $state['header'];
+                $this->requireHandover($id, $header);
+                $this->validateCompletion($header, $state['details']);
+                $remaining = array_filter($this->stock->availableLines($state['details'], $state['usage']));
+                if ($confirmed !== null && $confirmed !== $remaining) {
+                    throw TransactionInput::invalid('pemakaian_akhir', 'Pemakaian aktual harus sesuai dengan sisa rencana setiap detail.');
+                }
+                $lines = array_map(static fn (int $quantity): array => ['jumlah' => $quantity], $remaining);
+                $this->stock->lockDetailsStock($state['details']);
+                $movements = $this->stock->allocate($state['details'], $lines, $user);
+                $date = date('Y-m-d H:i:s');
+                if ($date < $header['tanggal']) {
+                    throw new TransactionProblem(409, 'Waktu server lebih awal dari tanggal transaksi.');
+                }
+                $this->repository->complete($id, $date);
+                return ['id_mutasi' => $movements, 'tanggal_selesai' => $date];
+            });
     }
 
     public function correctIncrease(int $user, mixed $key, array $input): array
@@ -172,7 +197,7 @@ final class TransactionService
             });
     }
 
-    public function page(array $input): array
+    public function page(array $input, bool $forScreen = false): array
     {
         $filter = ['q' => TransactionInput::text($input['q'] ?? '', 'q', 100),
             'halaman' => TransactionInput::positiveInt($input['halaman'] ?? 1, 'halaman')];
@@ -190,12 +215,18 @@ final class TransactionService
         if (isset($filter['dari'], $filter['sampai']) && $filter['dari'] > $filter['sampai']) {
             throw TransactionInput::invalid('sampai', 'Tanggal akhir harus sama atau setelah tanggal awal.');
         }
-        return $this->read(fn (): array => $this->repository->page($filter));
+        return $this->read(function () use ($filter, $forScreen): array {
+            $page = $this->repository->page($filter, $forScreen);
+            if ($forScreen) {
+                $page['ringkasan'] = $this->repository->summary(date('Y-m-d'));
+            }
+            return $page;
+        });
     }
 
-    public function detail(int $id): array
+    public function detail(int $id, bool $forScreen = false): array
     {
-        return $this->read(function () use ($id): array {
+        return $this->read(function () use ($id, $forScreen): array {
             $state = $this->state($id, false);
             $details = [];
             foreach ($state['details'] as $key => $line) {
@@ -204,10 +235,15 @@ final class TransactionService
                 $details[] = ['id_detail' => $key] + $line + ['qty_keluar' => $out, 'qty_kembali' => $returned,
                     'qty_digunakan' => $out - $returned];
             }
-            return ['transaksi' => $state['header'], 'items' => $details, 'pembayaran' => $state['payments'],
+            $result = ['transaksi' => $state['header'], 'items' => $details, 'pembayaran' => $state['payments'],
                 'alokasi' => $this->repository->allocationHistory($id), 'versi' => $this->version($state),
                 'edit_terkunci' => $state['header']['status_transaksi'] !== 'proses'
                     || $state['payments'] !== [] || $state['usage'] !== []];
+            if ($forScreen) {
+                $result['administrator'] = $this->repository->administrator($state['header']['id_user']);
+                $result['stok'] = $this->repository->itemStock($id);
+            }
+            return $result;
         });
     }
 
@@ -222,7 +258,7 @@ final class TransactionService
                     throw new TransactionProblem(409, 'Tindakan ini hanya berlaku untuk transaksi Proses.');
                 }
                 if (!hash_equals($this->version($state), $version)) {
-                    throw new TransactionProblem(409, 'Transaksi telah berubah. Muat detail terbaru sebelum melanjutkan.');
+                    throw new TransactionProblem(409, 'Transaksi telah berubah. Muat detail terbaru sebelum melanjutkan.', ['versi' => 'berubah']);
                 }
                 return $this->receipt($id, $write($id, $state));
             });

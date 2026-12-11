@@ -3,8 +3,8 @@ import { closeDropdown } from './dropdowns.js';
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
 const SEARCH_DELAY_MS = 350;
 
-export async function request(url, method = 'GET', data, signal) {
-    const headers = { Accept: 'application/json' };
+export async function request(url, method = 'GET', data, signal, additionalHeaders = {}) {
+    const headers = { ...additionalHeaders, Accept: 'application/json' };
     if (data !== undefined) {
         headers['Content-Type'] = 'application/json';
         headers['X-CSRF-Token'] = csrf;

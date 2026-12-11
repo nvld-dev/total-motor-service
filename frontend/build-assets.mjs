@@ -3,10 +3,10 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 const output = new URL('../public/assets/', import.meta.url);
 const dependencies = new URL('../node_modules/', import.meta.url);
 const icons = [
-    'bell', 'calendar-clock', 'car-front', 'chart-no-axes-column-increasing', 'check',
+    'arrow-left', 'bell', 'calendar-clock', 'car-front', 'chart-no-axes-column-increasing', 'check', 'clock',
     'chevron-down', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
     'code-xml', 'ellipsis', 'eye', 'eye-off', 'history', 'house', 'inbox', 'info', 'layout-dashboard', 'loader-circle', 'lock-keyhole',
-    'log-out', 'menu', 'moon', 'package', 'panel-left', 'pencil', 'plus', 'receipt-text', 'rotate-ccw',
+    'lock', 'log-out', 'menu', 'minus', 'moon', 'package', 'panel-left', 'pencil', 'plus', 'receipt-text', 'rotate-ccw',
     'search', 'sun', 'tags', 'trash-2', 'triangle-alert', 'user-round', 'users', 'wallet', 'warehouse',
     'wrench', 'x',
 ];

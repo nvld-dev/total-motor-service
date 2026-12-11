@@ -3,7 +3,7 @@ import { closeDropdown } from './dropdowns.js';
 const dialogs = document.querySelectorAll('dialog[data-overlay]');
 const dialogTriggers = new WeakMap();
 
-function openDialog(dialog, trigger) {
+export function openDialog(dialog, trigger) {
     if (!dialog || dialog.open) return;
 
     const dropdown = trigger.closest('details[data-dropdown]');
