@@ -144,6 +144,27 @@ return [
     '/pengelolaan-harga/riwayat/rekaman' => [
         'methods' => ['GET' => $prices->historyDetail(...), 'HEAD' => $prices->historyDetail(...)],
     ],
+    '/api/transaksi' => [
+        'methods' => ['GET' => $transactions->index(...), 'HEAD' => $transactions->index(...), 'POST' => $transactions->create(...)],
+    ],
+    '/api/transaksi/cari' => [
+        'methods' => ['POST' => $transactions->search(...)],
+    ],
+    '/api/transaksi/rekaman' => [
+        'methods' => ['GET' => $transactions->detail(...), 'HEAD' => $transactions->detail(...), 'PATCH' => $transactions->edit(...)],
+    ],
+    '/api/transaksi/harga' => [
+        'methods' => ['GET' => $transactions->quote(...), 'HEAD' => $transactions->quote(...)],
+    ],
+    '/api/transaksi/kunci' => [
+        'methods' => ['POST' => $transactions->issueKey(...)],
+    ],
+    '/api/transaksi/pemakaian' => [
+        'methods' => ['POST' => $transactions->recordUsage(...)],
+    ],
+    '/api/transaksi/selesai' => [
+        'methods' => ['POST' => $transactions->complete(...)],
+    ],
     '/logout' => [
         'methods' => ['POST' => $authController->logout(...)],
     ],

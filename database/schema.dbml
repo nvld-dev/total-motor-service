@@ -1,6 +1,6 @@
 Project total_motor_service_2 {
   database_type: 'MySQL'
-  Note: 'InnoDB, utf8mb4_0900_ai_ci. Migrasi SQL menetapkan DDL fisik.'
+  Note: 'MySQL 8 InnoDB. 15 tabel bisnis dan satu tabel teknis idempotensi. Migrasi SQL menetapkan DDL fisik.'
 }
 
 Enum transaksi_jenis {
@@ -180,7 +180,7 @@ Table transaksi {
   }
 
   checks {
-    `(((jenis = 'servis') and (id_pelanggan is not null) and (id_kendaraan is not null) and (no_polisi is not null)) or ((jenis = 'retail') and (id_kendaraan is null) and (no_polisi is null) and ((status_pembayaran = 'lunas') or (id_pelanggan is not null))))` [name: 'ck_transaksi_identitas']
+    `(((jenis = 'servis') and (id_pelanggan is not null) and (id_kendaraan is not null) and (no_polisi is not null)) or ((jenis = 'retail') and (id_kendaraan is null) and (no_polisi is null) and ((status_pembayaran = 'lunas') or (id_pelanggan is not null) or ((status_transaksi = 'proses') and (status_pembayaran = 'belum_bayar')))))` [name: 'ck_transaksi_identitas']
     `(((id_pelanggan is null) and (nama_pelanggan is null)) or ((id_pelanggan is not null) and (nama_pelanggan is not null)))` [name: 'ck_transaksi_snapshot']
     `((refund_disepakati between 0 and total) and (((status_transaksi = 'proses') and (tanggal_selesai is null) and (tanggal_batal is null) and (alasan_batal is null) and (refund_disepakati = 0)) or ((status_transaksi = 'selesai') and (tanggal_selesai is not null) and (tanggal_selesai >= tanggal) and (tanggal_batal is null) and (alasan_batal is null) and (refund_disepakati = 0)) or ((status_transaksi = 'batal') and (tanggal_selesai is null) and (tanggal_batal is not null) and (tanggal_batal >= tanggal) and (alasan_batal is not null) and (char_length(trim(alasan_batal)) > 0))))` [name: 'ck_transaksi_status']
     `((subtotal >= 0) and (diskon between 0 and subtotal) and (total = (subtotal - diskon)) and (nilai_diskon >= 0) and (((tipe_diskon is null) and (nilai_diskon = 0) and (diskon = 0)) or ((tipe_diskon is not null) and (((tipe_diskon = 'nominal') and (diskon = round(nilai_diskon,0))) or ((tipe_diskon = 'persen') and (nilai_diskon <= 100) and (diskon = round(((subtotal * nilai_diskon) / 100),0)))))))` [name: 'ck_transaksi_total']
@@ -372,6 +372,31 @@ Table alokasi_stok {
   }
 }
 
+Table idempotency_keys {
+  id "bigint unsigned" [pk, increment, not null]
+  key_hash binary(32) [not null]
+  operation varchar(40) [not null, note: 'ASCII dengan kolasi ascii_bin']
+  id_user int [not null]
+  fingerprint binary(32) [null]
+  id_transaksi int [null]
+  result json [null]
+  created_at datetime [not null]
+
+  Note: 'Tabel teknis untuk replay operasi administrator, dengan hasil yang disimpan bersama transaksi bisnis.'
+
+  indexes {
+    key_hash [unique, name: 'uq_idempotency_key_hash']
+    id_user [name: 'ix_idempotency_user']
+    id_transaksi [name: 'ix_idempotency_transaction']
+  }
+
+  checks {
+    `(((fingerprint is null) and (id_transaksi is null) and (result is null)) or ((fingerprint is not null) and (id_transaksi is not null) and (result is not null)))` [name: 'ck_idempotency_result']
+  }
+}
+
+Ref fk_idempotency_user: idempotency_keys.id_user > users.id_user [delete: restrict, update: no action]
+Ref fk_idempotency_transaction: idempotency_keys.id_transaksi > transaksi.id_transaksi [delete: restrict, update: no action]
 Ref fk_alokasi_asal: alokasi_stok.id_alokasi_asal > alokasi_stok.id_alokasi [delete: restrict, update: no action]
 Ref fk_alokasi_batch: alokasi_stok.id_batch > batch_stok.id_batch [delete: restrict, update: no action]
 Ref fk_alokasi_persediaan: alokasi_stok.id_persediaan > persediaan.id_persediaan [delete: restrict, update: no action]

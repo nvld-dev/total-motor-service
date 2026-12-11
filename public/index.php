@@ -8,6 +8,7 @@ use App\Controllers\InventoryController;
 use App\Controllers\PriceController;
 use App\Controllers\ServiceItemController;
 use App\Controllers\SparepartController;
+use App\Controllers\TransactionController;
 use App\Controllers\VehicleController;
 use App\Helpers\WebRouter;
 use App\Middleware\AuthMiddleware;
@@ -46,5 +47,6 @@ $spareparts = new SparepartController($config['name'], $environment, $csrf, $ses
 $serviceItems = new ServiceItemController($config['name'], $environment, $csrf, $session);
 $inventory = new InventoryController($config['name'], $environment, $csrf, $session);
 $prices = new PriceController($config['name'], $environment, $csrf, $session);
+$transactions = new TransactionController($environment, $session);
 $router = new WebRouter($session, new AuthMiddleware($session, $users), new GuestMiddleware(), new CsrfMiddleware($csrf));
 $router->dispatch(require $root . '/routes/web.php', $environment, $https);

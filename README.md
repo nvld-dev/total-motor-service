@@ -73,7 +73,7 @@ $env:APP_ENV = 'test'
 Remove-Item Env:APP_ENV
 ```
 
-`database/migrate.php` membuat skema jika diperlukan, memeriksa semua tabel yang sudah ada, lalu menjalankan DDL untuk tabel yang belum ada. Berkas bernomor di `database/migrations/` berisi `CREATE TABLE` dalam urutan dependensi. Gunakan bentuk kanonik MySQL dari `SHOW CREATE TABLE` dan pisahkan setiap definisi dengan titik koma. Mode `--verify` memeriksa skema tanpa DDL. Jika DDL gagal sebagian, periksa kode MySQL dan tabel yang gagal, selesaikan penyebabnya, lalu jalankan ulang. Jika ada schema drift, bandingkan `SHOW CREATE TABLE` dengan SQL migrasi dan tinjau perbedaannya sebelum mengubah skema yang sudah ada. Eksekusi bersamaan dikoordinasikan lewat advisory lock MySQL.
+`database/migrate.php` memeriksa semua tabel yang sudah ada, lalu menjalankan DDL tertunda sesuai urutan berkas migrasi. Migration 001 membuat 15 tabel bisnis. Migration 002 menambah satu tabel teknis `idempotency_keys` dan menyesuaikan CHECK untuk retail anonim Proses. Runner menerima `CREATE TABLE` dalam urutan dependensi dan penggantian CHECK yang hasilnya dapat dicocokkan lewat `SHOW CREATE TABLE`. Mode `--verify` mensyaratkan skema akhir dan hanya membaca metadata. Jalankan ulang jika DDL berhenti sebagian setelah penyebabnya ditangani. Schema drift menghentikan migrasi sebelum DDL lanjutan. Advisory lock MySQL mengoordinasikan eksekusi bersamaan. [Kamus skema dan jumlah aktual](docs/DATABASE.md)
 
 ### Membuat administrator awal
 
@@ -259,6 +259,28 @@ Jalankan `node tests/authentication.mjs --prices --browser` untuk review dengan 
 Pelanggan, Kendaraan, Suku Cadang, dan Jasa Servis memakai pencarian otomatis setelah jeda 350 ms. Perubahan pilihan dan **Reset Filter** langsung mengambil halaman pertama. Navigasi halaman mempertahankan filter yang sedang tampil. Parameter dikirim lewat badan POST ke rute `/cari`, sehingga kata kunci seperti nomor WhatsApp tetap di luar URL.
 
 Untuk daftar master berikutnya, render `components/live-filter` dengan input pencarian, opsi kosong pada setiap filter, dan token CSRF. Tandai ringkasan dengan `data-list-summary` dan bungkus daftar serta paginasi server dengan `data-list-content`. Kembalikan markup yang sama melalui respons JSON `html` dan inisialisasi `setupListing(id)` dari `public/assets/js/master-data.js`. Fungsi yang dikembalikan memuat ulang hasil setelah CRUD dengan filter yang sedang dipakai.
+
+## Transaction Engine Phase 07.1
+
+API internal memakai sesi administrator aktif, `Accept: application/json` dan, untuk badan POST atau PATCH, `Content-Type: application/json` serta `X-CSRF-Token`. Angka uang masukan memakai string desimal bertitik tanpa pemisah ribuan. Harga, subtotal, diskon dan total yang dibaca dari transaksi dikembalikan sebagai string desimal.
+
+| Metode dan rute | Masukan dan hasil |
+|---|---|
+| `POST /api/transaksi/kunci` | `operasi` berisi `transaksi.buat`, `transaksi.ubah`, `transaksi.pemakaian` atau `transaksi.selesai`. Respons `201` mengembalikan `kunci` untuk header `Idempotency-Key`. |
+| `GET /api/transaksi/harga` | Query `tipe` dan `id_sparepart` atau `id_jasa`. Mengembalikan `nama_item` dan `harga` master aktif. |
+| `POST /api/transaksi` | `jenis`, `id_pelanggan` dan `id_kendaraan` sesuai jenis, serta `items`. Setiap item baru berisi `tipe`, `id_sparepart` atau `id_jasa`, `qty` dan `harga_dilihat`. Diskon opsional memakai `tipe_diskon` (`nominal`/`persen` atau `null`) dan `nilai_diskon`. |
+| `PATCH /api/transaksi/rekaman` | `id_transaksi`, `versi`, daftar akhir `items`, dan diskon akhir. Gunakan `{ "id_detail": 123, "qty": 2 }` untuk mempertahankan snapshot baris lama. Baris lama yang tidak ada di daftar dihapus sebelum penguncian. Format item baru mengikuti pembuatan. |
+| `POST /api/transaksi/pemakaian` | `id_transaksi`, `versi`, `konfirmasi: true`, serta `pemakaian` berisi `id_detail`, `jumlah` dan opsional `estimasi` FIFO. Estimasi untuk SKU dan jumlah yang sama tersedia melalui `POST /persediaan/keluar/estimasi`. |
+| `POST /api/transaksi/selesai` | `id_transaksi`, `versi`, dan `konfirmasi: true` untuk konfirmasi pekerjaan atau penyerahan aktual seluruh jumlah yang belum tercatat. |
+| `GET /api/transaksi` | Filter query `jenis`, `status_transaksi`, `status_pembayaran`, `dari`, `sampai` (`YYYY-MM-DD`) dan `halaman`. Daftar terurut tanggal dan ID menurun, maksimum 20 baris per halaman. |
+| `POST /api/transaksi/cari` | Filter daftar di badan JSON dan `q` untuk mencari nomor nota, nama pelanggan snapshot atau nomor polisi snapshot. |
+| `GET /api/transaksi/rekaman?id_transaksi=…` | Header, item, jejak alokasi, pembayaran aktual, `versi`, dan `edit_terkunci`. |
+
+Mutasi mengembalikan `id_transaksi`, `hasil`, dan `diulang`. Pembuatan pertama memberi `201`. Replay dengan kunci dan isi yang sama memberi `200` serta tanda terima lama. Untuk respons yang hilang, kirim ulang kunci, isi, dan versi permintaan awal setelah autentikasi serta CSRF sesi berlaku. Setelah `409` versi atau harga berubah, muat ulang detail atau harga. Konflik harga mengembalikan `errors.item_berubah`. `422` menandai validasi masukan atau kuantitas dan stok yang tidak mencukupi. Alur pembuatan Proses menerima jumlah di atas stok saat ini karena persediaan baru diperiksa ketika penggunaan dikonfirmasi.
+
+Nomor nota `TMS-YYYYMMDD-ID` memakai tanggal WIB dan ID transaksi. Snapshot tiap item disimpan sebagai baris terpisah. Nama/harga master berubah hanya memengaruhi penambahan item baru. Histori transaksi dan HPP tetap terhubung ke detail serta batch FIFO. Setelah pembayaran atau alokasi pertama, detail terkunci dari edit bebas. Koreksi internal mempertahankan histori batch. Retail anonim bernilai positif memerlukan bukti pelunasan aktual sebelum serah barang. Total Rp0 berstatus Lunas tanpa baris pembayaran. Penyerahan retail anonim Rp0 menunggu keputusan Phase 08. [Keputusan, penguncian dan kontrak koreksi](docs/DECISIONS.md#phase-071--transaction-engine)
+
+Gunakan `node tests/authentication.mjs --transactions` untuk pengujian service, HTTP dan konkurensi di database uji. `APP_ENV=test` dan `php tests/migrations.php` menjalankan pengujian DDL dengan dua skema scratch bernama acak pada server test. Akun database test memerlukan izin membuat dan menghapus skema scratch tersebut. [Bukti pengujian](docs/TESTING.md#phase-071--transaction-engine)
 
 ## DocumentRoot dan perlindungan localhost
 

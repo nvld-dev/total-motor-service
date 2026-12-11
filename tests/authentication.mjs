@@ -62,8 +62,8 @@ async function server(config = {}, router) {
         child.once('error', resolve);
         child.once('close', resolve);
     });
-    servers.push({ child, closed });
     const url = 'http://127.0.0.1:' + port;
+    servers.push({ child, closed, url });
     for (let attempt = 0; attempt < 50; attempt++) {
         try {
             await fetch(url + '/assets/icons/favicon.svg');
@@ -73,6 +73,14 @@ async function server(config = {}, router) {
         }
     }
     throw new Error('Server PHP test tidak dapat dijalankan.');
+}
+
+async function stopServer(url) {
+    const server = servers.find((entry) => entry.url === url && entry.child.exitCode === null);
+    if (server) {
+        server.child.kill();
+        await server.closed;
+    }
 }
 
 function client(base, initialCookie = '') {
@@ -325,7 +333,10 @@ try {
     fixturesCreated = true;
     pass('Seeder Phase 02 membuat tiga akun dummy dan menyimpan hash pada database uji');
     const base = await server();
-    if (process.argv.includes('--inventory-integration')) {
+    if (process.argv.includes('--transactions')) {
+        const { transactionTests } = await import('./transactions.mjs');
+        await transactionTests({ base, client, login, server, stopServer, php, root, tag, password });
+    } else if (process.argv.includes('--inventory-integration')) {
         const { inventoryIntegrationTests } = await import('./inventory-integration.mjs');
         await inventoryIntegrationTests({ base, client, login, server, php, root, tag, username, password });
     } else if (process.argv.includes('--prices')) {

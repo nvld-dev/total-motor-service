@@ -74,21 +74,24 @@ try {
     $tables = query($pdo, 'SELECT TABLE_NAME, ENGINE, TABLE_COLLATION
         FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME')->fetchAll();
     $tableNames = array_column($tables, 'TABLE_NAME');
-    $expected = ['alokasi_stok', 'batch_stok', 'jadwal_servis', 'jasa', 'kendaraan', 'pelanggan', 'pembayaran',
+    $expected = ['alokasi_stok', 'batch_stok', 'idempotency_keys', 'jadwal_servis', 'jasa', 'kendaraan', 'pelanggan', 'pembayaran',
         'pengeluaran', 'persediaan', 'riwayat_harga', 'riwayat_pengingat', 'sparepart', 'transaksi', 'transaksi_detail', 'users'];
     expect($tableNames === $expected && array_unique(array_column($tables, 'ENGINE')) === ['InnoDB']
         && array_unique(array_column($tables, 'TABLE_COLLATION')) === ['utf8mb4_0900_ai_ci'],
-        '15 tabel bisnis, seluruhnya InnoDB dan utf8mb4_0900_ai_ci');
-    expect((int) query($pdo, 'SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()')->fetchColumn() === 122,
-        '122 atribut');
+        '15 tabel bisnis dan 1 tabel teknis, seluruhnya InnoDB dan utf8mb4_0900_ai_ci');
+    $attributeCounts = query($pdo, "SELECT IF(TABLE_NAME = 'idempotency_keys', 'teknis', 'bisnis'), COUNT(*)
+        FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() GROUP BY 1")->fetchAll(PDO::FETCH_KEY_PAIR);
+    expect((int) $attributeCounts['bisnis'] === 122 && (int) $attributeCounts['teknis'] === 8, '122 atribut bisnis dan 8 atribut teknis');
     $constraints = query($pdo, "SELECT CONSTRAINT_TYPE, COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
         WHERE TABLE_SCHEMA = DATABASE() AND ENFORCED = 'YES' GROUP BY CONSTRAINT_TYPE")->fetchAll(PDO::FETCH_KEY_PAIR);
     $fkCount = (int) query($pdo, "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
         WHERE CONSTRAINT_SCHEMA = DATABASE() AND UNIQUE_CONSTRAINT_SCHEMA = DATABASE()
         AND DELETE_RULE IN ('RESTRICT', 'NO ACTION') AND UPDATE_RULE IN ('RESTRICT', 'NO ACTION')")->fetchColumn();
-    expect((int) $constraints['PRIMARY KEY'] === 15 && (int) $constraints['UNIQUE'] === 6
-        && (int) $constraints['CHECK'] === 23 && (int) $constraints['FOREIGN KEY'] === 22 && $fkCount === 22,
-        '15 PK, 6 UNIQUE, 23 CHECK aktif, 22 FK internal dengan RESTRICT atau NO ACTION');
+    $businessFkCount = (int) query($pdo, "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
+        WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME <> 'idempotency_keys'")->fetchColumn();
+    expect((int) $constraints['PRIMARY KEY'] === 16 && (int) $constraints['UNIQUE'] === 7
+        && (int) $constraints['CHECK'] === 24 && (int) $constraints['FOREIGN KEY'] === 24 && $fkCount === 24 && $businessFkCount === 22,
+        '16 PK, 7 UNIQUE, 24 CHECK aktif, 22 FK bisnis dan 2 FK teknis dengan RESTRICT atau NO ACTION');
 
     $before = rowCounts($pdo, $tableNames);
     $tag = bin2hex(random_bytes(6));
@@ -187,6 +190,17 @@ try {
             'Retail lunas tersimpan tanpa kendaraan');
         rejects(fn () => query($pdo, "UPDATE transaksi SET status_pembayaran = 'sebagian' WHERE id_transaksi = ?", [$retail]),
             3819, 'Retail kredit anonim ditolak');
+        $draftRetail = insert($pdo, 'transaksi', array_replace($retailRow, ['no_nota' => 'D-' . $tag . '-RP', 'status_pembayaran' => 'belum_bayar']));
+        rejects(fn () => query($pdo, "UPDATE transaksi SET status_transaksi = 'selesai', tanggal_selesai = ? WHERE id_transaksi = ?", [$later, $draftRetail]),
+            3819, 'Retail anonim Belum Bayar dapat disimpan sebagai Proses dan tidak dapat ditandai Selesai');
+
+        $pendingKey = ['id_user' => $user, 'key_hash' => random_bytes(32), 'operation' => 'transaksi.buat', 'created_at' => $date];
+        $pendingId = insert($pdo, 'idempotency_keys', $pendingKey);
+        rejects(fn () => insert($pdo, 'idempotency_keys', $pendingKey), 1062, 'Hash kunci idempotensi unik');
+        rejects(fn () => query($pdo, 'UPDATE idempotency_keys SET result = ? WHERE id = ?', ['{}', $pendingId]), 3819,
+            'Hasil idempotensi mewajibkan fingerprint dan referensi transaksi');
+        rejects(fn () => query($pdo, 'UPDATE idempotency_keys SET id_transaksi = ?, fingerprint = ?, result = ? WHERE id = ?',
+            [-1, random_bytes(32), '{}', $pendingId]), 1452, 'FK teknis menolak referensi transaksi yang tidak tersedia');
 
         $pay = ['id_transaksi' => $service, 'id_user' => $user, 'jenis' => 'pembayaran', 'tanggal' => $date];
         insert($pdo, 'pembayaran', $pay + ['metode' => 'tunai', 'jumlah' => 100000, 'uang_diterima' => 120000, 'kembalian' => 20000]);

@@ -1,0 +1,172 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Repositories;
+
+use PDO;
+use PDOStatement;
+
+final class TransactionRepository
+{
+    private const PAGE_SIZE = 20;
+
+    public function __construct(private readonly PDO $pdo)
+    {
+    }
+
+    public function insert(int $user, string $kind, ?array $customer, ?array $vehicle, string $date, array $totals): array
+    {
+        $temporary = 'TMP-' . bin2hex(random_bytes(12));
+        $this->query('INSERT INTO transaksi (id_user, jenis, id_pelanggan, id_kendaraan, nama_pelanggan, no_polisi,
+            tanggal, no_nota, subtotal, tipe_diskon, nilai_diskon, diskon, total, status_pembayaran)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            $user, $kind, $customer['id_pelanggan'] ?? null, $vehicle['id_kendaraan'] ?? null,
+            $customer['nama_pelanggan'] ?? null, $vehicle['no_polisi'] ?? null, $date, $temporary,
+            ...$this->moneyParams($totals),
+        ]);
+        $id = (int) $this->pdo->lastInsertId();
+        $receipt = 'TMS-' . str_replace('-', '', substr($date, 0, 10)) . '-' . $id;
+        $this->query('UPDATE transaksi SET no_nota = ? WHERE id_transaksi = ?', [$receipt, $id]);
+        return ['id_transaksi' => $id, 'no_nota' => $receipt];
+    }
+
+    public function header(int $id, bool $lock = false): ?array
+    {
+        return $this->query('SELECT * FROM transaksi WHERE id_transaksi = ?' . ($lock ? ' FOR UPDATE' : ''), [$id])->fetch() ?: null;
+    }
+
+    public function details(int $id, bool $lock = false): array
+    {
+        return $this->query('SELECT * FROM transaksi_detail WHERE id_transaksi = ? ORDER BY id_detail'
+            . ($lock ? ' FOR UPDATE' : ''), [$id])->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+    }
+
+    public function insertDetail(int $id, array $line): int
+    {
+        $this->query('INSERT INTO transaksi_detail (id_transaksi, id_sparepart, id_jasa, tipe, nama_item, qty, harga, subtotal)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$id, $line['id_sparepart'], $line['id_jasa'], $line['tipe'],
+            $line['nama_item'], $line['qty'], $line['harga'], $line['subtotal']]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function updateDetail(int $id, array $line): void
+    {
+        $this->query('UPDATE transaksi_detail SET qty = ?, subtotal = ? WHERE id_detail = ?', [$line['qty'], $line['subtotal'], $id]);
+    }
+
+    public function deleteDetail(int $id): void
+    {
+        $this->query('DELETE FROM transaksi_detail WHERE id_detail = ?', [$id]);
+    }
+
+    public function updateTotals(int $id, array $totals): void
+    {
+        $this->query('UPDATE transaksi SET subtotal = ?, tipe_diskon = ?, nilai_diskon = ?, diskon = ?, total = ?,
+            status_pembayaran = ? WHERE id_transaksi = ?', [...$this->moneyParams($totals), $id]);
+    }
+
+    public function complete(int $id, string $date): void
+    {
+        $this->query("UPDATE transaksi SET status_transaksi = 'selesai', tanggal_selesai = ? WHERE id_transaksi = ?", [$date, $id]);
+    }
+
+    public function payments(int $id): array
+    {
+        return $this->query('SELECT id_pembayaran, id_user, jenis, tanggal, metode, jumlah, uang_diterima, kembalian, keterangan
+            FROM pembayaran WHERE id_transaksi = ? ORDER BY tanggal, id_pembayaran', [$id])->fetchAll();
+    }
+
+    public function paidExactly(int $id, string $total): bool
+    {
+        return (bool) $this->query("SELECT COUNT(*) > 0 AND SUM(IF(jenis = 'pembayaran', jumlah, -jumlah)) = CAST(? AS DECIMAL(15,2))
+            FROM pembayaran WHERE id_transaksi = ?", [$total, $id])->fetchColumn();
+    }
+
+    public function usage(int $id): array
+    {
+        return $this->query("SELECT m.id_detail,
+            SUM(IF(m.jenis = 'keluar', m.allocated, 0)) AS keluar,
+            SUM(IF(m.jenis = 'pengembalian', m.allocated, 0)) AS kembali,
+            SUM(IF(m.jenis = 'keluar', m.cost, -m.cost)) AS hpp,
+            MAX(m.id_persediaan) AS mutasi_terakhir, MIN(m.valid) AS valid
+            FROM (
+                SELECT p.id_detail, p.id_persediaan, p.jenis,
+                    COALESCE(SUM(a.jumlah), 0) AS allocated, COALESCE(SUM(a.subtotal_hpp), 0) AS cost,
+                    (p.jumlah = COALESCE(SUM(a.jumlah), 0) AND MIN(COALESCE(
+                        d.tipe = 'sparepart' AND p.id_sparepart = d.id_sparepart
+                        AND receipt.id_sparepart = d.id_sparepart AND receipt.jenis = 'masuk'
+                        AND a.harga_modal = b.harga_modal
+                        AND ((p.jenis = 'keluar' AND p.sumber_mutasi = 'transaksi' AND a.id_alokasi_asal IS NULL)
+                        OR (p.jenis = 'pengembalian' AND origin.id_alokasi IS NOT NULL AND origin.id_batch = a.id_batch
+                            AND origin.harga_modal = a.harga_modal AND original.id_detail = d.id_detail
+                            AND original.jenis = 'keluar' AND origin.id_alokasi_asal IS NULL
+                            AND origin.jumlah >= (SELECT SUM(r.jumlah) FROM alokasi_stok r WHERE r.id_alokasi_asal = origin.id_alokasi))), 0))) AS valid
+                FROM transaksi_detail d JOIN persediaan p USING (id_detail)
+                LEFT JOIN alokasi_stok a USING (id_persediaan) LEFT JOIN batch_stok b USING (id_batch)
+                LEFT JOIN persediaan receipt ON receipt.id_persediaan = b.id_persediaan
+                LEFT JOIN alokasi_stok origin ON origin.id_alokasi = a.id_alokasi_asal
+                LEFT JOIN persediaan original ON original.id_persediaan = origin.id_persediaan
+                WHERE d.id_transaksi = ? GROUP BY p.id_persediaan
+            ) m GROUP BY m.id_detail ORDER BY m.id_detail", [$id])->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+    }
+
+    public function allocationHistory(int $id): array
+    {
+        return $this->query('SELECT p.id_detail, p.id_persediaan, p.id_user, p.jenis, p.tanggal, p.keterangan,
+            a.id_alokasi, a.id_alokasi_asal, a.id_batch, a.jumlah, a.harga_modal, a.subtotal_hpp
+            FROM transaksi_detail d JOIN persediaan p USING (id_detail) JOIN alokasi_stok a USING (id_persediaan)
+            WHERE d.id_transaksi = ? ORDER BY p.id_detail, p.id_persediaan, a.id_alokasi', [$id])->fetchAll();
+    }
+
+    public function page(array $filter): array
+    {
+        $conditions = [];
+        $parameters = [];
+        foreach (['jenis', 'status_transaksi', 'status_pembayaran'] as $column) {
+            if (isset($filter[$column])) {
+                $conditions[] = "$column = ?";
+                $parameters[] = $filter[$column];
+            }
+        }
+        if ($filter['q'] !== '') {
+            $conditions[] = "(no_nota LIKE ? ESCAPE '!' OR nama_pelanggan LIKE ? ESCAPE '!' OR no_polisi LIKE ? ESCAPE '!')";
+            $pattern = '%' . strtr($filter['q'], ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            array_push($parameters, $pattern, $pattern, $pattern);
+        }
+        foreach (['dari' => ['>=', ' 00:00:00'], 'sampai' => ['<=', ' 23:59:59']] as $field => [$operator, $time]) {
+            if (isset($filter[$field])) {
+                $conditions[] = "tanggal {$operator} ?";
+                $parameters[] = $filter[$field] . $time;
+            }
+        }
+        $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+        $count = (int) $this->query('SELECT COUNT(*) FROM transaksi' . $where, $parameters)->fetchColumn();
+        $pages = max(1, intdiv($count + self::PAGE_SIZE - 1, self::PAGE_SIZE));
+        $page = min($pages, $filter['halaman']);
+        $rows = $this->query('SELECT id_transaksi, no_nota, tanggal, jenis, nama_pelanggan, no_polisi, total,
+            status_transaksi, status_pembayaran FROM transaksi' . $where . ' ORDER BY tanggal DESC, id_transaksi DESC LIMIT ? OFFSET ?',
+            [...$parameters, self::PAGE_SIZE, ($page - 1) * self::PAGE_SIZE])->fetchAll();
+        return ['transaksi' => $rows, 'halaman' => $page, 'jumlah_halaman' => $pages, 'jumlah_hasil' => $count];
+    }
+
+    private function moneyParams(array $totals): array
+    {
+        return [$totals['subtotal'], $totals['tipe_diskon'], $totals['nilai_diskon'], $totals['diskon'], $totals['total'],
+            $totals['total'] === '0.00' ? 'lunas' : 'belum_bayar'];
+    }
+
+    private function query(string $sql, array $parameters): PDOStatement
+    {
+        $statement = $this->pdo->prepare($sql);
+        foreach ($parameters as $index => $value) {
+            $type = match (true) {
+                is_int($value) => PDO::PARAM_INT,
+                $value === null => PDO::PARAM_NULL,
+                default => PDO::PARAM_STR,
+            };
+            $statement->bindValue($index + 1, $value, $type);
+        }
+        $statement->execute();
+        return $statement;
+    }
+}

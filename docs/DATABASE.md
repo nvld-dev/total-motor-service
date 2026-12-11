@@ -1,8 +1,14 @@
 # Skema database
 
-Audit sebelum migrasi mencocokkan daftar tabel, kolom, enum, constraint, indeks, dependensi, dan keputusan D01–D08 dengan PRD v1.1. Baseline dan skema aktual sama-sama memuat **15 tabel bisnis, 122 atribut, dan 22 foreign key**. Server target MySQL 8.0.30 memakai InnoDB dan `utf8mb4_0900_ai_ci` pada seluruh tabel. DDL menambahkan 15 primary key, 6 unique key sesuai PRD, 23 CHECK aktif, dan 35 indeks sekunder termasuk unique key. [PRD v1.1 §5–6](PRD.md) · [SQL migrasi](../database/migrations/001_baseline.sql) · [DBML](../database/schema.dbml) · [Bukti pengujian](TESTING.md)
+MySQL 8.0.30 memakai InnoDB dan default `utf8mb4_0900_ai_ci` pada seluruh tabel. Migration 001 mendefinisikan baseline dengan 15 tabel bisnis. Migration 002 menambahkan tabel `idempotency_keys` dan memperbarui CHECK identitas retail. [PRD §5–6](PRD.md) · [Migration 001](../database/migrations/001_baseline.sql) · [Migration 002](../database/migrations/002_idempotency_keys.sql) · [DBML](../database/schema.dbml) · [Bukti pengujian](TESTING.md)
 
-Urutan migrasi fisik adalah `users`, `pelanggan`, `kendaraan`, `sparepart`, `jasa`, `transaksi`, `transaksi_detail`, `persediaan`, `jadwal_servis`, `pembayaran`, `pengeluaran`, `riwayat_pengingat`, `riwayat_harga`, `batch_stok`, dan `alokasi_stok`. Relasi mandiri `alokasi_stok.id_alokasi_asal` dibuat bersama tabel.
+| Kelompok | Tabel | Atribut | FK | PK | UNIQUE sekunder | CHECK aktif |
+|---|---:|---:|---:|---:|---:|---:|
+| Bisnis | 15 | 122 | 22 | 15 | 6 | 23 |
+| Teknis | 1 | 8 | 2 | 1 | 1 | 1 |
+| Total | 16 | 130 | 24 | 16 | 7 | 24 |
+
+Urutan migration 001 adalah `users`, `pelanggan`, `kendaraan`, `sparepart`, `jasa`, `transaksi`, `transaksi_detail`, `persediaan`, `jadwal_servis`, `pembayaran`, `pengeluaran`, `riwayat_pengingat`, `riwayat_harga`, `batch_stok`, dan `alokasi_stok`. Relasi mandiri `alokasi_stok.id_alokasi_asal` dibuat bersama tabel. Migration 002 membuat tabel teknis setelah FK induknya tersedia, lalu mengganti `ck_transaksi_identitas` dalam satu `ALTER TABLE`. Runner mengenali definisi awal dan revisi yang disetujui sebelum menjalankan DDL tertunda. Mode `--verify` mensyaratkan definisi akhir seluruh tabel.
 
 ## Kamus tabel
 
@@ -26,6 +32,21 @@ Setiap tabel memakai PK integer auto-increment. Nama kolom mengikuti PRD.
 | `batch_stok` | `id_batch` | `id_persediaan`, `tanggal_masuk`, `jumlah_awal`, `jumlah_sisa`, `harga_modal` |
 | `alokasi_stok` | `id_alokasi` | `id_batch`, `id_persediaan`, `id_alokasi_asal`, `jumlah`, `harga_modal`, `subtotal_hpp` |
 
+### Tabel teknis `idempotency_keys`
+
+| Atribut | Tipe | Alasan |
+|---|---|---|
+| `id` | `BIGINT UNSIGNED` PK auto-increment | Identitas internal untuk mengikat hasil ke satu baris. |
+| `key_hash` | `BINARY(32)` UNIQUE | SHA-256 dari kunci acak 256 bit yang diterima klien. Pencarian biner mencegah perbandingan berbasis kolasi dan database menyimpan hash. |
+| `operation` | `VARCHAR(40)` ASCII `ascii_bin` | Nama operasi membatasi ruang lingkup kunci dan peka terhadap karakter persis. |
+| `id_user` | `INT` FK ke `users`, indeks | Mengikat kunci ke administrator penerbit dan memudahkan penelusuran. |
+| `fingerprint` | `BINARY(32)` nullable | SHA-256 dari masukan bisnis tervalidasi dan dinormalisasi, diisi saat perubahan berhasil. |
+| `id_transaksi` | `INT` nullable FK ke `transaksi`, indeks | Referensi transaksi dan perlindungan retensi hasil selama induknya tersimpan. |
+| `result` | `JSON` nullable | Tanda terima minimal yang berisi referensi seperti ID detail, ID mutasi, nomor nota atau waktu selesai. |
+| `created_at` | `DATETIME` | Waktu penerbitan kunci berdasarkan sesi MySQL WIB. |
+
+Kedua FK menggunakan `ON DELETE RESTRICT`. `ck_idempotency_result` mengharuskan sidik, referensi transaksi dan hasil terisi bersama, atau kosong bersama saat kunci baru diterbitkan. Seluruh penulisan hasil menggunakan transaksi bisnis yang sama. Payload mentah, rahasia sesi dan token CSRF berada di luar tabel ini. Phase 07.1 mempertahankan pasangan kunci dan transaksi tanpa penghapusan otomatis.
+
 ## Relasi
 
 Relasi N:1 wajib kecuali ditandai opsional. `0..1` menunjukkan maksimum satu baris anak per baris induk.
@@ -34,7 +55,7 @@ Relasi N:1 wajib kecuali ditandai opsional. `0..1` menunjukkan maksimum satu bar
 |---|---|---|
 | `kendaraan.id_pelanggan` | `pelanggan.id_pelanggan` | Pemilik saat ini |
 | `transaksi.id_user` | `users.id_user` | N:1 |
-| `transaksi.id_pelanggan` | `pelanggan.id_pelanggan` | Opsional secara skema, wajib untuk servis dan retail belum lunas |
+| `transaksi.id_pelanggan` | `pelanggan.id_pelanggan` | Wajib untuk servis. Retail anonim boleh berstatus Proses Belum Bayar atau Lunas. Retail anonim Selesai wajib Lunas dan aplikasi memeriksa bukti pelunasan aktual. |
 | `transaksi.id_kendaraan` | `kendaraan.id_kendaraan` | Opsional secara skema, wajib untuk servis dan kosong untuk retail |
 | `transaksi_detail.id_transaksi` | `transaksi.id_transaksi` | N:1 |
 | `transaksi_detail.id_sparepart` | `sparepart.id_sparepart` | Opsional, sesuai tipe item |
@@ -108,11 +129,11 @@ Invariant lintas tabel memerlukan transaksi database dan validasi service layer 
 |---|---|
 | D01 — Pemakaian stok | Kunci transaksi dan SKU, periksa qty neto yang sudah dialokasikan, lalu kunci dan ambil batch tersedia tertua menurut `tanggal_masuk, id_batch`. Simpan mutasi, alokasi, perbarui sisa batch, saldo master, HPP detail dan status dalam satu transaksi. Stok masuk membuat batch dan qty neto alokasi harus cocok dengan mutasi, SKU dan detail. Pengulangan request wajib menghitung kembali sisa qty setelah lock diperoleh. |
 | D02 — Pembatalan dan refund | Kunci transaksi dan alokasi asal. Validasi transisi, qty kumulatif yang dapat kembali, batch/SKU/modal asal, dan batas pembayaran/refund neto. Pisahkan dana ditahan, biaya pembatalan, dan arus kas refund. |
-| D03 — Servis/retail | Validasi pemilik dan item sesuai jenis, minimal satu item, jumlah detail sesuai subtotal, dan status pembayaran sesuai pembayaran tercatat. Retail anonim lunas menyimpan header, item dan pelunasan secara atomik. |
+| D03 — Servis/retail | Validasi pemilik dan item sesuai jenis, minimal satu item, jumlah detail sesuai subtotal, dan status pembayaran sesuai pembayaran tercatat. Phase 07.1 menyimpan retail anonim sebagai Proses. Penyelesaian retail anonim bernilai positif memerlukan total neto tepat dan status Lunas. |
 | D04–D05 — Jadwal dan pemilik | Jadwal berasal dari servis selesai. Kunci kendaraan untuk memastikan hanya satu jadwal aktif, pertahankan jadwal saat servis baru tanpa interval, dan nonaktifkan jadwal lama saat transfer pemilik. Pertahankan snapshot transaksi. |
 | D06 — Waktu dan nominal | Simpan `DATETIME` dalam WIB, hitung akhir bulan jadwal dan cutoff historis, lalu bulatkan nominal ke rupiah utuh dengan aritmetika integer/decimal. |
 | D07–D08 — Persediaan dan laporan | Rekonsiliasi saldo per batch dan HPP dengan mutasinya. Gunakan sumber pembelian untuk kas keluar stok dan pisahkan biaya operasional, persediaan nonpenjualan, pembatalan, serta posisi historis menurut waktu kejadian. |
 
 ## Dampak pada ERD dan laporan KP
 
-File DBML yang dirujuk sebagai Gambar 4.14 dalam PRD belum tersedia. Phase 02 memakai baseline tekstual untuk menetapkan tipe fisik dan nullability, lalu memvalidasi DBML terhadap metadata server. Gunakan DBML sebagai sumber gambar ERD BAB IV dan SQL migrasi sebagai acuan tabel fisik. Kemukakan `persediaan.sumber_mutasi` dan `persediaan.metode_pembayaran` sebagai dua atribut yang sudah disetujui pada PRD v1.1. Angka FIFO dan hasil uji berasal dari fixture, sehingga keterangannya dalam laporan KP mengikuti lingkup pengujian database. [PRD v1.1](PRD.md) · [DBML](../database/schema.dbml) · [Hasil pengujian](TESTING.md)
+Gunakan DBML untuk ERD fisik BAB IV dan migrasi untuk struktur tabel. Pertahankan 15 entitas dan 22 relasi bisnis pada uraian ERD konseptual. Tambahkan `idempotency_keys` serta dua FK pada diagram implementasi dan kamus tabel fisik. Cantumkan revisi CHECK pada uraian transaksi retail dan sertakan bukti upgrade serta rollback di bagian pengujian. Angka FIFO berasal dari fixture dummy. [PRD v1.2](PRD.md) · [DBML](../database/schema.dbml) · [Hasil pengujian](TESTING.md)

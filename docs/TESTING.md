@@ -866,6 +866,42 @@ node storage/ui-testing/shell-alignment.mjs
 
 Jalankan runner dummy bergantian agar pembandingan jumlah baris akurat. Perintah smoke Laragon mengikuti README dan memakai URL privat pada vhost aplikasi serta prefiks proyek pada `localhost` kedua port. Cakupan uji HTTP Phase 06 melalui server PHP loopback dengan profil test. Audit konsistensi snapshot tidak dapat membuktikan bahwa beberapa nilai historis tidak pernah diubah bersama. Tes POS produksi, pembayaran, pembatalan, dan cetak nota masih tercatat untuk phase berikutnya. [Kontrak FIFO dan keputusan operasional](DECISIONS.md#phase-064--integrasi-dan-audit-persediaan)
 
+## Phase 07.1 — Transaction Engine
+
+Verifikasi 11 Desember 2026 WIB memakai Windows/Laragon, PHP 8.3.37 NTS dan MySQL 8.0.30. Fixture bisnis memakai `total_motor_service_2_test`. Runner transaksi melaporkan 24 kelompok uji service dan 8 kelompok uji HTTP lulus. Fixture database melaporkan 49 PASS. Lima uji DDL lulus pada dua skema scratch acak dengan guard `APP_ENV=test`.
+
+| Skenario | Hasil aktual | Status |
+|---|---|---|
+| Migration 001 → 002 | Skema test dan skema lokal menerima satu tabel baru serta satu revisi CHECK. Instalasi kosong, upgrade dari baseline 15 tabel, pemulihan saat 002 parsial, pengulangan dan `--verify` lulus. Drift `users.username VARCHAR(51)` pada scratch menghentikan DDL lanjutan. Baris bisnis sentinel dan checksum 15 tabel bisnis bertahan. | PASS |
+| Metadata fisik | `SHOW CREATE TABLE` dari skema lokal dan test cocok dengan hasil urutan migrasi. `@dbml/core` memvalidasi nama/tipe kolom, enum, nullability, default, indeks, CHECK, dan FK terhadap metadata MySQL. Aktual 16 tabel, 130 atribut, 24 FK, 38 indeks sekunder dan 24 CHECK aktif. Tabel bisnis tetap 15/122/22, tabel teknis 1/8/2. | PASS |
+| Pembuatan dan nominal | Servis jasa, barang dan campuran lulus. Retail pelanggan dan anonim Proses lulus. Input kosong, qty tidak sah, master hilang/nonaktif, kendaraan milik pelanggan lain, retail jasa dan manipulasi uang diuji. Rp210.000 menjadi Rp200.000 setelah diskon nominal dan Rp189.000 setelah diskon 10%. Diskon nominal Rp0,50 menjadi Rp1. Uji mencakup 100%, harga nol, harga historis Rp105,51, batas subtotal dan overflow. Sebanyak 250 kombinasi subtotal dan persentase desimal cocok dengan `ROUND` MySQL. | PASS |
+| Snapshot dan penguncian | Harga oli lama Rp80.000 dan baris baru Rp90.000 tampil bersamaan. Konflik harga stale memberi 409 dengan harga terbaru. Nama master, nomor polisi dan perpindahan pemilik tidak menimpa snapshot yang sudah disimpan. Edit bebas hanya tersedia sebelum alokasi atau pembayaran dan saat status Proses. | PASS |
+| FIFO dan koreksi | Proses mempertahankan 7 unit senilai Rp400.000. Pemakaian 2 unit meninggalkan 5 unit, HPP Rp100.000. Completion mengalokasikan 1 unit tersisa dengan HPP kumulatif Rp160.000, stok akhir 4 senilai Rp240.000. Estimasi basi, stok kurang, alokasi berlebih dan kegagalan SKU kedua ditolak. Retur dengan dua alokasi asal, koreksi HPP neto, serta pemeriksaan histori lulus. | PASS |
+| Penyelesaian dan pembayaran | Selesai mencatat tanggal WIB dan menjaga status pembayaran terpisah. Retail anonim tanpa pelunasan ditolak sebelum pemakaian dan completion. Fixture retail anonim dengan pembayaran aktual positif tepat dapat selesai. Total Rp0 Lunas tanpa baris pembayaran. Serah retail anonim Rp0 ditahan sesuai keputusan pengguna. | PASS |
+| Replay persisten | Dua proses dan sesi berbeda dengan satu kunci menghasilkan satu transaksi. Isi lain dan admin lain atau dicabut ditolak. Tanda terima tetap tersedia setelah commit teramati, koneksi HTTP diputus sebelum respons, proses server dihentikan dan admin masuk di proses baru. Replay pemakaian, koreksi, completion, dan kunci baru sebagai operasi baru diuji. | PASS |
+| Konkurensi dan rollback | Dua pembuatan paralel menerima nota unik. Edit dan completion dengan versi yang bersaing menghasilkan satu perubahan. Pengeluaran manual dan transaksi atau dua transaksi pada stok terbatas hanya mengurangi saldo sekali. Pengubahan harga, penonaktifan pelanggan/kendaraan/SKU dan penghapusan jasa memerlukan pemeriksaan sesudah kunci master tersedia. Lock timeout habis memberi 409 dan kunci dapat dipakai ulang. Deadlock MySQL 1213 mengulang callback. Kegagalan SKU kedua dan exception sebelum commit mengembalikan saldo, HPP, status dan hasil kunci. | PASS |
+| Kontrak HTTP | Otorisasi, CSRF, metode, JSON bermasalah, perlindungan koreksi sebagai operasi internal, pembacaan detail, filter periode/status/jenis, pencarian snapshot dan paginasi server-side lulus. | PASS |
+| Regresi Phase 01–06.4 | Delapan runner HTTP/Chrome lulus untuk autentikasi/CSRF, pelanggan, kendaraan, suku cadang, jasa, penerimaan/FIFO/retur, harga, dan integrasi/audit persediaan. Showcase, kontras, spinner dan alignment shell lulus pada Chrome 158.0.8127.108. Environment 9/9, PHP lint 153/153, `npm.cmd run check:js`, sintaks 20 skrip uji JS dan build Tailwind 4.3.2 lulus. | PASS |
+| Audit lokal dan smoke | Checksum gabungan 15 tabel bisnis sama sebelum dan sesudah penerapan migration 002. Audit inventori membaca 2 SKU, 25 unit senilai Rp650.000 dengan nol selisih. Audit nomor polisi baca-saja menunjukkan satu kandidat format lama tanpa konflik. Vhost memberi 302 pada root, 200 pada login, CSS, dan showcase, serta 401 pada API daftar dan detail tanpa sesi. Seluruh 36 akses berkas privat via vhost dan prefiks proyek localhost port 80/443 diblokir. | PASS |
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+& $tmsPhp tests/environment.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/migrations.php
+& $tmsPhp tests/database.php
+node tests/authentication.mjs --transactions
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-inventory.php
+& $tmsPhp database/audit-license-plates.php --dry-run
+Remove-Item Env:APP_ENV
+```
+
+Regresi browser mengikuti perintah Phase 06.4 dan dijalankan bergantian pada skema uji yang sama. Audit upgrade lokal membandingkan SHA-256 agregat `CHECKSUM TABLE … EXTENDED` dari 15 tabel bisnis berurutan berdasarkan nama. Uji putus respons memakai router fixture pada `cli-server` dengan `APP_ENV=test` untuk menahan respons setelah commit. Uji anonim lunas memakai ledger pembayaran fixture. Pengujian alur pencatatan pembayaran, refund, pembatalan, dan cetak nota dilakukan pada Phase 08. [Perintah regresi](#phase-064--integrasi-dan-audit-persediaan) · [Kontrak dan keputusan](DECISIONS.md#phase-071--transaction-engine)
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

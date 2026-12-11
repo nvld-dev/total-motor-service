@@ -3,10 +3,17 @@
 # Sistem Informasi Manajemen Bengkel Mobil Berbasis Web dengan Fitur Pengingat Servis Berkala melalui WhatsApp
 
 **Proyek:** Total Motor Service 2  
-**Versi:** 1.1 — baseline disetujui pengguna  
-**Tanggal:** 9 Desember 2026  
+**Versi:** 1.2 — keputusan Transaction Engine
+
+**Tanggal:** 11 Desember 2026
+
 **Penyusun:** Vijjay Novaldi (230401116), Teknik Informatika, Universitas Muhammadiyah Riau  
-**Status:** D01–D08 dan dua atribut persediaan disetujui pengguna; D09 validasi database dan D10 identitas lengkap masih terbuka. Bukan bukti pengujian.
+**Status:** D01–D08, dua atribut persediaan, D11–D13, dan klarifikasi retail anonim Phase 07.1 telah disetujui. D09 validasi database dan D10 identitas lengkap mengikuti phase terkait. Bukti uji tersedia di [TESTING](TESTING.md).
+
+| Versi | Tanggal | Perubahan |
+|---|---|---|
+| 1.1 | 9 Desember 2026 | Baseline bisnis dan atribut persediaan yang disetujui. |
+| 1.2 | 11 Desember 2026 | Idempotensi persisten, koreksi pemakaian, waktu penguncian snapshot, dan klarifikasi retail anonim untuk Phase 07.1. |
 
 ## 1. Ringkasan produk
 
@@ -105,11 +112,13 @@ Penjualan 3 unit menghasilkan omzet Rp240.000, HPP Rp160.000 (2×50.000 + 1×60.
 
 ### 5.3 Transaksi servis dan retail
 
-- Servis: pelanggan dan kendaraan wajib, minimal satu jasa dan/atau sparepart. Retail: sparepart saja, kendaraan null. Pelanggan retail opsional jika lunas dan wajib jika belum lunas. Retail selesai saat barang diserahkan, walaupun belum lunas.
+- Servis mewajibkan pelanggan, kendaraan, dan minimal satu jasa dan/atau sparepart. Retail hanya memuat sparepart dan tidak memakai kendaraan. Retail dapat disimpan sebagai Proses tanpa pelanggan sebelum barang diserahkan. Identitas pelanggan wajib pada penyerahan retail yang belum lunas. Retail anonim bernilai positif memerlukan bukti pelunasan aktual saat serah barang. Retail anonim Rp0 tetap menunggu keputusan serah barang Phase 08. Perhitungan status Lunas otomatis pada Rp0 mengikuti §5.4 dan tidak menghasilkan baris pembayaran.
 - Subtotal = jumlah qty × harga snapshot; diskon nominal atau persen (0–100%); diskon aktual tidak melebihi subtotal. Total = subtotal − diskon. Gunakan DECIMAL, bukan float uang; Nominal harga, pembayaran dan diskon aktual dibulatkan half-up ke rupiah utuh; persen diskon maksimal dua desimal. Gunakan aritmetika integer/decimal, bukan float.
 - Status transaksi berbeda dari status pembayaran. Servis dapat selesai meskipun belum lunas. Tidak boleh mengubah transaksi selesai menjadi proses atau batal dalam cakupan saat ini.
 - Alur stok yang digunakan pada rancangan terbaru: transaksi proses belum menggunakan barang tidak mengurangi stok; admin mencatat penggunaan barang sebenarnya; saat selesai alokasikan hanya qty yang belum dicatat. Retail barang diserahkan memicu stok keluar. Tidak ada reservasi. Item proses hanya boleh diedit sebelum terdapat pembayaran atau alokasi stok; setelah itu perubahan bebas dikunci. Penyelesaian merupakan konfirmasi penggunaan/penyerahan seluruh item tersisa.
 - Tidak ada pengurangan stok dua kali saat penyelesaian. Validasi stok kembali di server saat alokasi/selesai, bukan hanya saat form dibuka.
+- Nama dan harga item diambil saat detail pertama kali berhasil disimpan. Perubahan kuantitas mempertahankan harga snapshot baris tersebut. Penambahan item baru memakai harga master yang dikonfirmasi pada saat penyimpanan.
+- Koreksi setelah pemakaian memakai alokasi FIFO tambahan atau pengembalian barang yang layak ke alokasi dan batch asal yang disebutkan. Histori mutasi dan alokasi dipertahankan. Penyelesaian selisih pembayaran dan refund mengikuti Phase 08.
 - Selesaikan transaksi, stok/HPP dan jadwal terkait dalam transaksi database yang sesuai. Simpan tanggal selesai. Nota berdasarkan data tersimpan, bukan input klien yang belum disahkan.
 
 ### 5.4 Pembayaran
@@ -223,6 +232,7 @@ Baseline mengikuti DBML ERD Gambar 4.14 yang disusun dalam diskusi. 15 tabel, 12
 - total_hpp detail = jumlah HPP alokasi keluar dikurangi HPP pengembalian; satu item dapat memakai beberapa batch. Untuk jasa, total_hpp 0 pada skema saat ini.
 - Satu jadwal aktif per kendaraan dijamin dengan transaksi/penguncian kendaraan; UNIQUE transaksi saja tidak cukup. Nomor nota unik dan aman terhadap request bersamaan.
 - Kunci baris transaksi saat pembayaran/refund/penyelesaian; cegah request ganda dengan strategi idempotensi yang diuji. Perubahan status, pembayaran, stok dan jadwal terkait tidak boleh meninggalkan data parsial.
+- Untuk operasi Transaction Engine, simpan sidik permintaan dan referensi hasil pada satu tabel teknis `idempotency_keys` dalam transaksi database yang sama dengan perubahan bisnis. Kunci terikat operasi dan administrator, berlaku lintas sesi, dan dipertahankan selama transaksi terkait disimpan. Permintaan dengan kunci yang sama dan isi berbeda ditolak. Baseline tetap memuat 15 tabel bisnis.
 - Validasi skema dan simulasi sebelum mengunci migrasi SQL. Jika invariant tidak dapat dijamin dengan baseline, ajukan perubahan secara eksplisit sebelum coding modul terkait.
 
 ## 7. Kebutuhan nonfungsional
@@ -315,7 +325,7 @@ Semua berikut adalah rencana uji, belum hasil pengujian. Gunakan data dummy, jal
 | U29 | Preview dan cetak 58 mm | Item, status, total dan sisa tagihan terbaca, tanpa HPP. |
 | U30 | Backup dan restore data uji | Data dan relasi pulih konsisten. |
 
-## 11. Register keputusan v1.1
+## 11. Register keputusan v1.2
 
 Persetujuan pengguna: 9 Desember 2026, setelah usulan finalisasi D01–D08 dan tambahan atribut persediaan.
 
@@ -331,6 +341,9 @@ Persetujuan pengguna: 9 Desember 2026, setelah usulan finalisasi D01–D08 dan t
 | D08 | Laba sederhana, biaya operasional/nonpenjualan/pembatalan terpisah, tanpa tutup buku. | Disetujui |
 | D09 | Validasi migrasi, constraints, locking, histori pada database target. | Belum diuji — Phase 02 dan modul terkait |
 | D10 | Alamat lengkap, telepon, identitas resmi nota dan praktik aktual bengkel. | Belum terverifikasi — sebelum deployment |
+| D11 | Satu tabel teknis untuk idempotensi persisten. | Disetujui — Phase 07.1 |
+| D12 | Koreksi dengan alokasi tambahan atau pengembalian ke batch asal dan histori utuh. | Disetujui — Phase 07.1 |
+| D13 | Snapshot harga dikunci saat detail item pertama kali berhasil disimpan. | Disetujui — Phase 07.1 |
 
 ## 12. Definition of Done dan pengendalian perubahan
 

@@ -1,0 +1,284 @@
+<?php
+declare(strict_types=1);
+
+use App\Helpers\Database;
+use App\Repositories\InventoryRepository;
+use App\Services\InventoryProblem;
+use App\Services\InventoryService;
+use App\Services\PersistentIdempotencyService;
+use App\Services\TransactionProblem;
+use App\Services\TransactionService;
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+final class FailingTransactionStatement extends PDOStatement
+{
+    protected function __construct()
+    {
+    }
+
+    public function execute(?array $params = null): bool
+    {
+        if (str_starts_with($this->queryString, 'INSERT INTO transaksi_detail')) {
+            throw new PDOException('Kegagalan INSERT detail fixture.');
+        }
+        return parent::execute($params);
+    }
+}
+
+function expectTransaction(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+    echo '[PASS] ' . $message . PHP_EOL;
+}
+
+function transactionRejects(int $status, Closure $operation): bool
+{
+    try {
+        $operation();
+    } catch (TransactionProblem | InventoryProblem $error) {
+        if ($error->status === $status) {
+            return true;
+        }
+        throw new RuntimeException("Status {$error->status} berbeda dari {$status}: {$error->getMessage()}");
+    }
+    throw new RuntimeException("Operasi semestinya gagal dengan status {$status}.");
+}
+
+final class TransactionFixture
+{
+    public readonly int $user;
+    public readonly int $other;
+    private readonly string $prefix;
+
+    public function __construct(public readonly PDO $pdo, private readonly string $tag)
+    {
+        $this->prefix = 'TRX-' . $tag . '-';
+        $this->user = (int) $this->query('SELECT id_user FROM users WHERE username = ?', ["auth-{$tag}-active"])->fetchColumn();
+        $this->other = (int) $this->query('SELECT id_user FROM users WHERE username = ?', ["auth-{$tag}-revoke"])->fetchColumn();
+        if (!$this->user || !$this->other) {
+            throw new RuntimeException('Administrator fixture tidak tersedia.');
+        }
+    }
+
+    public function setup(): array
+    {
+        $customer = $this->customer('Pelanggan');
+        $otherCustomer = $this->customer('Pemilik Lain');
+        $inactiveCustomer = $this->customer('Nonaktif', false);
+        $vehicle = $this->vehicle($customer, 'A');
+        $inactiveVehicle = $this->vehicle($customer, 'B', false);
+        $labor = $this->labor('Ganti Oli', '50000.00');
+        $zero = $this->labor('Gratis', '0.00');
+        $odd = $this->labor('Desimal', '105.51');
+        $large = $this->labor('Kapasitas', '9999999999999.99');
+        $inactiveLabor = $this->labor('Nonaktif', '1.00', false);
+        $oil = $this->part('OIL', 80000, [2 => 50000, 5 => 60000]);
+        $small = $this->part('SMALL', 1000, [1 => 100]);
+        $inactivePart = $this->part('INACTIVE', 1000, [], false);
+        return compact('customer', 'otherCustomer', 'inactiveCustomer', 'vehicle', 'inactiveVehicle', 'labor', 'zero', 'odd',
+            'large', 'inactiveLabor', 'oil', 'small', 'inactivePart') + ['user' => $this->user, 'other' => $this->other];
+    }
+
+    public function cleanup(): void
+    {
+        $this->pdo->beginTransaction();
+        $this->query('DELETE FROM idempotency_keys WHERE id_user IN (?, ?)', [$this->user, $this->other]);
+        $this->query('DELETE p FROM pembayaran p JOIN transaksi t USING (id_transaksi) WHERE t.id_user IN (?, ?)', [$this->user, $this->other]);
+        foreach (['IS NOT NULL', 'IS NULL'] as $condition) {
+            $this->query("DELETE a FROM alokasi_stok a JOIN persediaan p USING (id_persediaan)
+                JOIN sparepart s USING (id_sparepart) WHERE s.kode_sparepart LIKE ? AND a.id_alokasi_asal {$condition}", [$this->prefix . '%']);
+        }
+        foreach (['batch_stok', 'riwayat_harga'] as $table) {
+            $join = $table === 'batch_stok' ? 'JOIN persediaan p USING (id_persediaan)' : '';
+            $this->query("DELETE child FROM {$table} child {$join} JOIN sparepart s USING (id_sparepart) WHERE s.kode_sparepart LIKE ?",
+                [$this->prefix . '%']);
+        }
+        $this->query('DELETE p FROM persediaan p JOIN sparepart s USING (id_sparepart) WHERE s.kode_sparepart LIKE ?', [$this->prefix . '%']);
+        $this->query('DELETE d FROM transaksi_detail d JOIN transaksi t USING (id_transaksi) WHERE t.id_user IN (?, ?)', [$this->user, $this->other]);
+        $this->query('DELETE FROM transaksi WHERE id_user IN (?, ?)', [$this->user, $this->other]);
+        $this->query('DELETE FROM sparepart WHERE kode_sparepart LIKE ?', [$this->prefix . '%']);
+        $this->query('DELETE FROM jasa WHERE nama_jasa LIKE ?', [$this->prefix . '%']);
+        $this->query('DELETE v FROM kendaraan v JOIN pelanggan p USING (id_pelanggan) WHERE p.nama_pelanggan LIKE ?', [$this->prefix . '%']);
+        $this->query('DELETE FROM pelanggan WHERE nama_pelanggan LIKE ?', [$this->prefix . '%']);
+        $this->pdo->commit();
+    }
+
+    public function stock(int $id): array
+    {
+        return $this->query("SELECT s.stok, COALESCE(SUM(b.jumlah_sisa * b.harga_modal), 0.00) AS nilai,
+            (SELECT COUNT(*) FROM persediaan WHERE id_sparepart = s.id_sparepart AND jenis = 'keluar') AS keluar
+            FROM sparepart s LEFT JOIN persediaan p USING (id_sparepart) LEFT JOIN batch_stok b USING (id_persediaan)
+            WHERE s.id_sparepart = ? AND s.kode_sparepart LIKE ? GROUP BY s.id_sparepart", [$id, $this->prefix . '%'])->fetch();
+    }
+
+    public function pay(int $id, string $amount): void
+    {
+        $this->query("INSERT INTO pembayaran (id_transaksi, id_user, jenis, tanggal, metode, jumlah)
+            SELECT id_transaksi, id_user, 'pembayaran', NOW(), 'transfer', ? FROM transaksi WHERE id_transaksi = ? AND id_user = ?",
+            [$amount, $id, $this->user]);
+        $this->query("UPDATE transaksi SET status_pembayaran = IF(total = ?, 'lunas', 'sebagian') WHERE id_transaksi = ? AND id_user = ?",
+            [$amount, $id, $this->user]);
+    }
+
+    public function keySaved(string $key): int
+    {
+        return (int) $this->query('SELECT id_transaksi IS NOT NULL FROM idempotency_keys WHERE key_hash = ?', [hash('sha256', $key, true)])->fetchColumn();
+    }
+
+    public function guard(string $action, int $id): void
+    {
+        $this->pdo->beginTransaction();
+        switch ($action) {
+            case 'price':
+                $this->query('UPDATE sparepart SET harga_jual = harga_jual + 1000 WHERE id_sparepart = ? AND kode_sparepart LIKE ?', [$id, $this->prefix . '%']);
+                break;
+            case 'part':
+                $this->query('UPDATE sparepart SET is_active = 0 WHERE id_sparepart = ? AND kode_sparepart LIKE ?', [$id, $this->prefix . '%']);
+                break;
+            case 'customer':
+                $this->query('UPDATE pelanggan SET is_active = 0 WHERE id_pelanggan = ? AND nama_pelanggan LIKE ?', [$id, $this->prefix . '%']);
+                break;
+            case 'vehicle':
+                $this->query('UPDATE kendaraan v JOIN pelanggan p USING (id_pelanggan) SET v.is_active = 0
+                    WHERE id_kendaraan = ? AND nama_pelanggan LIKE ?', [$id, $this->prefix . '%']);
+                break;
+            case 'delete-labor':
+                $this->query('DELETE FROM jasa WHERE id_jasa = ? AND nama_jasa LIKE ?', [$id, $this->prefix . '%']);
+                break;
+            case 'lock':
+                $this->query('SELECT id_sparepart FROM sparepart WHERE id_sparepart = ? AND kode_sparepart LIKE ? FOR UPDATE', [$id, $this->prefix . '%']);
+                break;
+            default:
+                throw new RuntimeException('Aksi kunci fixture tidak valid.');
+        }
+        echo "LOCKED\n";
+        fflush(STDOUT);
+        if (trim((string) fgets(STDIN)) === 'commit') {
+            $this->pdo->commit();
+        } else {
+            $this->pdo->rollBack();
+        }
+    }
+
+    public function part(string $suffix, int $price, array $batches = [], bool $active = true): int
+    {
+        $this->query('INSERT INTO sparepart (kode_sparepart, nama_sparepart, harga_beli, harga_jual, stok, satuan, is_active)
+            VALUES (?, ?, 0, ?, 0, ?, ?)', [$this->prefix . $suffix, $this->prefix . $suffix, $price, 'unit', (int) $active]);
+        $id = (int) $this->pdo->lastInsertId();
+        $inventory = new InventoryService($this->pdo, new InventoryRepository($this->pdo));
+        $source = 'stok_awal';
+        foreach ($batches as $qty => $cost) {
+            $receipt = $inventory->validateReceipt(['id_sparepart' => $id, 'sumber_mutasi' => $source, 'jumlah' => $qty,
+                'harga_beli' => $cost, 'tanggal' => '2025-04-01T08:00', 'metode_pembayaran' => $source === 'pembelian' ? 'transfer' : '']);
+            $inventory->receive($receipt, $this->user, null, static function (): void {});
+            $source = 'pembelian';
+        }
+        return $id;
+    }
+
+    public function query(string $sql, array $parameters = []): PDOStatement
+    {
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($parameters);
+        return $statement;
+    }
+
+    private function customer(string $name, bool $active = true): int
+    {
+        $this->query('INSERT INTO pelanggan (nama_pelanggan, no_whatsapp, is_active) VALUES (?, ?, ?)',
+            [$this->prefix . $name, '620000000001', (int) $active]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    private function vehicle(int $customer, string $suffix, bool $active = true): int
+    {
+        $this->query('INSERT INTO kendaraan (id_pelanggan, no_polisi, merek, model, is_active) VALUES (?, ?, ?, ?, ?)',
+            [$customer, 'D' . substr($this->tag, 0, 12) . $suffix, 'Dummy', 'A', (int) $active]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    private function labor(string $name, string $price, bool $active = true): int
+    {
+        $this->query('INSERT INTO jasa (nama_jasa, harga, is_active) VALUES (?, ?, ?)', [$this->prefix . $name, $price, (int) $active]);
+        return (int) $this->pdo->lastInsertId();
+    }
+}
+
+$config = require dirname(__DIR__) . '/app/bootstrap.php';
+[$operation, $tag] = array_slice($argv, 1, 2) + ['', ''];
+if ($config['environment'] !== 'test' || !preg_match('/\A[a-f0-9]{24}\z/', $tag)) {
+    throw new RuntimeException('Fixture transaksi memerlukan APP_ENV=test dan tag acak.');
+}
+$db = Database::connect(Database::settingsForLocalTools('test'));
+$fixture = new TransactionFixture($db, $tag);
+
+try {
+    $output = match ($operation) {
+        'setup' => $fixture->setup(),
+        'cleanup' => $fixture->cleanup(),
+        'stock' => $fixture->stock((int) $argv[3]),
+        'pay' => $fixture->pay((int) $argv[3], $argv[4]),
+        'key' => $fixture->keySaved(trim((string) fgets(STDIN))),
+        'guard' => $fixture->guard($argv[3], (int) $argv[4]),
+        'timeout' => (static function () use ($db, $fixture): int {
+            $db->exec('SET SESSION innodb_lock_wait_timeout = 1');
+            $input = json_decode((string) fgets(STDIN), true, 32, JSON_THROW_ON_ERROR);
+            try {
+                (new TransactionService($db))->create($fixture->user, $input['key'], $input['payload']);
+                return 201;
+            } catch (TransactionProblem $error) {
+                return $error->status;
+            }
+        })(),
+        'deadlock-peer' => (static function () use ($db, $fixture, $tag): int {
+            [$first, $second, $extra] = json_decode((string) fgets(STDIN), true, 32, JSON_THROW_ON_ERROR);
+            $db->beginTransaction();
+            $prefix = 'TRX-' . $tag . '-%';
+            $fixture->query('UPDATE sparepart SET nama_sparepart = CONCAT(nama_sparepart, ?) WHERE id_sparepart IN (?, ?) AND kode_sparepart LIKE ?',
+                [' Fixture', $first, $extra, $prefix]);
+            $fixture->query('UPDATE jasa SET is_active = 1 - is_active WHERE nama_jasa LIKE ?', [$prefix]);
+            $fixture->query('UPDATE pelanggan SET is_active = 1 - is_active WHERE nama_pelanggan LIKE ?', [$prefix]);
+            echo "LOCKED\n";
+            fflush(STDOUT);
+            fgets(STDIN);
+            $fixture->query('SELECT id_sparepart FROM sparepart WHERE id_sparepart = ? FOR UPDATE', [$second]);
+            $db->rollBack();
+            return 0;
+        })(),
+        'deadlock-operation' => (static function () use ($db, $fixture): int {
+            [$first, $second, $reference] = json_decode((string) fgets(STDIN), true, 32, JSON_THROW_ON_ERROR);
+            $keys = new PersistentIdempotencyService($db);
+            $key = $keys->issue('fixture.deadlock', $fixture->user);
+            $attempts = 0;
+            $keys->execute('fixture.deadlock', $fixture->user, $key, [$first, $second],
+                static function () use ($fixture, $first, $second, $reference, &$attempts): array {
+                    $fixture->query('SELECT id_sparepart FROM sparepart WHERE id_sparepart = ? FOR UPDATE', [$first]);
+                    if (++$attempts === 1) {
+                        echo "LOCKED\n";
+                        fflush(STDOUT);
+                        fgets(STDIN);
+                    }
+                    $fixture->query('SELECT id_sparepart FROM sparepart WHERE id_sparepart = ? FOR UPDATE', [$second]);
+                    return ['id_transaksi' => $reference, 'hasil' => []];
+                });
+            return $attempts;
+        })(),
+        'suite' => require __DIR__ . '/transaction-cases.php',
+        default => throw new RuntimeException('Operasi fixture tidak valid.'),
+    };
+    if ($output !== null) {
+        echo json_encode($output, JSON_THROW_ON_ERROR);
+    }
+} catch (Throwable $error) {
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
+    fwrite(STDERR, $error->getMessage() . PHP_EOL . $error->getFile() . ':' . $error->getLine() . PHP_EOL);
+    exit(1);
+}

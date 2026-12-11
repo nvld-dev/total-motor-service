@@ -1,0 +1,109 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Helpers\Database;
+use App\Helpers\WebResponse;
+use App\Services\InventoryProblem;
+use App\Services\Session;
+use App\Services\TransactionInput;
+use App\Services\TransactionProblem;
+use App\Services\TransactionService;
+use Closure;
+use JsonException;
+
+final class TransactionController
+{
+    public function __construct(private readonly string $environment, private readonly Session $session)
+    {
+    }
+
+    public function index(): void
+    {
+        $this->respond(static function (TransactionService $service): array {
+            $filters = $_GET;
+            unset($filters['q']);
+            return $service->page($filters);
+        });
+    }
+
+    public function search(): void
+    {
+        $this->respond(fn (TransactionService $service): array => $service->page($this->body()));
+    }
+
+    public function detail(): void
+    {
+        $this->respond(static fn (TransactionService $service): array => $service->detail(
+            TransactionInput::positiveInt($_GET['id_transaksi'] ?? null, 'id_transaksi')));
+    }
+
+    public function quote(): void
+    {
+        $this->respond(static fn (TransactionService $service): array => $service->quote($_GET));
+    }
+
+    public function issueKey(array $account): void
+    {
+        $this->respond(function (TransactionService $service) use ($account): array {
+            $operation = TransactionInput::choice($this->body()['operasi'] ?? null, TransactionService::HTTP_OPERATIONS, 'operasi');
+            return ['kunci' => $service->issueKey($operation, (int) $account['id_user'])];
+        }, 201);
+    }
+
+    public function create(array $account): void
+    {
+        $this->mutate($account, 'create', 201);
+    }
+
+    public function edit(array $account): void
+    {
+        $this->mutate($account, 'edit');
+    }
+
+    public function recordUsage(array $account): void
+    {
+        $this->mutate($account, 'recordUsage');
+    }
+
+    public function complete(array $account): void
+    {
+        $this->mutate($account, 'complete');
+    }
+
+    private function mutate(array $account, string $method, int $status = 200): void
+    {
+        $this->respond(fn (TransactionService $service): array => $service->$method((int) $account['id_user'],
+            $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? null, $this->body()), $status);
+    }
+
+    private function respond(Closure $operation, int $status = 200): void
+    {
+        $this->session->persistAndClose();
+        try {
+            $service = new TransactionService(Database::connect(Database::settings($this->environment)));
+            $result = $operation($service);
+            WebResponse::json($result, ($result['diulang'] ?? false) ? 200 : $status);
+        } catch (TransactionProblem | InventoryProblem $error) {
+            WebResponse::json(['message' => $error->getMessage(), 'errors' => $error->errors], $error->status);
+        }
+    }
+
+    private function body(): array
+    {
+        $type = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '', 2)[0]));
+        if ($type !== 'application/json') {
+            throw new TransactionProblem(415, 'Gunakan Content-Type application/json.');
+        }
+        $raw = file_get_contents('php://input');
+        try {
+            if ($raw !== false && str_starts_with(ltrim($raw), '{')) {
+                return json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
+            }
+        } catch (JsonException) {
+            // Gunakan respons yang sama untuk seluruh badan JSON yang tidak valid.
+        }
+        throw new TransactionProblem(400, 'Badan permintaan harus berupa objek JSON yang valid.');
+    }
+}

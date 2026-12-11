@@ -1,6 +1,6 @@
 # Progres proyek
 
-**Pembaruan:** 10 Desember 2026 (WIB)
+**Pembaruan:** 11 Desember 2026 (WIB)
 
 | Phase | Status aktual |
 |---|---|
@@ -19,7 +19,15 @@
 | 06.3 — Pengelolaan Harga | Daftar harga, pembaruan harga jual, riwayat beli dan jual, serta integrasi Persediaan dan Data Suku Cadang tersedia. Siap ditinjau pengguna. |
 | 06.4 — Integrasi dan audit persediaan | Skenario lintas modul, audit baca-saja, kontrak FIFO, konkurensi, rollback, dan regresi lulus. |
 | 06 — Inventory, FIFO & Pricing | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna sebelum Phase 07. |
-| 07 — Transaction & POS | Menunggu arahan pengguna dan keputusan integrasi yang tercatat. |
+| 07.1 — Transaction Engine | Engine, migration 002, dan API internal tersedia. Uji service, HTTP, konkurensi, rollback dan regresi Phase 01–06.4 lulus. Siap ditinjau pengguna. |
+| 07.2–07.3 — POS Servis dan Retail | Menunggu review Phase 07.1 dan instruksi pengguna. |
+
+## Perubahan Phase 07.1
+
+- Memulai dari checkpoint `2a403ec`. Menambahkan penyimpanan transaksi servis/retail Proses, nomor nota berbasis ID, snapshot identitas dan item, perhitungan harga/diskon, edit sebelum terkunci, pemakaian dan penyelesaian terintegrasi FIFO, kontrak koreksi internal, dan kueri transaksi baca-saja.
+- Migration 002 terpasang pada skema test dan lokal. Skema berisi 15 tabel bisnis, 122 atribut dan 22 FK bisnis, serta satu tabel teknis dengan 8 atribut dan 2 FK. CHECK identitas yang disetujui mengizinkan retail anonim Proses. Checksum gabungan 15 tabel bisnis lokal sama sebelum dan sesudah migrasi. Audit persediaan memakai agregat saja dan melaporkan nol selisih.
+- Uji engine mencakup nota dan snapshot, diskon, alokasi bertahap, retur batch asal, edit terkunci, penyelesaian, replay lintas sesi/proses, hasil commit setelah respons terputus, deadlock, lock timeout, rollback parsial yang dicegah, serta konkurensi stok dan master.
+- Pekerjaan berikutnya mengikuti review pengguna. POS Servis dan Retail memakai kontrak API Phase 07.1. Penyerahan retail anonim Rp0, aturan pembayaran dan refund untuk koreksi, pilihan alokasi asal pada UI, pembatalan dan nota berada pada phase terkait. [Kontrak API](../README.md#transaction-engine-phase-071) · [Keputusan](DECISIONS.md#phase-071--transaction-engine) · [Hasil uji](TESTING.md#phase-071--transaction-engine)
 
 ## Audit awal Phase 01
 
