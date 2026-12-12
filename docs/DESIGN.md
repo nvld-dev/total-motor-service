@@ -100,7 +100,7 @@ Gunakan `app/Views/components/kpi.php` untuk seluruh metrik, termasuk Pengingat 
 | Kartu | Target 80–90 px untuk konten standar, padding 12–16 px, radius 12 px dan border netral. Tinggi mengikuti konten terpanjang dalam kelompok. |
 | Judul | Poppins 11 px, bobot 500, uppercase, dengan token `--muted`. Judul panjang dapat membungkus sebelum ikon. |
 | Indikator | Titik 6 px sejajar dengan baris pertama judul, berjarak 7 px. Gunakan warna semantik `brand`, `success`, `warning`, `danger`, atau netral. |
-| Nilai | Poppins 28 px, bobot 500, angka tabular, dengan token `--text`. Nilai panjang dapat mengecil hingga 16 px dan membungkus agar tetap terbaca. Sertakan Rp atau simbol persen pada nilai yang relevan. |
+| Nilai | Poppins 28 px, bobot 500, angka tabular, dengan token `--text`. Gunakan `margin-left: 13px` pada `.kpi-value` agar tepi kiri angka sejajar dengan teks judul. Jarak ini mencakup titik 6 px dan celah 7 px. Nilai panjang dapat mengecil hingga 16 px dan membungkus agar tetap terbaca. Sertakan Rp atau simbol persen pada nilai yang relevan. |
 | Ikon dan tooltip | Lucide 16 px, kotak 30 × 30 px transparan dengan border netral dan radius 8 px. Kotak ikon menampilkan tooltip saat diarahkan, difokuskan lewat keyboard, atau diketuk. Escape menutup tooltip. |
 | Tema dan grid | Gunakan token `--surface`, `--border`, dan `--text` serta gap 16 px. Pertahankan satu baris pada desktop 1440 dan 1366 px saat sidebar terbuka atau ringkas. Ikuti jumlah kolom modul pada tablet dan ponsel. |
 

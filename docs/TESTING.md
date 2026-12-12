@@ -1351,6 +1351,8 @@ Verifikasi 12 Desember 2026 (WIB) dimulai dari checkpoint `1c3426e`. Chrome head
 
 Perintah matriks adalah `node tests/authentication.mjs --kpi`. Bukti visual dummy tersimpan di `storage/ui-testing/kpi-clean-compact/`. Interaksi sentuh diuji melalui emulasi Chrome. Perangkat fisik dan pembaca layar belum diuji.
 
+Penyesuaian alignment dari checkpoint `a5f20da` lulus `npm.cmd run build`, `node --check tests/kpi-browser.mjs` dan `node tests/authentication.mjs --kpi`. Chrome 158.0.8127.108 memverifikasi margin 13 px dan posisi angka sejajar teks judul pada 80 kombinasi halaman, viewport dan tema. Kartu desktop tetap satu baris dengan tinggi 89 px. Tablet dan ponsel bebas overflow. Nominal `Rp19.999.999.999.998` tetap terbaca dan muat satu baris pada desktop. Regresi menyeluruh mengikuti bukti Phase 09.3.
+
 ## Phase 09.3 — Integrasi dan pengujian
 
 Checkpoint awal `5aba896`, verifikasi 12 Desember 2026 WIB. PHP 8.3.37 NTS, Node.js 24.18.0/npm 12.0.2, MySQL 8.0.30, Tailwind 4.3.2 dan Chrome headless 158.0.8127.108. Mutasi HTTP, probe integritas dan fixture hanya memakai `total_motor_service_2_test`. Pemeriksaan metadata dan audit pengembangan membaca agregat. Patch penyesuaian KPI lokal disimpan di `storage/kpi-local-before-phase09-3.patch` sesuai arahan pengguna dan perintah `git apply --check` mengonfirmasi patch dapat dipakai kembali pada baseline.

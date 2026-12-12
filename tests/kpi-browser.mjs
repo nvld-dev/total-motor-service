@@ -130,6 +130,7 @@ async function inspect(page, { route, columns, theme, width, count, sidebar }) {
                 iconRef: icon.querySelector('use').getAttribute('href'),
                 iconFill: getComputedStyle(icon).backgroundColor, dot: rect(indicator),
                 font: getComputedStyle(value).fontFamily, size: getComputedStyle(value).fontSize,
+                marginLeft: getComputedStyle(value).marginLeft,
                 numbers: getComputedStyle(value).fontVariantNumeric, uppercase: getComputedStyle(label).textTransform,
                 background: getComputedStyle(card).backgroundColor, border: getComputedStyle(card).borderColor,
                 text: getComputedStyle(value).color, tone: indicator.dataset.tone,
@@ -157,6 +158,8 @@ async function inspect(page, { route, columns, theme, width, count, sidebar }) {
         assert.ok(card.rect.height >= 80 && (card.rect.height <= 90 || tallestContent), route + ' tinggi ' + card.rect.height);
         assert.ok(card.label.right <= card.icon.left && close(card.label.left - card.dot.right, 7)
             && Math.abs(card.label.top - card.dot.top) <= 6);
+        assert.equal(card.marginLeft, '13px');
+        assert.ok(close(card.value.left, card.label.left), route + ' nilai sejajar dengan teks judul');
         for (const box of [card.label, card.value, card.icon, card.dot]) {
             assert.ok(box.left >= card.rect.left && box.right <= card.rect.right && box.bottom <= card.rect.bottom, route + ' konten di luar kartu');
         }
