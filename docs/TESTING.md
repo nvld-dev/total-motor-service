@@ -1093,9 +1093,21 @@ Pengujian 12 Desember 2026 WIB memakai PHP 8.3.37 NTS, MySQL 8.0.30, Chrome 158.
 | `php -l`, `npm.cmd run check:js`, `node --check` dan `npm.cmd run build` | 174 file PHP lulus lint, modul UI dan kedua runner JS lulus sintaks, build Tailwind berhasil. | PASS |
 | Smoke HTTP Laragon | Root 302, login/CSS 200, keempat rute JSON baru tanpa sesi 401, dan akses langsung proyek/dokumen melalui default localhost 403. | PASS |
 | `APP_ENV=local` · `database/audit-transactions.php` dan `database/audit-inventory.php` | Baca-saja. Nol transaksi, detail, pembayaran dan jadwal. Persediaan 2 SKU, 25 unit senilai Rp650.000. Seluruh penghitung selisih nol. | PASS |
-| `APP_ENV=local` · `database/migrate.php --verify` | Pemeriksaan metadata baca-saja mengonfirmasi skema cocok hingga migration 003. Verifikasi terhadap 004 menunjukkan migration itu masih tertunda pada skema pengembangan. | Tertunda |
+| `APP_ENV=local` · `database/migrate.php --verify` | Pemeriksaan awal mengonfirmasi skema cocok hingga migration 003. Setelah finalisasi, runner memverifikasi 16 tabel sesuai migration 001–004. | PASS |
 
 Perangkat fisik dan pembaca layar belum diuji. Pengujian menyeluruh Phase 08.5 mengikuti jadwal fase tersebut. [Panduan review manual](../README.md#pembatalan-refund-dan-koreksi-phase-083)
+
+### Finalisasi migration 004 di pengembangan
+
+Finalisasi 12 Desember 2026 WIB dimulai dari checkpoint `cf483e0`. Backup privat dengan `mysqldump --single-transaction` selesai sebelum DDL. Berkas SQL berukuran 25.007 byte, memuat 16 definisi tabel dan penanda akhir dump. SHA-256 backup diverifikasi terhadap manifest di `storage/backups/`. Backup dan manifest diabaikan Git. Uji restore tidak dijalankan pada finalisasi ini.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `APP_ENV=local` · `database/migrate.php`, lalu `--verify` | Satu perubahan pada `transaksi`, nol tabel baru. Verifikasi akhir mencocokkan seluruh 16 tabel dengan migration 001–004 tanpa schema drift. `ck_transaksi_identitas` aktif dan cocok dengan migration 004. |
+| `CHECKSUM TABLE … EXTENDED` sebelum dan sesudah | Seluruh checksum per tabel untuk 15 tabel bisnis identik. SHA-256 gabungan atas peta JSON yang diurutkan berdasarkan nama tabel adalah `f287384677b3aa7396fd7025a8e5e6f4928da869c02246d7f24a3414b2c9fd5f` pada kedua pemeriksaan. |
+| Metadata MySQL | 16 tabel, 130 atribut, 24 FK, dan 24 CHECK. |
+| `database/audit-inventory.php` dan `database/audit-transactions.php` | Semua penghitung selisih nol. Persediaan 2 SKU, 25 unit senilai Rp650.000. Nol transaksi, pembayaran, detail, dan jadwal. |
+| Smoke HTTP Apache | Root 302, login/CSS/modul penyesuaian 200, keempat endpoint mutasi Phase 08.3 tanpa sesi 401, dan akses langsung proyek melalui default localhost 403. Bukti regresi Phase 08.3 tetap berlaku. |
 
 ## Rencana pengujian phase berikutnya
 
