@@ -670,6 +670,10 @@
 .transaction-panel h2,
 .transaction-recovery h2 { font-size: 16px; font-weight: 600; }
 .transaction-stack { display: grid; gap: 16px; min-width: 0; }
+.transaction-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.transaction-types .button, [data-clear-customer] { justify-self: start; }
+.transaction-scan { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+[data-scan-errors] { overflow-wrap: anywhere; }
 .transaction-recovery { margin-bottom: 16px; border-color: var(--brand); }
 .transaction-actions,
 .transaction-master-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }

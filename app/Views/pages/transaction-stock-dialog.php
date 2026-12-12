@@ -5,16 +5,19 @@ use App\Helpers\Rupiah;
 use App\Helpers\View;
 
 $mode = $completing ? 'complete' : 'usage';
-$title = $completing ? 'Selesaikan Transaksi' : 'Catat Pemakaian';
+$retail = $header['jenis'] === 'retail';
+$title = $retail ? 'Serahkan Barang' : ($completing ? 'Selesaikan Transaksi' : 'Catat Pemakaian');
 $form = 'transaction-' . $mode . '-form';
 ob_start();
 ?>
-<form id="<?= View::e($form) ?>" class="transaction-stock-form" data-stock-operation="<?= View::e($mode) ?>" novalidate>
+<form id="<?= View::e($form) ?>" class="transaction-stock-form" data-stock-operation="<?= View::e($mode) ?>" <?= $retail ? 'data-retail' : '' ?> novalidate>
     <fieldset data-operation-fields>
         <p><strong><?= View::e($header['no_nota']) ?></strong>
             <span><?= View::e(Rupiah::formatDecimal($header['total'])) ?></span>
             <?php View::render('components/badge', ['status' => $header['status_pembayaran']]); ?></p>
-        <?php if ($completing): ?>
+        <?php if ($retail): ?>
+            <p>Serahkan seluruh sisa barang berikut kepada <?= View::e($header['nama_pelanggan'] ?? 'pembeli') ?>. Konfirmasi mencatat stok keluar dan menyelesaikan transaksi.</p>
+        <?php elseif ($completing): ?>
             <p>Status berubah menjadi Selesai setelah pekerjaan dikonfirmasi. Isi jumlah aktual untuk setiap sisa pemakaian yang akan dibukukan.</p>
         <?php else: ?>
             <p>Isi tambahan yang benar-benar telah dipakai. Stok akan dicatat sesuai urutan FIFO.</p>
@@ -31,13 +34,14 @@ ob_start();
                 ?>
                 <section>
                     <h3><?= View::e($line['nama_item']) ?></h3>
-                    <p class="caption">Rencana <?= View::e($line['qty']) ?> · Terpakai <?= View::e($line['qty_digunakan']) ?>
+                    <p class="caption">Rencana <?= View::e($line['qty']) ?> · <?= $retail ? 'Sudah diserahkan' : 'Terpakai' ?> <?= View::e($line['qty_digunakan']) ?>
                         · Sisa <?= View::e($left) ?> · Stok <span data-stock-balance="<?= View::e($line['id_sparepart']) ?>"><?= View::e($stock['stok'] ?? '—') ?></span>
                         <?= View::e($stock['satuan'] ?? '') ?></p>
                     <?php if ($left > 0): ?>
                         <div class="field">
-                            <label for="<?= View::e($input) ?>"><?= $completing ? 'Jumlah aktual terakhir' : 'Jumlah tambahan' ?><span class="sr-only"> <?= View::e($line['nama_item']) ?></span></label>
+                            <label for="<?= View::e($input) ?>"><?= $retail ? 'Jumlah diserahkan sekarang' : ($completing ? 'Jumlah aktual terakhir' : 'Jumlah tambahan') ?><span class="sr-only"> <?= View::e($line['nama_item']) ?></span></label>
                             <input class="transaction-number" id="<?= View::e($input) ?>" inputmode="numeric" maxlength="10"
+                                <?php if ($retail): ?>readonly value="<?= View::e($left) ?>"<?php endif; ?>
                                 data-detail-id="<?= View::e($line['id_detail']) ?>" data-remaining="<?= View::e($left) ?>" <?= $completing ? 'required' : 'placeholder="0"' ?>>
                         </div>
                     <?php endif; ?>
@@ -47,7 +51,7 @@ ob_start();
         <p class="caption" data-stock-loading role="status" hidden>Memuat stok terbaru…</p>
         <label class="transaction-check">
             <input type="checkbox" name="confirmed" required>
-            <?= $completing ? 'Saya mengonfirmasi pekerjaan telah selesai dan jumlah di atas benar-benar dipakai.' : 'Saya mengonfirmasi jumlah di atas benar-benar dipakai.' ?>
+            <?= $retail ? 'Saya mengonfirmasi seluruh barang di atas benar-benar diserahkan.' : ($completing ? 'Saya mengonfirmasi pekerjaan telah selesai dan jumlah di atas benar-benar dipakai.' : 'Saya mengonfirmasi jumlah di atas benar-benar dipakai.') ?>
         </label>
         <p class="field-error" data-stock-error tabindex="-1" role="alert" hidden></p>
         <p data-stock-stale hidden><a href="" data-stock-refresh>Muat detail terbaru</a></p>

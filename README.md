@@ -301,9 +301,28 @@ Pada detail, **Catat Pemakaian** menerima tambahan yang benar-benar digunakan da
 
 Jika respons hilang, buka kembali halaman Transaksi pada tab yang sama setelah masuk dengan administrator awal. Pilih **Periksa Hasil** untuk membaca tanda terima server. Jika hasil belum tercatat, buka kembali formulir asal dan pilih **Coba Lagi dengan Kunci Sama**. Tab mempertahankan kunci dan payload teknis selama pemulihan. [Alur retry dan batas browser](docs/DECISIONS.md#phase-072--pos-servis)
 
-`TransactionPageController` merender daftar, detail dan form. `transactions.js` mengikat daftar melalui `setupListing`, `transaction-pos.js` mengelola selector serta keranjang servis, dan `transaction-operation.js` mengikat aksi ke API dan kunci. Form pelanggan memakai selector bersama Data Kendaraan. Endpoint `POST /api/transaksi/pilihan` menerima `tipe`, `q`, dan `id_pelanggan` untuk kendaraan. Daftar, detail, status, selector item, perhitungan uang, dan pengelolaan operasi dapat digunakan saat POS Retail ditambahkan. Data retail yang sah sudah dapat dibaca dari daftar dan detail.
+`TransactionPageController` merender daftar, detail dan form kedua jenis transaksi. `transactions.js` mengikat daftar melalui `setupListing`, `transaction-pos.js` mengelola selector serta keranjang, dan `transaction-operation.js` mengikat aksi ke API dan kunci. Form pelanggan memakai selector bersama Data Kendaraan. Endpoint `POST /api/transaksi/pilihan` menerima `tipe`, `q`, dan `id_pelanggan` untuk kendaraan.
 
 Jalankan `node tests/authentication.mjs --service-pos --browser` untuk review dengan Chrome dan `total_motor_service_2_test`. [Hasil uji dan instruksi review manual](docs/TESTING.md#phase-072--pos-servis)
+
+## POS Retail Phase 07.3
+
+Buka **Transaksi Baru** dari daftar atau tombol **Baru** di navigasi bawah. Pilih **Transaksi Retail** untuk menjual suku cadang. Pilih pelanggan aktif, atau biarkan kosong untuk penjualan anonim. Sebelum penyimpanan pertama, **Tanpa Pelanggan** mengosongkan pilihan. Saat edit, nama pelanggan mengikuti snapshot pada nota.
+
+| Halaman | Alamat |
+|---|---|
+| Pilih jenis transaksi | [/transaksi/baru](http://total-motor-service-2.test/transaksi/baru) |
+| POS retail | [/transaksi/retail/baru](http://total-motor-service-2.test/transaksi/retail/baru) |
+| Edit retail | `/transaksi/retail/edit?id_transaksi=<id>` |
+| Detail dan penyerahan | `/transaksi/detail?id_transaksi=<id>` |
+
+1. Fokuskan **Barcode atau kode SKU** untuk scanner USB HID Keyboard. Nilai barcode fisik harus cocok dengan `kode_sparepart`, termasuk angka nol di awal. Tekan Enter atau **Tambahkan** bila scanner hanya mengirim teks. Untuk pencarian menurut nama, gunakan selector di bawahnya.
+2. Setiap Enter dengan kode terisi memasukkan satu scan ke antrean. Scan berikutnya dapat langsung diketik. Pencarian exact menolak kode ambigu atau nonaktif. Scan berulang menambah kuantitas pada baris baru dengan SKU dan harga sama. Detail yang sudah tersimpan mempertahankan ID dan snapshot tersendiri.
+3. Periksa jumlah dan diskon nominal/persen, lalu **Simpan Transaksi**. Server menghitung tagihan dan membuat nota berstatus Proses. Harga baru yang berbeda memerlukan persetujuan setelah operator melihat perubahan subtotal serta total. Stok tersedia untuk transaksi lain sampai penyerahan.
+4. Di detail, **Serahkan Barang** menampilkan jumlah tersisa per item, nilai transaksi, dan status pembayaran. Centang konfirmasi saat barang diserahkan. Server memeriksa ulang versi dan stok, mengalokasikan FIFO, mencatat HPP dan waktu selesai WIB dalam satu commit. Penjualan kepada pelanggan terdaftar dapat selesai dengan piutang. Penjualan anonim bernilai positif memerlukan pembayaran neto tepat sebesar total dan status Lunas. Total Rp0 otomatis Lunas tanpa baris pembayaran. Penyerahan anonim Rp0 menunggu keputusan Phase 08.
+5. Bila koneksi terputus saat menyimpan, mengedit, atau menyerahkan, gunakan **Periksa Hasil** di tab dan akun asal. **Coba Lagi dengan Kunci Sama** mengirim payload semula. Jika tab atau penyimpanannya hilang, periksa daftar dan detail berdasarkan waktu, nota, pelanggan, item dan jumlah. Pastikan hasil operasi sebelum membuat transaksi pengganti.
+
+Jalankan `node tests/authentication.mjs --retail-pos --browser` pada skema uji termigrasi. [Pengujian dan review manual](docs/TESTING.md#phase-073--pos-retail)
 
 ## DocumentRoot dan perlindungan localhost
 

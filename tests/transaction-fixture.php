@@ -88,6 +88,8 @@ final class TransactionFixture
     public function cleanup(): void
     {
         $this->pdo->beginTransaction();
+        $this->query('UPDATE sparepart SET kode_sparepart = nama_sparepart WHERE nama_sparepart = ? AND kode_sparepart = ?',
+            [$this->prefix . 'FILTER', $this->filterCode()]);
         $this->query('DELETE FROM idempotency_keys WHERE id_user IN (?, ?)', [$this->user, $this->other]);
         $this->query('DELETE p FROM pembayaran p JOIN transaksi t USING (id_transaksi) WHERE t.id_user IN (?, ?)', [$this->user, $this->other]);
         foreach (['IS NOT NULL', 'IS NULL'] as $condition) {
@@ -152,6 +154,18 @@ final class TransactionFixture
             $counts[$table] = (int) $this->query("SELECT COUNT(*) FROM `$table`")->fetchColumn();
         }
         return $counts;
+    }
+
+    private function filterCode(): string
+    {
+        return '00' . hexdec(substr($this->tag, 0, 12));
+    }
+
+    public function retailFilter(): string
+    {
+        $id = $this->part('FILTER', 40000);
+        $this->query('UPDATE sparepart SET kode_sparepart = ? WHERE id_sparepart = ?', [$this->filterCode(), $id]);
+        return $this->filterCode();
     }
 
     public function keySaved(string $key): int
@@ -250,6 +264,7 @@ try {
     $output = match ($operation) {
         'setup' => $fixture->setup(),
         'pos-list' => $fixture->posList(),
+        'retail-filter' => $fixture->retailFilter(),
         'pos-counts' => $fixture->posCounts(),
         'pos-price' => $fixture->query('UPDATE sparepart SET harga_jual = ? WHERE id_sparepart = ? AND kode_sparepart LIKE ?',
             [$argv[4], (int) $argv[3], 'TRX-' . $tag . '-%'])->rowCount(),

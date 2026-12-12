@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Helpers\Rupiah;
+use App\Models\Sparepart;
 use App\Repositories\SparepartRepository;
 use PDO;
 use PDOException;
@@ -137,7 +138,7 @@ final class SparepartService
             $raw = $input[$field] ?? '';
             $value = is_string($raw) ? self::trim($raw) : '';
             if ($field === 'kode_sparepart') {
-                $value = mb_strtoupper($value);
+                $value = Sparepart::normalizeCode($value);
             }
             if (!is_string($raw) || mb_strlen($value) > $limit || preg_match('/\p{Cc}/u', $value) !== 0) {
                 $errors[$field] = "Gunakan maksimal $limit karakter untuk $label tanpa karakter kontrol.";

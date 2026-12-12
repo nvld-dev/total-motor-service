@@ -9,7 +9,8 @@ const api = '/api/transaksi';
 const detailPath = (id) => '/transaksi/detail?id_transaksi=' + id;
 const editPath = (id) => '/transaksi/servis/edit?id_transaksi=' + id;
 const size = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
-const evidence = new URL('../storage/ui-testing/phase07-2/', import.meta.url);
+const retail = process.argv.includes('--retail-pos');
+const evidence = new URL(retail ? '../storage/ui-testing/phase07-3/' : '../storage/ui-testing/phase07-2/', import.meta.url);
 
 export async function servicePosTests({ base, php, root, tag, username, password }) {
     const fixture = (operation, ...args) => {
@@ -124,6 +125,12 @@ export async function servicePosTests({ base, php, root, tag, username, password
         const nextDetail = (page) => page.waitForURL('**/transaksi/detail?id_transaksi=*');
         const currentId = (page) => Number(new URL(page.url()).searchParams.get('id_transaksi'));
         const savePos = (page) => page.getByRole('button', { name: 'Simpan Transaksi', exact: true });
+        if (retail) {
+            const { retailPosTests } = await import('./retail-pos-browser.mjs');
+            await retailPosTests({ size, data, fixture, prefix, withPage, login, open, read, choose, summary, noOverflow,
+                nextDetail, currentId, savePos, screenshot });
+            return;
+        }
         let sample;
 
         for (const [width, height] of size) {
@@ -186,7 +193,8 @@ export async function servicePosTests({ base, php, root, tag, username, password
                     }
                     const createLink = width >= 1024 ? page.getByRole('link', { name: 'Transaksi Baru', exact: true }).filter({ visible: true })
                         : nav.getByRole('link', { name: 'Transaksi Baru', exact: true });
-                    await Promise.all([page.waitForURL('**' + posPath), createLink.click()]);
+                    await Promise.all([page.waitForURL('**/transaksi/baru'), createLink.click()]);
+                    await Promise.all([page.waitForURL('**' + posPath), page.getByRole('link', { name: 'Transaksi Servis' }).click()]);
                     assert.equal(new URL(page.url()).pathname, posPath);
                     assert.equal(await selector(page, 'pos-vehicle').isDisabled(), true);
                     await selectIdentity(page);

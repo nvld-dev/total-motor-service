@@ -6,7 +6,7 @@ const operations = {
     create: { name: 'transaksi.buat', path: api, method: 'POST', label: 'Transaksi berhasil disimpan.' },
     edit: { name: 'transaksi.ubah', path: api + '/rekaman', method: 'PATCH', label: 'Perubahan transaksi berhasil disimpan.' },
     usage: { name: 'transaksi.pemakaian', path: api + '/pemakaian', method: 'POST', label: 'Pemakaian stok berhasil dicatat.' },
-    complete: { name: 'transaksi.selesai', path: api + '/selesai', method: 'POST', label: 'Transaksi servis selesai.' },
+    complete: { name: 'transaksi.selesai', path: api + '/selesai', method: 'POST', label: 'Transaksi selesai.' },
 };
 
 export const transactionDetailUrl = (id) => '/transaksi/detail?id_transaksi=' + id;

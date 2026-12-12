@@ -39,17 +39,32 @@ final class TransactionPageController
 
     public function create(array $account): void
     {
-        $this->render($account, 'Transaksi Servis Baru', 'transaction-pos', ['record' => null]);
+        $this->render($account, 'Transaksi Servis Baru', 'transaction-pos', ['record' => null, 'kind' => 'servis']);
+    }
+
+    public function choose(array $account): void
+    {
+        $this->render($account, 'Transaksi Baru', 'transaction-types', []);
+    }
+
+    public function createRetail(array $account): void
+    {
+        $this->render($account, 'Transaksi Retail Baru', 'transaction-pos', ['record' => null, 'kind' => 'retail']);
     }
 
     public function detail(array $account): void
     {
-        $this->record($account, false);
+        $this->record($account, null);
     }
 
     public function edit(array $account): void
     {
-        $this->record($account, true);
+        $this->record($account, 'servis');
+    }
+
+    public function editRetail(array $account): void
+    {
+        $this->record($account, 'retail');
     }
 
     public function options(): void
@@ -61,20 +76,20 @@ final class TransactionPageController
         }
     }
 
-    private function record(array $account, bool $editing): void
+    private function record(array $account, ?string $kind): void
     {
         try {
             $id = TransactionInput::positiveInt($_GET['id_transaksi'] ?? null, 'id_transaksi');
             $record = (new TransactionService($this->connect()))->detail($id, true);
-            if ($editing && $record['transaksi']['jenis'] !== 'servis') {
+            if ($kind !== null && $record['transaksi']['jenis'] !== $kind) {
                 WebResponse::redirect('/transaksi/detail?id_transaksi=' . $id);
                 return;
             }
-            if ($editing && !$record['edit_terkunci']) {
-                $this->render($account, 'Edit Transaksi Servis', 'transaction-pos', compact('record'));
+            if ($kind !== null && !$record['edit_terkunci']) {
+                $this->render($account, 'Edit Transaksi ' . ucfirst($kind), 'transaction-pos', compact('record', 'kind'));
                 return;
             }
-            if ($editing && !WebResponse::expectsJson()) {
+            if ($kind !== null && !WebResponse::expectsJson()) {
                 http_response_code(409);
             }
             $this->render($account, 'Detail Transaksi', 'transaction-detail', compact('record'));

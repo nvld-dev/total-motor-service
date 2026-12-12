@@ -5,6 +5,7 @@ use App\Repositories\InventoryRepository;
 use App\Services\FifoService;
 use App\Services\PersistentIdempotencyService;
 use App\Services\TransactionService;
+use App\Services\TransactionOptionsService;
 
 if (PHP_SAPI !== 'cli' || !isset($fixture, $db)) {
     http_response_code(404);
@@ -152,6 +153,62 @@ expectTransaction(count($usedAll['hasil']['id_mutasi']) === 2 && $settled['hasil
     'Pemakaian dua SKU sekaligus berhasil dan completion tidak mengalokasikan kembali detail yang sudah penuh');
 $anonId = $anonymous['id_transaksi'];
 $anonLine = $anonymous['hasil']['id_detail'][0];
+$lookup = new TransactionOptionsService($db);
+$ambiguous = $fixture->part('AMBIGUOUS', 1000);
+$otherCode = $fixture->part('LEGACY', 1000);
+$ambiguousCode = $fixture->query('SELECT kode_sparepart FROM sparepart WHERE id_sparepart = ?', [$ambiguous])->fetchColumn();
+$fixture->query('UPDATE sparepart SET kode_sparepart = ? WHERE id_sparepart = ?', [$ambiguousCode . ' ', $otherCode]);
+expectTransaction(transactionRejects(409, fn () => $lookup->search(['kode_sparepart' => $ambiguousCode]))
+    && transactionRejects(422, fn () => $lookup->search(['kode_sparepart' => "A\0B"]))
+    && transactionRejects(422, fn () => $lookup->search(['kode_sparepart' => ['kode']])),
+    'Pencarian exact menolak kode historis ambigu, karakter kontrol dan input nonteks');
+$isolatedPart = $fixture->part('RETAIL-FREE', 0, [3 => 100]);
+$freeLine = ['tipe' => 'sparepart', 'id_sparepart' => $isolatedPart, 'qty' => 1, 'harga_dilihat' => 0];
+$registeredFree = $create(array_replace($retail, ['items' => [$freeLine]]));
+$freeId = $registeredFree['id_transaksi'];
+$engine->complete($user, $key(TransactionService::COMPLETE), $fresh($freeId) + ['konfirmasi' => true]);
+expectTransaction($header($registeredFree)['status_pembayaran'] === 'lunas' && $header($registeredFree)['status_transaksi'] === 'selesai'
+    && $engine->detail($freeId)['pembayaran'] === [] && $fixture->stock($isolatedPart)['stok'] === 2,
+    'Retail pelanggan dengan SKU Rp0 selesai dengan FIFO tanpa baris pembayaran');
+$falselyPaid = $create(array_replace($retail, ['id_pelanggan' => null]));
+$unpaidId = $falselyPaid['id_transaksi'];
+$fixture->query("UPDATE transaksi SET status_pembayaran = 'lunas' WHERE id_transaksi = ?", [$unpaidId]);
+$stockBefore = $fixture->stock($oil);
+foreach ([false, true] as $partialPayment) {
+    if ($partialPayment) {
+        $fixture->query("INSERT INTO pembayaran (id_transaksi, id_user, jenis, tanggal, metode, jumlah)
+            VALUES (?, ?, 'pembayaran', NOW(), 'transfer', 500)", [$unpaidId, $user]);
+    }
+    transactionRejects(409, fn () => $engine->complete($user, $key(TransactionService::COMPLETE), $fresh($unpaidId) + ['konfirmasi' => true]));
+    transactionRejects(409, fn () => $engine->recordUsage($user, $key(TransactionService::USE_STOCK), $fresh($unpaidId)
+        + ['konfirmasi' => true, 'pemakaian' => [['id_detail' => $falselyPaid['hasil']['id_detail'][0], 'jumlah' => 1]]]));
+}
+expectTransaction($fixture->stock($oil) === $stockBefore && $engine->detail($unpaidId)['alokasi'] === [],
+    'Badge Lunas tanpa pembayaran atau dengan pembayaran sebagian ditolak pada kedua jalur alokasi');
+$retailEdit = static fn (array $sale): array => $fresh($sale['id_transaksi'])
+    + ['items' => [['id_detail' => $sale['hasil']['id_detail'][0], 'qty' => 1]]];
+transactionRejects(409, fn () => $engine->edit($user, $key(TransactionService::EDIT), $retailEdit($falselyPaid)));
+transactionRejects(409, fn () => $engine->edit($user, $key(TransactionService::EDIT), $retailEdit($registeredFree)));
+$canceledRetail = $create(array_replace($retail, ['items' => [$freeLine]]));
+$fixture->query("UPDATE transaksi SET status_transaksi = 'batal', tanggal_batal = NOW(), alasan_batal = 'Fixture'
+    WHERE id_transaksi = ?", [$canceledRetail['id_transaksi']]);
+transactionRejects(409, fn () => $engine->edit($user, $key(TransactionService::EDIT), $retailEdit($canceledRetail)));
+$partiallyUsed = $create(array_replace($retail, ['items' => [array_replace($freeLine, ['qty' => 2])]]));
+$beforeUsage = $retailEdit($partiallyUsed);
+$engine->recordUsage($user, $key(TransactionService::USE_STOCK), $fresh($partiallyUsed['id_transaksi']) + ['konfirmasi' => true,
+    'pemakaian' => [['id_detail' => $partiallyUsed['hasil']['id_detail'][0], 'jumlah' => 1]]]);
+transactionRejects(409, fn () => $engine->edit($user, $key(TransactionService::EDIT), $retailEdit($partiallyUsed)));
+transactionRejects(409, fn () => $engine->edit($user, $key(TransactionService::EDIT), $beforeUsage));
+$engine->complete($user, $key(TransactionService::COMPLETE), $fresh($partiallyUsed['id_transaksi']) + ['konfirmasi' => true]);
+expectTransaction($fixture->stock($isolatedPart)['stok'] === 0 && $engine->detail($partiallyUsed['id_transaksi'])['items'][0]['qty_digunakan'] === 2,
+    'Retail dengan pembayaran, alokasi, versi lama, Selesai atau Batal menolak edit. Completion bertahap mengalokasikan sisa');
+$draft = $fresh($anonId) + ['items' => [['id_detail' => $anonLine, 'qty' => 1]]];
+foreach (['jenis' => 'servis', 'id_kendaraan' => $fixtureData['vehicle'], 'id_pelanggan' => $fixtureData['customer']] as $field => $value) {
+    transactionRejects(422, fn () => $engine->edit($user, $key(TransactionService::EDIT), $draft + [$field => $value]));
+}
+transactionRejects(422, fn () => $create(array_replace($retail, ['id_pelanggan' => $fixtureData['inactiveCustomer']])));
+expectTransaction($header($anonymous)['jenis'] === 'retail' && $header($anonymous)['nama_pelanggan'] === null,
+    'Identitas dan snapshot retail tidak dapat diganti melalui edit, pelanggan baru harus aktif');
 $zeroAnon = $create(array_replace($retail, ['id_pelanggan' => null]) + ['tipe_diskon' => 'persen', 'nilai_diskon' => 100]);
 expectTransaction(transactionRejects(409, fn () => $engine->complete($user, $key(TransactionService::COMPLETE), $fresh($anonId) + ['konfirmasi' => true]))
     && transactionRejects(409, fn () => $engine->recordUsage($user, $key(TransactionService::USE_STOCK), $fresh($anonId)

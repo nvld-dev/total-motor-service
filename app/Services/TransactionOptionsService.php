@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\LicensePlate;
+use App\Models\Sparepart;
 use App\Repositories\ServiceItemRepository;
 use App\Repositories\SparepartRepository;
 use App\Repositories\VehicleRepository;
@@ -19,6 +20,24 @@ final class TransactionOptionsService
 
     public function search(array $input): array
     {
+        if (array_key_exists('kode_sparepart', $input)) {
+            $raw = $input['kode_sparepart'];
+            $code = is_string($raw) ? Sparepart::normalizeCode($raw) : '';
+            if ($code === '' || mb_strlen($code) > 50 || preg_match('/\p{Cc}/u', $code)) {
+                throw new TransactionProblem(422, 'Masukkan kode SKU yang valid, maksimal 50 karakter.');
+            }
+            $rows = (new SparepartRepository($this->pdo))->exactCode($code);
+            if (count($rows) > 1) {
+                throw new TransactionProblem(409, 'Kode SKU ambigu. Periksa kode pada data suku cadang.');
+            }
+            if (!$rows || Sparepart::normalizeCode($rows[0]['kode_sparepart']) !== $code) {
+                throw new TransactionProblem(404, 'Kode SKU tidak ditemukan.');
+            }
+            if (!(int) $rows[0]['is_active']) {
+                throw new TransactionProblem(422, 'SKU nonaktif tidak dapat ditambahkan.');
+            }
+            return ['item' => $rows[0]];
+        }
         $type = TransactionInput::choice($input['tipe'] ?? null, ['kendaraan', 'jasa', 'sparepart'], 'tipe');
         $search = TransactionInput::text($input['q'] ?? '', 'q', 100);
         $limit = self::LIMIT + 1;

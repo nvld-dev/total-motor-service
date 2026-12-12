@@ -7,7 +7,9 @@ import { discountInput, minorUnits, previewTotals, rupiah, validQuantity } from 
 const options = (tipe, q, signal, other = {}) => request('/api/transaksi/pilihan', 'POST', { tipe, q, ...other }, signal);
 const fields = { id_pelanggan: '#pos-customer', id_kendaraan: '#pos-vehicle' };
 
-export function setupServicePos(form, operations) {
+export function setupTransactionPos(form, operations) {
+    const kind = form.dataset.transactionPos;
+    const retail = kind === 'retail';
     const initial = JSON.parse(form.dataset.initial);
     const operation = initial ? 'edit' : 'create';
     const fieldset = form.querySelector('[data-operation-fields]');
@@ -29,6 +31,7 @@ export function setupServicePos(form, operations) {
     let locked = false;
     let staleVersion = false;
     let version = initial?.versi;
+    let pendingScans = 0;
 
     function fieldError(input, message) {
         if (!input) return;
@@ -81,6 +84,8 @@ export function setupServicePos(form, operations) {
     function summarize(showErrors = false) {
         let subtotal = 0n;
         let invalidLine;
+        const planned = new Map();
+        const shortages = new Set();
         for (const line of lines) {
             const valid = validQuantity(line.quantity.value);
             if (valid) line.quantity.removeAttribute('aria-invalid');
@@ -89,7 +94,14 @@ export function setupServicePos(form, operations) {
             const total = valid ? minorUnits(line.harga) * BigInt(line.quantity.value) : 0n;
             line.row.querySelector('[data-line-total]').textContent = valid ? rupiah(total) : '—';
             subtotal += total;
+            if (retail && valid && line.stok != null) {
+                const units = (planned.get(line.id_sparepart) ?? 0n) + BigInt(line.quantity.value);
+                planned.set(line.id_sparepart, units);
+                if (units > BigInt(line.stok)) shortages.add(line.nama_item);
+            }
         }
+        if (retail) form.querySelector('[data-stock-shortage]').textContent = shortages.size
+            ? 'Jumlah melebihi stok saat ini untuk ' + [...shortages].join(', ') + '.' : '';
         const value = discountInput(discountType.value, discount.value.trim());
         const amounts = previewTotals(subtotal, discountType.value, value);
         const cartError = form.querySelector('[data-cart-error]');
@@ -107,7 +119,7 @@ export function setupServicePos(form, operations) {
 
     if (!initial) {
         const customerValue = form.elements.id_pelanggan;
-        vehicle = setupSearchableSelector(form.querySelector('#pos-vehicle').closest('.field'), {
+        if (!retail) vehicle = setupSearchableSelector(form.querySelector('#pos-vehicle').closest('.field'), {
             delay: 350, loading: 'Memuat kendaraan aktif…', more: 'Persempit pencarian kendaraan.',
             empty: (q) => q ? 'Kendaraan aktif tidak ditemukan.' : 'Pelanggan ini belum memiliki kendaraan aktif.',
             load: (q, signal) => options('kendaraan', q, signal, { id_pelanggan: customerValue.value }),
@@ -119,12 +131,17 @@ export function setupServicePos(form, operations) {
             delay: 350, showId: true,
             onSelection(owner) {
                 fieldError(customer.input, '');
+                if (!vehicle) return;
                 vehicle.reset();
                 vehicle.input.disabled = !owner;
                 vehicle.input.placeholder = owner ? 'Cari nomor polisi, merek, atau model' : 'Pilih pelanggan terlebih dahulu';
             },
         });
-        vehicle.input.placeholder = 'Pilih pelanggan terlebih dahulu';
+        if (vehicle) vehicle.input.placeholder = 'Pilih pelanggan terlebih dahulu';
+        form.querySelector('[data-clear-customer]')?.addEventListener('click', () => {
+            customer.reset();
+            dirty = true;
+        });
     }
 
     function newItem(item) {
@@ -134,7 +151,7 @@ export function setupServicePos(form, operations) {
     const itemSelector = setupSearchableSelector(form.querySelector('#pos-item').closest('.field'), {
         delay: 350, loading: 'Memuat item aktif…', more: 'Persempit pencarian item.',
         empty: (q) => q ? 'Item aktif tidak ditemukan.' : 'Belum ada item aktif.',
-        load: (q, signal) => options(type.value, q, signal),
+        load: (q, signal) => options(retail ? 'sparepart' : type.value, q, signal),
         describe(item) {
             const line = newItem(item);
             const price = rupiah(line.harga);
@@ -150,11 +167,64 @@ export function setupServicePos(form, operations) {
             summarize();
         },
     });
-    type.addEventListener('change', () => {
+    type?.addEventListener('change', () => {
         itemSelector.reset();
         itemSelector.input.placeholder = type.value === 'jasa' ? 'Cari nama jasa' : 'Cari kode atau nama suku cadang';
         form.querySelector('[data-stock-note]').hidden = type.value === 'jasa';
     });
+    if (retail) {
+        const input = form.querySelector('#pos-barcode');
+        const button = form.querySelector('[data-scan]');
+        const status = form.querySelector('[data-scan-status]');
+        const errors = form.querySelector('[data-scan-errors]');
+        let queue = Promise.resolve();
+
+        function scan() {
+            const code = input.value;
+            if (locked || !code.trim()) return;
+            input.value = '';
+            if (document.activeElement === button) input.focus();
+            if (!pendingScans) errors.replaceChildren();
+            pendingScans++;
+            save.disabled = true;
+            status.textContent = 'Mencari kode SKU…';
+            queue = queue.then(async () => {
+                try {
+                    const { item } = await request('/api/transaksi/pilihan', 'POST', { kode_sparepart: code }, AbortSignal.timeout(12000));
+                    const match = lines.find((line) => !line.id_detail && line.id_sparepart === item.id_sparepart
+                        && line.harga === item.harga_jual && validQuantity(line.quantity.value));
+                    if (match) {
+                        const next = String(BigInt(match.quantity.value) + 1n);
+                        if (!validQuantity(next)) throw new RangeError('Kuantitas melebihi batas.');
+                        match.quantity.value = next;
+                    } else addLine(newItem(item));
+                    dirty = true;
+                    summarize();
+                    status.textContent = item.nama_sparepart + ' ditambahkan.';
+                } catch (error) {
+                    const entry = document.createElement('li');
+                    entry.textContent = code + ' — ' + (error instanceof RangeError ? error.message : messageFor(error));
+                    errors.append(entry);
+                    status.textContent = '';
+                    if (pendingScans === 1 && !input.value && document.activeElement === input) {
+                        input.value = code;
+                        input.select();
+                    }
+                } finally {
+                    pendingScans--;
+                    save.disabled = locked || pendingScans > 0;
+                    if (pendingScans) status.textContent = 'Mencari kode SKU…';
+                }
+            });
+        }
+        input.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && !event.isComposing) {
+                event.preventDefault();
+                scan();
+            }
+        });
+        button.addEventListener('click', scan);
+    }
     cart.addEventListener('click', (event) => {
         const button = event.target.closest('button');
         if (!button) return;
@@ -185,7 +255,8 @@ export function setupServicePos(form, operations) {
         if (value !== null && discountType.value === 'nominal') discount.value = rupiah(value).slice(2);
     });
 
-    const initialLines = initial?.items.map((line) => ({ ...line, satuan: initial.stok[line.id_sparepart]?.satuan })) ?? [];
+    const initialLines = initial?.items.map((line) => ({ ...line, satuan: initial.stok[line.id_sparepart]?.satuan,
+        stok: initial.stok[line.id_sparepart]?.stok })) ?? [];
     const recovered = operations.pending()?.operation === operation ? operations.pending().payload : null;
     if (recovered) {
         if (initial) version = recovered.versi;
@@ -204,22 +275,18 @@ export function setupServicePos(form, operations) {
                     .then((data) => { line.nama_item = data.nama_item; paintLine(line); }).catch(() => {});
             }
         }
-        if (customer && vehicle) {
+        if (customer && recovered.id_pelanggan) {
             customer.restore(recovered.id_pelanggan, 'Pelanggan #' + recovered.id_pelanggan);
-            vehicle.restore(recovered.id_kendaraan, 'Kendaraan #' + recovered.id_kendaraan);
-            vehicle.input.disabled = false;
-            void Promise.allSettled([
-                request('/pelanggan/rekaman?id=' + recovered.id_pelanggan).then((data) => {
-                    if (form.elements.id_pelanggan.value === String(recovered.id_pelanggan)) {
-                        customer.restore(recovered.id_pelanggan, data.nama_pelanggan);
-                    }
-                }),
-                request('/kendaraan/rekaman?id=' + recovered.id_kendaraan).then((data) => {
-                    if (form.elements.id_kendaraan.value === String(recovered.id_kendaraan)) {
-                        vehicle.restore(recovered.id_kendaraan, data.no_polisi);
-                    }
-                }),
-            ]);
+            void request('/pelanggan/rekaman?id=' + recovered.id_pelanggan).then((data) => {
+                if (form.elements.id_pelanggan.value === String(recovered.id_pelanggan)) customer.restore(recovered.id_pelanggan, data.nama_pelanggan);
+            }).catch(() => {});
+            if (vehicle) {
+                vehicle.restore(recovered.id_kendaraan, 'Kendaraan #' + recovered.id_kendaraan);
+                vehicle.input.disabled = false;
+                void request('/kendaraan/rekaman?id=' + recovered.id_kendaraan).then((data) => {
+                    if (form.elements.id_kendaraan.value === String(recovered.id_kendaraan)) vehicle.restore(recovered.id_kendaraan, data.no_polisi);
+                }).catch(() => {});
+            }
         }
         setDiscount(recovered.tipe_diskon, recovered.nilai_diskon);
         dirty = true;
@@ -239,9 +306,15 @@ export function setupServicePos(form, operations) {
             const conflict = error.fields?.item_berubah;
             if (conflict && lines[conflict.indeks]) {
                 quoteConflict = conflict;
-                const name = lines[conflict.indeks].nama_item;
+                const line = lines[conflict.indeks];
+                const { amounts, value } = summarize();
+                const subtotal = minorUnits(amounts.subtotal) + BigInt(line.quantity.value)
+                    * (minorUnits(conflict.harga) - minorUnits(line.harga));
+                const next = previewTotals(subtotal, discountType.value, value);
                 priceDialog.querySelector('[data-price-comparison]').textContent =
-                    name + ' · Harga dilihat ' + rupiah(conflict.harga_dilihat) + ' · Harga terbaru ' + rupiah(conflict.harga);
+                    line.nama_item + ' · Harga dilihat ' + rupiah(conflict.harga_dilihat) + ' · Harga terbaru ' + rupiah(conflict.harga)
+                    + '. Subtotal ' + rupiah(amounts.subtotal) + ' → ' + rupiah(subtotal)
+                    + '. Total ' + rupiah(amounts.total) + ' → ' + (next.error ?? rupiah(next.total));
                 openDialog(priceDialog, save);
             } else {
                 showError(error.message);
@@ -269,7 +342,7 @@ export function setupServicePos(form, operations) {
     operations.subscribe((blocked, busy) => {
         locked = blocked || staleVersion;
         fieldset.disabled = blocked;
-        save.disabled = locked;
+        save.disabled = locked || pendingScans > 0;
         save.setAttribute('aria-busy', String(busy));
         save.querySelector('[data-button-label]').hidden = busy;
         save.querySelectorAll('[data-loading]').forEach((element) => { element.hidden = !busy; });
@@ -277,21 +350,27 @@ export function setupServicePos(form, operations) {
 
     form.addEventListener('submit', (event) => {
         event.preventDefault();
-        if (locked) return;
+        if (locked || pendingScans) return;
         errorBox.hidden = true;
         const { invalidLine, amounts, value } = summarize(true);
-        const missing = Object.entries(fields).filter(([field]) => !initial && !form.elements[field].value);
+        const missing = Object.entries(fields).filter(([field]) => !initial && !retail && !form.elements[field].value);
+        if (retail && customer?.input.value && !form.elements.id_pelanggan.value) {
+            fieldError(customer.input, 'Pilih pelanggan dari hasil pencarian atau tekan Tanpa Pelanggan.');
+            customer.input.focus();
+            return;
+        }
         for (const [field, selector] of missing) {
             fieldError(form.querySelector(selector), field === 'id_pelanggan' ? 'Pilih pelanggan aktif.' : 'Pilih kendaraan aktif milik pelanggan.');
         }
         if (missing.length || invalidLine || amounts.error || !lines.length) {
-            showError('Periksa pelanggan, kendaraan, item, dan diskon sebelum menyimpan.');
+            showError(retail ? 'Periksa item dan diskon sebelum menyimpan.' : 'Periksa pelanggan, kendaraan, item, dan diskon sebelum menyimpan.');
             (missing.map(([, selector]) => form.querySelector(selector)).find((input) => !input.disabled)
                 ?? invalidLine ?? (amounts.field === 'discount' ? discount : lines.length ? errorBox : itemSelector.input)).focus();
             return;
         }
         const identity = initial ? { id_transaksi: initial.id, versi: version } : {
-            jenis: 'servis', id_pelanggan: Number(form.elements.id_pelanggan.value), id_kendaraan: Number(form.elements.id_kendaraan.value),
+            jenis: kind, id_pelanggan: Number(form.elements.id_pelanggan.value) || null,
+            ...(retail ? {} : { id_kendaraan: Number(form.elements.id_kendaraan.value) }),
         };
         const items = lines.map((line) => {
             const qty = Number(line.quantity.value);

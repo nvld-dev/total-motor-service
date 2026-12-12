@@ -1,6 +1,6 @@
 # Progres proyek
 
-**Pembaruan:** 11 Desember 2026 (WIB)
+**Pembaruan:** 12 Desember 2026 (WIB)
 
 | Phase | Status aktual |
 |---|---|
@@ -21,7 +21,21 @@
 | 06 — Inventory, FIFO & Pricing | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna sebelum Phase 07. |
 | 07.1 — Transaction Engine | Engine, migration 002, dan API internal tersedia. Uji service, HTTP, konkurensi, rollback dan regresi Phase 01–06.4 lulus. Siap ditinjau pengguna. |
 | 07.2 — POS Servis | Selesai diimplementasikan. Uji POS, engine, regresi browser, migrasi, smoke HTTP, dan audit baca-saja lulus. Siap ditinjau pengguna. |
-| 07.3 — POS Retail | Menunggu review Phase 07.2 dan instruksi pengguna. |
+| 07.3 — POS Retail | Implementasi dan pengujian otomatis lulus. Siap ditinjau pengguna. |
+
+## Perubahan Phase 07.3
+
+Checkpoint awal `5852f87`. Tombol Transaksi Baru pada daftar, hasil kosong dan navigasi bawah membuka pilihan Servis atau Retail. POS Retail menggunakan form, selector, keranjang, perhitungan uang, pemulihan operasi dan detail bersama POS Servis. Scanner HID dan input manual menggunakan kode SKU exact. Daftar serta detail retail menampilkan pelanggan opsional, snapshot harga, status pembayaran dan kuantitas yang diserahkan.
+
+Penyimpanan Proses mempertahankan persediaan. Konfirmasi penyerahan membukukan sisa barang, HPP FIFO dan penyelesaian secara atomik. Persiapan review 07.4 mencakup kontrak API, fixture dan bukti pengujian kedua jenis POS. Cakupan 07.4 menunggu arahan pengguna. Keputusan penyerahan anonim Rp0 dan integrasi pembayaran mengikuti Phase 08. [Panduan POS](../README.md#pos-retail-phase-073) · [Keputusan](DECISIONS.md#phase-073--pos-retail) · [Pengujian](TESTING.md#phase-073--pos-retail)
+
+| Bagian | File baru | File diubah |
+|---|---|---|
+| Route dan PHP | — | `routes/web.php`, `app/Controllers/TransactionPageController.php`, `app/Models/Sparepart.php`, `app/Repositories/SparepartRepository.php`, `app/Services/SparepartService.php`, `TransactionOptionsService.php`, `TransactionService.php` |
+| Template | `app/Views/pages/transaction-types.php` | `app/Views/components/badge.php`, `customer-selector.php`, `app/Views/layouts/application.php`, `app/Views/pages/transaction-actions.php`, `transaction-detail.php`, `transaction-pos.php`, `transaction-stock-dialog.php`, `transactions-data.php`, `transactions.php` |
+| Aset | — | `frontend/app.css`, `public/assets/css/app.css`, `public/assets/js/transaction-operation.js`, `transaction-pos.js`, `transactions.js` |
+| Tes | `tests/retail-pos-browser.mjs` | `tests/authentication.mjs`, `service-pos-browser.mjs`, `transaction-cases.php`, `transaction-fixture.php`, `transactions.mjs` |
+| Dokumentasi | — | `README.md`, `docs/PROGRESS.md`, `docs/TESTING.md`, `docs/DECISIONS.md` |
 
 ## Perubahan Phase 07.2
 

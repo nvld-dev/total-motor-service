@@ -85,6 +85,15 @@ final class SparepartRepository
         )->fetchColumn();
     }
 
+    public function exactCode(string $code): array
+    {
+        return $this->query(
+            "SELECT id_sparepart, kode_sparepart, nama_sparepart, kategori, harga_jual, stok, satuan, is_active
+             FROM sparepart WHERE REGEXP_REPLACE(kode_sparepart, '^[[:space:]]+|[[:space:]]+$', '') = ? LIMIT 2",
+            [$code],
+        )->fetchAll();
+    }
+
     public function insert(array $data): int
     {
         $this->query(

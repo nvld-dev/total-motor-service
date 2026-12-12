@@ -6,7 +6,9 @@ use App\Helpers\View;
 
 $header = $record['transaksi'];
 $id = $header['id_transaksi'];
-$serviceInProgress = $header['jenis'] === 'servis' && $header['status_transaksi'] === 'proses';
+$inProgress = $header['status_transaksi'] === 'proses';
+$retail = $header['jenis'] === 'retail';
+$mayComplete = $inProgress && $record['alasan_penyerahan'] === null && $record['items'] !== [];
 $parts = array_filter($record['items'], static fn (array $line): bool => $line['tipe'] === 'sparepart');
 $remaining = array_filter($parts, static fn (array $line): bool => $line['qty'] > $line['qty_digunakan']);
 $date = static fn (?string $date): string => $date === null ? '—' : date('d/m/Y H:i', strtotime($date)) . ' WIB';
@@ -14,8 +16,8 @@ $proof = $record['pembayaran'] !== [];
 View::render('components/page-header', [
     'title' => $header['no_nota'], 'description' => 'Detail transaksi ' . $header['jenis'],
     'secondaryAction' => ['label' => 'Daftar Transaksi', 'href' => '/transaksi', 'icon' => 'arrow-left', 'variant' => 'secondary'],
-    'action' => $serviceInProgress && !$record['edit_terkunci'] ? [
-        'label' => 'Edit Transaksi', 'icon' => 'pencil', 'href' => '/transaksi/servis/edit?id_transaksi=' . $id,
+    'action' => !$record['edit_terkunci'] ? [
+        'label' => 'Edit Transaksi', 'icon' => 'pencil', 'href' => '/transaksi/' . $header['jenis'] . '/edit?id_transaksi=' . $id,
     ] : null,
 ]);
 View::render('components/transaction-recovery', compact('accountId'));
@@ -31,8 +33,8 @@ View::render('components/transaction-recovery', compact('accountId'));
             <div><dt>Tanggal transaksi</dt><dd><?= View::e($date($header['tanggal'])) ?></dd></div>
             <div><dt>Administrator</dt><dd><?= View::e($record['administrator']) ?></dd></div>
             <div><dt>Jenis transaksi</dt><dd><?= View::e(ucfirst($header['jenis'])) ?></dd></div>
-            <div><dt>Pelanggan</dt><dd><?= View::e($header['nama_pelanggan'] ?? 'Umum') ?></dd></div>
-            <div><dt>Nomor polisi</dt><dd><?= View::e($header['no_polisi'] ?? '—') ?></dd></div>
+            <div><dt>Pelanggan</dt><dd><?= View::e($header['nama_pelanggan'] ?? 'Tanpa Pelanggan') ?></dd></div>
+            <?php if (!$retail): ?><div><dt>Nomor polisi</dt><dd><?= View::e($header['no_polisi'] ?? '—') ?></dd></div><?php endif; ?>
             <?php if ($header['tanggal_selesai'] !== null): ?>
                 <div><dt>Tanggal selesai</dt><dd><?= View::e($date($header['tanggal_selesai'])) ?></dd></div>
             <?php endif; ?>
@@ -48,19 +50,21 @@ View::render('components/transaction-recovery', compact('accountId'));
                 <?php endif; ?>
             </p>
         <?php endif; ?>
-        <?php if ($serviceInProgress && ($remaining !== [] || $record['items'] !== [])): ?>
+        <?php if ($inProgress && $record['alasan_penyerahan'] !== null): ?>
+            <p id="selesai" class="transaction-notice"><?= View::e($record['alasan_penyerahan']) ?></p>
+        <?php endif; ?>
+        <?php if ($mayComplete): ?>
             <div class="transaction-actions">
-                <?php if ($remaining !== []): ?>
+                <?php if (!$retail && $remaining !== []): ?>
                     <?php View::render('components/button', [
                         'label' => 'Catat Pemakaian', 'icon' => 'package', 'variant' => 'secondary',
                         'controls' => ['open-dialog' => 'transaction-usage-dialog'],
                     ]); ?>
                 <?php endif; ?>
-                <?php if ($record['items'] !== []): ?>
-                    <?php View::render('components/button', [
-                        'label' => 'Selesaikan Transaksi', 'icon' => 'circle-check', 'controls' => ['open-dialog' => 'transaction-complete-dialog'],
-                    ]); ?>
-                <?php endif; ?>
+                <?php View::render('components/button', [
+                    'label' => $retail ? 'Serahkan Barang' : 'Selesaikan Transaksi', 'icon' => 'circle-check',
+                    'controls' => ['open-dialog' => 'transaction-complete-dialog'],
+                ]); ?>
             </div>
         <?php endif; ?>
     </section>
@@ -78,7 +82,7 @@ View::render('components/transaction-recovery', compact('accountId'));
                         <dl class="transaction-facts">
                             <div><dt><?= $line['tipe'] === 'jasa' ? 'Jumlah' : 'Rencana' ?></dt><dd><?= View::e(trim($line['qty'] . ' ' . $unit)) ?></dd></div>
                             <?php if ($line['tipe'] === 'sparepart'): ?>
-                                <div><dt>Terpakai neto</dt><dd><?= View::e($line['qty_digunakan']) ?></dd></div>
+                                <div><dt><?= $retail ? 'Diserahkan' : 'Terpakai neto' ?></dt><dd><?= View::e($line['qty_digunakan']) ?></dd></div>
                                 <div><dt>Tersisa</dt><dd><?= View::e($line['qty'] - $line['qty_digunakan']) ?></dd></div>
                                 <?php if ($line['qty_kembali'] > 0): ?><div><dt>Dikembalikan</dt><dd><?= View::e($line['qty_kembali']) ?></dd></div><?php endif; ?>
                                 <?php if ($line['qty_keluar'] > 0): ?><div><dt>HPP aktual</dt><dd><?= View::e(Rupiah::formatDecimal($line['total_hpp'])) ?></dd></div><?php endif; ?>
@@ -111,7 +115,7 @@ View::render('components/transaction-recovery', compact('accountId'));
     </section>
     <?php if ($record['alokasi'] !== []): ?>
         <section class="card transaction-panel" aria-labelledby="transaction-history">
-            <h2 id="transaction-history">Histori Pemakaian Stok</h2>
+            <h2 id="transaction-history"><?= $retail ? 'Riwayat Penyerahan' : 'Histori Pemakaian Stok' ?></h2>
             <?php $names = array_column($record['items'], 'nama_item', 'id_detail'); ?>
             <ul class="transaction-history">
                 <?php foreach ($record['alokasi'] as $allocation): ?>
@@ -124,10 +128,10 @@ View::render('components/transaction-recovery', compact('accountId'));
     <?php endif; ?>
 </div>
 <?php
-if ($serviceInProgress && $remaining !== []) {
+if (!$retail && $inProgress && $remaining !== []) {
     View::render('pages/transaction-stock-dialog', compact('record', 'header', 'parts') + ['completing' => false]);
 }
-if ($serviceInProgress && $record['items'] !== []) {
+if ($mayComplete) {
     View::render('pages/transaction-stock-dialog', compact('record', 'header', 'parts') + ['completing' => true]);
 }
 ?>

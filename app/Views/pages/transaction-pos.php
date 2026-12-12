@@ -5,10 +5,12 @@ use App\Helpers\View;
 
 $header = $record['transaksi'] ?? null;
 $id = $header['id_transaksi'] ?? null;
+$retail = $kind === 'retail';
+$kindName = ucfirst($kind);
 $back = $id === null ? '/transaksi' : '/transaksi/detail?id_transaksi=' . $id;
 View::render('components/page-header', [
-    'title' => $id === null ? 'Transaksi Servis Baru' : 'Edit Transaksi Servis',
-    'description' => $id === null ? 'Pilih pelanggan, kendaraan, dan item servis.' : $header['no_nota'],
+    'title' => $id === null ? "Transaksi $kindName Baru" : "Edit Transaksi $kindName",
+    'description' => $header['no_nota'] ?? ($retail ? 'Tambahkan suku cadang untuk penjualan retail.' : 'Pilih pelanggan, kendaraan, dan item servis.'),
     'secondaryAction' => ['label' => 'Kembali', 'href' => $back, 'icon' => 'arrow-left', 'variant' => 'secondary'],
 ]);
 View::render('components/transaction-recovery', compact('accountId'));
@@ -17,44 +19,63 @@ $initial = $record === null ? null : [
     'diskon' => $header['tipe_diskon'], 'nilai' => $header['nilai_diskon'],
 ];
 ?>
-<form class="transaction-pos" data-transaction-pos data-initial="<?= View::e(json_encode($initial, JSON_THROW_ON_ERROR)) ?>" novalidate>
-    <fieldset class="transaction-pos-fields" data-operation-fields>
+<form class="transaction-pos" data-transaction-pos="<?= View::e($kind) ?>" data-initial="<?= View::e(json_encode($initial, JSON_THROW_ON_ERROR)) ?>" novalidate>
+    <fieldset class="transaction-pos-fields" data-operation-fields disabled>
         <div class="transaction-stack">
             <section class="card transaction-panel" aria-labelledby="transaction-identities">
-                <h2 id="transaction-identities">Pelanggan dan Kendaraan</h2>
+                <h2 id="transaction-identities"><?= $retail ? 'Pelanggan' : 'Pelanggan dan Kendaraan' ?></h2>
                 <?php if ($header !== null): ?>
                     <dl class="transaction-facts">
-                        <div><dt>Pelanggan</dt><dd><?= View::e($header['nama_pelanggan'] ?? '—') ?></dd></div>
-                        <div><dt>Nomor polisi</dt><dd><?= View::e($header['no_polisi']) ?></dd></div>
+                        <div><dt>Pelanggan</dt><dd><?= View::e($header['nama_pelanggan'] ?? 'Tanpa Pelanggan') ?></dd></div>
+                        <?php if (!$retail): ?><div><dt>Nomor polisi</dt><dd><?= View::e($header['no_polisi']) ?></dd></div><?php endif; ?>
                     </dl>
                 <?php else: ?>
-                    <?php View::render('components/customer-selector', ['id' => 'pos-customer', 'label' => 'Pelanggan', 'customerLink' => false]); ?>
-                    <?php View::render('components/searchable-selector', [
-                        'id' => 'pos-vehicle', 'name' => 'id_kendaraan', 'label' => 'Kendaraan', 'marker' => 'transaction',
-                        'placeholder' => 'Cari nomor polisi, merek, atau model', 'disabled' => true,
-                    ]); ?>
-                    <div class="transaction-master-links">
-                        <a href="/pelanggan" target="_blank" rel="noopener">Buka Data Pelanggan</a>
-                        <a href="/kendaraan" target="_blank" rel="noopener">Buka Data Kendaraan</a>
-                    </div>
+                    <?php View::render('components/customer-selector', ['id' => 'pos-customer', 'label' => $retail ? 'Pelanggan (opsional)' : 'Pelanggan',
+                        'customerLink' => false, 'required' => !$retail]); ?>
+                    <?php if ($retail): ?>
+                        <button class="button button--secondary" type="button" data-clear-customer>Tanpa Pelanggan</button>
+                        <p class="caption">Transaksi yang belum lunas hanya dapat diselesaikan untuk pelanggan terdaftar.</p>
+                    <?php else: ?>
+                        <?php View::render('components/searchable-selector', [
+                            'id' => 'pos-vehicle', 'name' => 'id_kendaraan', 'label' => 'Kendaraan', 'marker' => 'transaction',
+                            'placeholder' => 'Cari nomor polisi, merek, atau model', 'disabled' => true,
+                        ]); ?>
+                        <div class="transaction-master-links">
+                            <a href="/pelanggan" target="_blank" rel="noopener">Buka Data Pelanggan</a>
+                            <a href="/kendaraan" target="_blank" rel="noopener">Buka Data Kendaraan</a>
+                        </div>
+                    <?php endif; ?>
                 <?php endif; ?>
             </section>
             <section class="card transaction-panel" aria-labelledby="transaction-items">
                 <h2 id="transaction-items">Pilih Item</h2>
-                <?php View::render('components/field', [
-                    'type' => 'select', 'id' => 'pos-item-type', 'name' => 'item_type', 'label' => 'Jenis item',
-                    'options' => ['jasa' => 'Jasa', 'sparepart' => 'Suku Cadang'], 'value' => 'jasa',
-                ]); ?>
+                <?php if ($retail): ?>
+                    <div class="field">
+                        <label for="pos-barcode">Barcode atau kode SKU</label>
+                        <div class="transaction-scan">
+                            <input type="text" id="pos-barcode" autocomplete="off" spellcheck="false" placeholder="Pindai atau ketik kode SKU">
+                            <button type="button" class="button button--secondary" data-scan>Tambahkan</button>
+                        </div>
+                        <p class="caption" role="status" data-scan-status></p>
+                        <ul class="field-error" aria-live="polite" data-scan-errors></ul>
+                    </div>
+                <?php else: ?>
+                    <?php View::render('components/field', [
+                        'type' => 'select', 'id' => 'pos-item-type', 'name' => 'item_type', 'label' => 'Jenis item',
+                        'options' => ['jasa' => 'Jasa', 'sparepart' => 'Suku Cadang'], 'value' => 'jasa',
+                    ]); ?>
+                <?php endif; ?>
                 <?php View::render('components/searchable-selector', [
                     'id' => 'pos-item', 'name' => 'item_lookup', 'label' => 'Cari dan tambahkan item',
-                    'marker' => 'transaction', 'placeholder' => 'Cari nama jasa', 'required' => false,
+                    'marker' => 'transaction', 'placeholder' => $retail ? 'Cari kode atau nama suku cadang' : 'Cari nama jasa', 'required' => false,
                 ]); ?>
-                <p class="caption" data-stock-note hidden>Jumlah rencana boleh melebihi stok saat ini. Stok diperiksa saat pemakaian dicatat.</p>
+                <p class="caption" data-stock-note <?= $retail ? '' : 'hidden' ?>>Jumlah rencana boleh melebihi stok saat ini. Stok diperiksa saat <?= $retail ? 'barang diserahkan' : 'pemakaian dicatat' ?>.</p>
             </section>
             <section class="card transaction-panel" aria-labelledby="transaction-cart">
                 <h2 id="transaction-cart">Keranjang</h2>
-                <p class="caption" data-cart-empty>Pilih jasa atau suku cadang untuk menambah item servis.</p>
+                <p class="caption" data-cart-empty><?= $retail ? 'Pindai atau pilih suku cadang untuk mengisi keranjang.' : 'Pilih jasa atau suku cadang untuk menambah item servis.' ?></p>
                 <ul class="transaction-cart" data-cart></ul>
+                <?php if ($retail): ?><p class="caption" data-stock-shortage role="status"></p><?php endif; ?>
                 <p class="field-error" data-cart-error role="alert" hidden></p>
                 <template data-cart-line>
                     <li class="transaction-cart-line">

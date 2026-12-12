@@ -171,21 +171,24 @@ export async function transactionTests({ base, client, login, server, stopServer
         const smallSale = await create(retail(saleLine(data.small, 1, '1000.00')));
         const smallDetails = await get(smallSale);
         const partIssue = payload(smallSale, smallDetails.versi, { konfirmasi: true,
-            pemakaian: [{ id_detail: smallDetails.items[0].id_detail, jumlah: 1 }] });
-        const stockKey = await key('pemakaian', b);
+            pemakaian_akhir: [{ id_detail: smallDetails.items[0].id_detail, jumlah: 1 }] });
+        const stockKey = await key('selesai', b);
         const moving = await Promise.all([send(a, '/persediaan/keluar', {
             ...manualFields, ...manualKey, estimasi: manualPlan.fingerprint, keterangan: 'Fixture stok manual',
-        }), call(b, '/pemakaian', partIssue, stockKey)]);
+        }), call(b, '/selesai', partIssue, stockKey)]);
         assert.equal(moving.filter((row) => [200, 201].includes(row.status)).length, 1);
         assert.equal(moving.filter((row) => [409, 422].includes(row.status)).length, 1);
         assert.equal(fixture('stock', data.small).stok, 0);
         assert.equal(fixture('stock', data.small).keluar, 1);
 
-        const competing = await Promise.all([create(retail(saleLine(data.oil, 6)), a), create(retail(saleLine(data.oil, 6)), b)]);
+        const competing = await Promise.all([create(retail(saleLine(data.oil, 6)), a), create({ ...service, items: [saleLine(data.oil, 6)] }, b)]);
         const details = await Promise.all(competing.map((row) => get(row)));
-        const issueKeys = await Promise.all([key('pemakaian', a), key('pemakaian', b)]);
-        const race = await Promise.all(competing.map((row, index) => call(index === 0 ? a : b, '/pemakaian', payload(row, details[index].versi,
-            { konfirmasi: true, pemakaian: [{ id_detail: details[index].items[0].id_detail, jumlah: 6 }] }), issueKeys[index])));
+        const issueKeys = await Promise.all([key('selesai', a), key('pemakaian', b)]);
+        const race = await Promise.all([
+            call(a, '/selesai', payload(competing[0], details[0].versi, { konfirmasi: true }), issueKeys[0]),
+            call(b, '/pemakaian', payload(competing[1], details[1].versi, { konfirmasi: true,
+                pemakaian: [{ id_detail: details[1].items[0].id_detail, jumlah: 6 }] }), issueKeys[1]),
+        ]);
         assert.deepEqual(race.map((row) => row.status).sort(), [200, 422]);
         assert.deepEqual(fixture('stock', data.oil), { stok: 1, nilai: '60000.00', keluar: 1 });
         const remaining = await create(retail(saleLine(data.oil)));

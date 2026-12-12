@@ -951,6 +951,35 @@ Jalankan runner yang memutasi skema uji secara bergantian. Bukti PNG dengan data
 
 Matrix memakai emulasi viewport Chrome. Pemeriksaan perangkat fisik dan pembaca layar masih terbuka. Review visual mengacu pada DESIGN.md dan komponen yang tersedia di repositori.
 
+## Phase 07.3 — POS Retail
+
+Lingkungan uji menggunakan PHP 8.3.37 NTS, MySQL 8.0.30, WIB dan Chrome 158. Runner HTTP/Chrome membuat akun dan data dummy di `total_motor_service_2_test`, kemudian membersihkan fixture. Jalankan suite secara bergantian.
+
+| Pemeriksaan | Perintah dan hasil |
+|---|---|
+| Fondasi | `tests/environment.php` lulus 9/9. Verifikasi migrasi mengonfirmasi 16 tabel. `tests/migrations.php` menguji instalasi, upgrade, deteksi perubahan dan pengulangan. `tests/database.php` mengonfirmasi 130 atribut, 24 FK, constraint, locking dan rollback. |
+| Engine | `node tests/authentication.mjs --transactions` lulus. Uji mencakup master nonaktif, jenis item, kendaraan, snapshot historis, input qty dan nominal invalid, versi basi, penguncian, FIFO, rollback beberapa SKU, serta replay. Dua koneksi memperebutkan stok yang sama untuk penyerahan retail versus pemakaian servis dan penyerahan versus pengeluaran manual. |
+| Pelunasan | Retail anonim Proses tanpa pembayaran tertahan. Simulasi badge Lunas dengan pembayaran kosong atau sebagian ditolak melalui pemakaian maupun penyelesaian dan saldo tetap. Pembayaran neto penuh dari fixture mengizinkan penyelesaian. CHECK 002 membatasi penyimpanan badge Sebagian pada retail anonim. SKU Rp0 dengan pelanggan selesai tanpa baris pembayaran. Retail anonim Rp0 tertahan. |
+| Pencarian exact | Fixture legacy dengan dua kode sama setelah normalisasi menghasilkan 409. Bentuk array dan karakter kontrol di tengah kode menghasilkan 422. |
+| Chrome POS Retail | `node tests/authentication.mjs --retail-pos --browser` lulus pada 1440×1024, 1366×768, 768×1024, dan 390×844 dalam kedua tema. Uji mencakup navigasi, selector keyboard, scan berurutan saat respons pertama ditahan, kode nol di awal, kode parsial dan nonaktif, fokus, keranjang, diskon, konflik harga dan dialog penyerahan. Dua oli dan satu filter menghasilkan subtotal Rp200.000, total Rp190.000 sesudah diskon nominal Rp10.000, atau Rp180.000 sesudah diskon 10%. |
+| Pemulihan dan penyelesaian retail | Respons pembuatan diputus setelah commit. Setelah reload dan login ulang di tab yang sama, **Periksa Hasil** menemukan satu transaksi. Replay penyerahan tercatat satu kali. Tiga oli mempertahankan stok 7 saat Proses dan menyisakan stok 4 bernilai Rp240.000 dengan HPP Rp160.000 setelah penyerahan. Pembayaran tetap Belum Bayar. |
+| Regresi POS Servis | `node tests/authentication.mjs --service-pos --browser` lulus pada keempat viewport dan dua tema. Pilihan jenis menuju POS Servis, daftar dapat dirender, dan alur servis mencakup pemakaian bertahap, konflik harga, timeout, login ulang, serta retry dengan kunci dan payload semula. |
+| Regresi 01–06.4 | `node tests/authentication.mjs --browser` dan varian `--customers`, `--vehicles`, `--spareparts`, `--service-items`, `--inventory`, `--prices`, `--inventory-integration` lulus. Termasuk penerimaan, pengeluaran, return FIFO, harga, CSRF dan sesi. Pengulangan suite pelanggan lulus setelah satu timeout pada penantian dropdown lama. |
+| Design system | `node storage/ui-testing/phase03.mjs`, `contrast.mjs`, `spinner.mjs`, `shell-alignment.mjs` di direktori yang sama serta `node tests/field-focus-browser.mjs --standalone` lulus. |
+| Build dan akses HTTP | `npm.cmd run build`, `npm.cmd run check:js`, lint 163 file PHP dan pemeriksaan sintaks 22 runner JS lulus. Smoke HEAD mengonfirmasi 11 rute/aset sesuai status yang diharapkan dan 36 URL privat diblokir di vhost serta prefiks localhost port 80/443. |
+| Audit pengembangan | Pada 12 Desember 2026 WIB, `database/migrate.php --verify` mengonfirmasi skema sesuai. Kueri `information_schema` dalam transaksi baca-saja mengonfirmasi 16 tabel, 130 atribut, dan 24 FK. `database/audit-inventory.php` membaca 2 SKU, 25 unit, nilai Rp650.000, seluruh penghitung selisih nol. `database/audit-license-plates.php --dry-run` melaporkan satu format lama, nol konflik. |
+
+### Review manual retail
+
+1. Gunakan lingkungan uji. Dari daftar dan navigasi bawah, buka Transaksi Baru dan coba kedua pilihan. Pada retail, cari pelanggan, pilih berdasarkan identitas pembeda, lalu gunakan **Tanpa Pelanggan**.
+2. Fokuskan barcode, masukkan kode oli dua kali dan kode filter satu kali. Bandingkan kuantitas, diskon dan total. Coba Enter, tombol **Tambahkan**, kode parsial serta kode nonaktif. Pada tablet atau ponsel, periksa keterjangkauan tombol simpan dan penutupan dialog lewat Escape.
+3. Simpan sebagai Proses dan periksa saldo, snapshot dan detail. Gunakan transaksi berpelanggan dengan tiga oli untuk penyerahan. Buka dialog, cocokkan kuantitas, total dan pembayaran, lalu konfirmasi serah aktual dan bandingkan stok serta HPP.
+4. Untuk respons terputus gunakan **Periksa Hasil** dari tab awal. Untuk hasil belum tercatat gunakan **Coba Lagi dengan Kunci Sama**. Jika tab hilang, telusuri daftar dan periksa nota sebelum memutuskan membuat transaksi lain.
+
+Validasi HID memakai simulasi keyboard Enter dan input manual. Verifikasi scanner fisik, suffix perangkat dan keyboard layar sentuh asli memerlukan perangkat bengkel.
+
+Bukti Chrome memakai data dummy di `storage/ui-testing/phase07-3/`. Log verifikasi akhir tersimpan di `storage/ui-testing/final07-3--retail-pos.log` dan `storage/ui-testing/final07-3--transactions.log`.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

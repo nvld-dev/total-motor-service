@@ -5,6 +5,8 @@ use App\Helpers\View;
 
 [$label, $tone] = match ($status) {
     'aktif' => ['Aktif', 'success'],
+    'retail' => ['Retail', 'info'],
+    'servis' => ['Servis', 'neutral'],
     'nonaktif' => ['Nonaktif', 'neutral'],
     'proses' => ['Proses', 'warning'],
     'selesai' => ['Selesai', 'success'],

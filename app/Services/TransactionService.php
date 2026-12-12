@@ -82,6 +82,11 @@ final class TransactionService
 
     public function edit(int $user, mixed $key, array $input): array
     {
+        foreach (['jenis', 'id_kendaraan', 'id_pelanggan'] as $field) {
+            if (array_key_exists($field, $input)) {
+                throw TransactionInput::invalid($field, 'Identitas transaksi ditetapkan saat pertama disimpan.');
+            }
+        }
         $items = $this->details->normalize($input['items'] ?? null, true);
         $discount = TransactionMoney::discount($input['tipe_diskon'] ?? null, $input['nilai_diskon'] ?? null);
         return $this->mutate(self::EDIT, $user, $key, $input, [$items, $discount],
@@ -240,6 +245,7 @@ final class TransactionService
                 'edit_terkunci' => $state['header']['status_transaksi'] !== 'proses'
                     || $state['payments'] !== [] || $state['usage'] !== []];
             if ($forScreen) {
+                $result['alasan_penyerahan'] = $this->handoverProblem($id, $state['header']);
                 $result['administrator'] = $this->repository->administrator($state['header']['id_user']);
                 $result['stok'] = $this->repository->itemStock($id);
             }
@@ -286,11 +292,24 @@ final class TransactionService
 
     private function requireHandover(int $id, array $header): void
     {
-        if ($header['jenis'] === 'retail' && $header['id_pelanggan'] === null
-            && ($header['total'] === '0.00' || $header['status_pembayaran'] !== 'lunas'
-                || !$this->repository->paidExactly($id, $header['total']))) {
-            throw new TransactionProblem(409, 'Penyerahan retail tanpa pelanggan memerlukan bukti pelunasan aktual yang sah.');
+        $problem = $this->handoverProblem($id, $header);
+        if ($problem !== null) {
+            throw new TransactionProblem(409, $problem);
         }
+    }
+
+    private function handoverProblem(int $id, array $header): ?string
+    {
+        if ($header['jenis'] !== 'retail' || $header['id_pelanggan'] !== null) {
+            return null;
+        }
+        if ($header['total'] === '0.00') {
+            return 'Penyerahan retail tanpa pelanggan dengan total Rp0 menunggu keputusan Phase 08.';
+        }
+        if ($header['status_pembayaran'] !== 'lunas' || !$this->repository->paidExactly($id, $header['total'])) {
+            return 'Penyerahan retail tanpa pelanggan memerlukan bukti pelunasan aktual yang sah.';
+        }
+        return null;
     }
 
     private function validateCompletion(array $header, array $details): void

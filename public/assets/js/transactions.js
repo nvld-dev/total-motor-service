@@ -1,6 +1,6 @@
 import { messageFor, request, setupListing } from './master-data.js';
 import { setupTransactionOperations, transactionDetailUrl } from './transaction-operation.js';
-import { setupServicePos } from './transaction-pos.js';
+import { setupTransactionPos } from './transaction-pos.js';
 import { rupiah, validQuantity } from './transaction-money.js';
 
 const panel = document.querySelector('[data-transaction-recovery]');
@@ -10,7 +10,7 @@ const pos = document.querySelector('[data-transaction-pos]');
 const detail = document.querySelector('[data-transaction-detail]');
 
 if (listing) setupListing(listing.id);
-if (pos) setupServicePos(pos, operations);
+if (pos) setupTransactionPos(pos, operations);
 if (detail) {
     const id = Number(detail.dataset.id);
     const receipt = operations.receipt(id);
@@ -130,7 +130,8 @@ if (detail) {
                 return;
             }
             if (!form.elements.confirmed.checked) {
-                showError('Centang konfirmasi pemakaian aktual sebelum melanjutkan.', form.elements.confirmed);
+                showError(form.hasAttribute('data-retail') ? 'Konfirmasi bahwa barang benar-benar diserahkan.'
+                    : 'Centang konfirmasi pemakaian aktual sebelum melanjutkan.', form.elements.confirmed);
                 return;
             }
             operations.send(operation, {

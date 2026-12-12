@@ -46,15 +46,15 @@ $format = static fn (int $value): string => number_format($value, 0, ',', '.');
             $empty = (int) $ringkasan['proses'] + (int) $ringkasan['selesai'] + (int) $ringkasan['batal'] === 0;
             View::render('components/data-state', [
                 'state' => 'empty', 'title' => $empty ? 'Belum ada transaksi' : 'Transaksi tidak ditemukan',
-                'message' => $empty ? 'Buat transaksi servis pertama.' : 'Ubah kata kunci atau reset filter.',
-            ] + ($empty ? ['action' => ['label' => 'Transaksi Baru', 'icon' => 'plus', 'href' => '/transaksi/servis/baru']] : []));
+                'message' => $empty ? 'Buat transaksi servis atau retail pertama.' : 'Ubah kata kunci atau reset filter.',
+            ] + ($empty ? ['action' => ['label' => 'Transaksi Baru', 'icon' => 'plus', 'href' => '/transaksi/baru']] : []));
             ?>
         <?php else: ?>
             <?php
             $columns = [
                 'number' => ['label' => 'No.', 'numeric' => true], 'receipt' => ['label' => 'Nomor Nota', 'truncate' => true],
                 'date' => ['label' => 'Tanggal'], 'customer' => ['label' => 'Pelanggan', 'truncate' => true],
-                'vehicle' => ['label' => 'Kendaraan'], 'kind' => ['label' => 'Jenis'],
+                'vehicle' => ['label' => 'Kendaraan'], 'kind' => ['label' => 'Jenis', 'badge' => true],
                 'total' => ['label' => 'Total', 'numeric' => true],
                 'status' => ['label' => 'Status Transaksi', 'badge' => true],
                 'payment' => ['label' => 'Status Pembayaran', 'badge' => true],
@@ -65,8 +65,8 @@ $format = static fn (int $value): string => number_format($value, 0, ',', '.');
                 $rows[] = [
                     'number' => $format($offset + $index + 1), 'receipt' => $row['no_nota'],
                     'date' => date('d/m/Y H:i', strtotime($row['tanggal'])),
-                    'customer' => $row['nama_pelanggan'] ?? 'Umum', 'vehicle' => $row['no_polisi'] ?? '—',
-                    'kind' => ucfirst($row['jenis']), 'total' => Rupiah::formatDecimal($row['total']),
+                    'customer' => $row['nama_pelanggan'] ?? 'Tanpa Pelanggan', 'vehicle' => $row['no_polisi'] ?? '—',
+                    'kind' => $row['jenis'], 'total' => Rupiah::formatDecimal($row['total']),
                     'status' => $row['status_transaksi'], 'payment' => $row['status_pembayaran'], 'actions' => $row,
                 ];
             }

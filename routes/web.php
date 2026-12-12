@@ -153,6 +153,15 @@ return [
     '/transaksi/servis/baru' => [
         'methods' => ['GET' => $transactionPages->create(...), 'HEAD' => $transactionPages->create(...)],
     ],
+    '/transaksi/baru' => [
+        'methods' => ['GET' => $transactionPages->choose(...), 'HEAD' => $transactionPages->choose(...)],
+    ],
+    '/transaksi/retail/baru' => [
+        'methods' => ['GET' => $transactionPages->createRetail(...), 'HEAD' => $transactionPages->createRetail(...)],
+    ],
+    '/transaksi/retail/edit' => [
+        'methods' => ['GET' => $transactionPages->editRetail(...), 'HEAD' => $transactionPages->editRetail(...)],
+    ],
     '/transaksi/detail' => [
         'methods' => ['GET' => $transactionPages->detail(...), 'HEAD' => $transactionPages->detail(...)],
     ],

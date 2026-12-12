@@ -333,7 +333,7 @@ try {
     fixturesCreated = true;
     pass('Seeder Phase 02 membuat tiga akun dummy dan menyimpan hash pada database uji');
     const base = await server();
-    if (process.argv.includes('--service-pos')) {
+    if (process.argv.includes('--service-pos') || process.argv.includes('--retail-pos')) {
         const { servicePosTests } = await import('./service-pos-browser.mjs');
         await servicePosTests({ base, php, root, tag, username, password });
     } else if (process.argv.includes('--transactions')) {

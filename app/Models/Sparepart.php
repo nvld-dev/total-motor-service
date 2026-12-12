@@ -7,6 +7,11 @@ final class Sparepart
 {
     public const LOW_STOCK_MAX = 5;
 
+    public static function normalizeCode(string $value): string
+    {
+        return mb_strtoupper(preg_replace('/\A[\p{Z}\s]+|[\p{Z}\s]+\z/u', '', $value) ?? '');
+    }
+
     public static function stockCondition(int $stock): string
     {
         return match (true) {
