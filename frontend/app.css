@@ -721,20 +721,32 @@
 .payment-history li { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--control-radius); }
 .payment-history-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-variant-numeric: tabular-nums; }
 .payment-history-note { overflow-wrap: anywhere; white-space: pre-wrap; }
-#transaction-payment-dialog {
+.payment-history .payment-history-refund { border-inline-start: 3px solid var(--danger-text); }
+.payment-history-refund .payment-history-heading { color: var(--danger-text); }
+:is(#transaction-payment-dialog, #transaction-cancel-dialog, #transaction-refund-dialog, #transaction-increase-dialog, #transaction-return-dialog) {
     height: fit-content;
     max-height: calc(var(--payment-viewport-height, 100dvh) - 24px);
     width: min(520px, calc(100% - 24px));
 }
-#transaction-payment-dialog[open] {
+:is(#transaction-payment-dialog, #transaction-cancel-dialog, #transaction-refund-dialog, #transaction-increase-dialog, #transaction-return-dialog)[open] {
     display: flex; flex-direction: column; overflow: hidden;
     bottom: auto;
     top: calc(var(--payment-viewport-top, 0px) + var(--payment-viewport-height, 100dvh) / 2);
     margin-block: 0;
     transform: translateY(-50%);
 }
-#transaction-payment-dialog :is(.dialog-header, .dialog-actions) { flex-shrink: 0; }
-#transaction-payment-dialog .dialog-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 12px; }
+:is(#transaction-payment-dialog, #transaction-cancel-dialog, #transaction-refund-dialog, #transaction-increase-dialog, #transaction-return-dialog) :is(.dialog-header, .dialog-actions) { flex-shrink: 0; }
+:is(#transaction-payment-dialog, #transaction-cancel-dialog, #transaction-refund-dialog, #transaction-increase-dialog, #transaction-return-dialog) .dialog-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 12px; }
+#transaction-cancel-dialog, #transaction-return-dialog { width: min(660px, calc(100% - 24px)); }
+.transaction-adjustment-check { display: flex; gap: 8px; align-items: start; }
+.transaction-adjustment-check input { flex: 0 0 auto; margin-top: 4px; }
+.transaction-adjustment-stock h3 { font-weight: 600; margin-bottom: 8px; }
+.transaction-adjustment-item { display: grid; gap: 6px; padding: 10px 0; border-block-start: 1px solid var(--border); }
+.transaction-adjustment-origin { display: grid; grid-template-columns: minmax(0, 1fr) 72px; align-items: center; gap: 8px; }
+.transaction-adjustment-origin small { display: block; }
+.transaction-adjustment-origin input { text-align: center; }
+[data-adjustment-loading] .spinner { display: inline-flex; vertical-align: middle; }
+#batal { scroll-margin-top: 76px; }
 .payment-form, .payment-form fieldset { display: grid; gap: 12px; min-inline-size: 0; }
 .payment-amount-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
 .payment-amount-row .button { margin-top: 23px; min-height: 42px; }

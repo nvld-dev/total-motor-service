@@ -39,7 +39,7 @@ try {
     migrate($pdo, $fresh, $plan, false);
     migrate($pdo, $fresh, $plan, true);
     $assert((int) $pdo->query('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()')->fetchColumn() === 16,
-        'Instalasi baru menerapkan migration 001 sampai 003 dari kosong');
+        'Instalasi baru menerapkan migration 001 sampai 004 dari kosong');
 
     $upgrade = $prefix . '_upgrade';
     $scratch[] = $upgrade;
@@ -63,19 +63,29 @@ try {
     $assert($reject(fn () => migrate($pdo, $upgrade, $plan, true), 'belum lengkap'), 'Verify mendeteksi migration 002 yang baru selesai sebagian');
     $through002 = $definitions;
     array_pop($through002['transaksi']);
-    migrate($pdo, $upgrade, [$through002, array_slice($steps, 0, -1)], false);
+    array_pop($through002['transaksi']);
+    migrate($pdo, $upgrade, [$through002, array_slice($steps, 0, -2)], false);
     $assert($reject(fn () => migrate($pdo, $upgrade, $plan, true), 'belum lengkap'), 'Verify mendeteksi CHECK migration 003 yang tertunda');
     $pdo->exec("INSERT INTO transaksi (id_user, no_nota, jenis, tanggal, subtotal, total)
         VALUES (1, 'FIXTURE-ANONIM', 'retail', '2025-04-01 08:00:00', 100, 100)");
     $partial = fn () => $pdo->exec("UPDATE transaksi SET status_pembayaran = 'sebagian' WHERE no_nota = 'FIXTURE-ANONIM'");
     $assert($reject($partial, 'ck_transaksi_identitas'), 'Migration 002 menolak status Sebagian untuk retail anonim');
+    $through003 = $definitions;
+    array_pop($through003['transaksi']);
+    migrate($pdo, $upgrade, [$through003, array_slice($steps, 0, -1)], false);
+    $cancel = fn () => $pdo->exec("UPDATE transaksi SET status_transaksi = 'batal', tanggal_batal = tanggal,
+        alasan_batal = 'Fixture' WHERE no_nota = 'FIXTURE-ANONIM'");
+    $assert($partial() === 1 && $reject($cancel, 'ck_transaksi_identitas'), 'Migration 003 masih menolak pembatalan retail anonim Sebagian');
+    $assert($reject(fn () => migrate($pdo, $upgrade, $plan, true), 'belum lengkap'), 'Verify mendeteksi CHECK migration 004 yang tertunda');
     migrate($pdo, $upgrade, $plan, false);
     migrate($pdo, $upgrade, $plan, false);
     migrate($pdo, $upgrade, $plan, true);
     $assert($before === $pdo->query('SELECT * FROM transaksi')->fetch(), 'Upgrade dan pengulangan mempertahankan header bisnis lama');
-    $assert($partial() === 1 && $reject(fn () => $pdo->exec("UPDATE transaksi SET status_transaksi = 'selesai',
+    $assert($reject(fn () => $pdo->exec("UPDATE transaksi SET status_transaksi = 'selesai',
         tanggal_selesai = tanggal WHERE no_nota = 'FIXTURE-ANONIM'"), 'ck_transaksi_identitas'),
-        'Migration 003 mengizinkan retail anonim Sebagian hanya selama Proses');
+        'Migration 004 tetap menolak penyerahan retail anonim Sebagian');
+    $assert($cancel() === 1 && $pdo->query("SELECT status_pembayaran FROM transaksi WHERE no_nota = 'FIXTURE-ANONIM'")->fetchColumn() === 'sebagian',
+        'Migration 004 mengizinkan pembatalan retail anonim dengan status Sebagian');
 } catch (Throwable $error) {
     fwrite(STDERR, $error->getMessage() . PHP_EOL);
     $failed = true;

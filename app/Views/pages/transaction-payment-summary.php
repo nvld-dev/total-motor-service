@@ -7,7 +7,25 @@ use App\Helpers\View;
 $money = static fn (?string $value): string => $value === null ? '—' : Rupiah::formatDecimal($value);
 ?>
 <section class="card transaction-panel" id="pembayaran" aria-labelledby="transaction-payment-summary">
-    <h2 id="transaction-payment-summary">Ringkasan Pembayaran</h2>
+    <h2 id="transaction-payment-summary"><?= $refund === null ? 'Ringkasan Pembayaran' : 'Ringkasan Refund' ?></h2>
+    <?php if ($refund !== null): ?>
+        <dl class="transaction-facts">
+            <?php foreach (['total_pembayaran' => 'Total pembayaran sebelumnya', 'refund_disepakati' => 'Refund disepakati',
+                'refund_aktual' => 'Refund sudah dibayarkan', 'sisa_refund' => 'Sisa kewajiban refund',
+                'dana_ditahan' => 'Pembayaran yang dipertahankan', 'kas_bersih' => 'Kas bersih pelanggan'] as $field => $label): ?>
+                <div><dt><?= View::e($label) ?></dt><dd data-refund-summary="<?= View::e($field) ?>"><?= View::e($money($refund[$field])) ?></dd></div>
+            <?php endforeach; ?>
+            <div><dt>Status pembayaran saat batal</dt><dd><?php View::render('components/badge', ['status' => $balance['status_pembayaran']]); ?></dd></div>
+            <div><dt>Status realisasi</dt><dd><?= View::e($refund['status']) ?></dd></div>
+        </dl>
+        <?php if ($refund['boleh_refund']): ?>
+            <div class="transaction-actions">
+                <?php View::render('components/button', ['label' => 'Catat Refund', 'icon' => 'wallet', 'controls' => ['adjustment-open' => 'refund']]); ?>
+            </div>
+        <?php elseif ($refund['alasan'] !== null): ?>
+            <p class="transaction-notice"><?= View::e($refund['alasan']) ?></p>
+        <?php endif; ?>
+    <?php else: ?>
     <dl class="transaction-facts">
         <div><dt>Total transaksi</dt><dd><?= View::e($money($balance['total'])) ?></dd></div>
         <div><dt>Total pembayaran aktual</dt><dd><?= View::e($money($balance['total_pembayaran'])) ?></dd></div>
@@ -27,13 +45,14 @@ $money = static fn (?string $value): string => $value === null ? '—' : Rupiah:
     <?php elseif ($balance['sisa_tagihan'] !== '0.00'): ?>
         <p class="transaction-notice"><?= View::e($balance['alasan']) ?></p>
     <?php endif; ?>
-    <h3 class="payment-history-title">Riwayat Pembayaran</h3>
+    <?php endif; ?>
+    <h3 class="payment-history-title"><?= $refund === null ? 'Riwayat Pembayaran' : 'Riwayat Pembayaran dan Refund' ?></h3>
     <?php if ($payment['riwayat'] === []): ?>
-        <p class="caption"><?= $balance['total'] === '0.00' ? 'Total Rp0. Status Lunas otomatis.' : 'Belum ada catatan pembayaran.' ?></p>
+        <p class="caption"><?= $refund === null && $balance['total'] === '0.00' ? 'Total Rp0. Status Lunas otomatis.' : 'Belum ada catatan pembayaran.' ?></p>
     <?php else: ?>
         <ul class="payment-history" aria-label="Riwayat Pembayaran">
             <?php foreach ($payment['riwayat'] as $entry): ?>
-                <li>
+                <li<?= $entry['jenis'] === 'refund' ? ' class="payment-history-refund"' : '' ?>>
                     <div class="payment-history-heading">
                         <strong><?= View::e(ucfirst($entry['jenis']) . ' · ' . ucfirst($entry['metode'])) ?></strong>
                         <strong><?= View::e(($entry['jenis'] === 'refund' ? '−' : '') . $money($entry['jumlah'])) ?></strong>
@@ -41,8 +60,10 @@ $money = static fn (?string $value): string => $value === null ? '—' : Rupiah:
                     <dl class="transaction-facts">
                         <div><dt>Waktu</dt><dd><?= View::e(date('d/m/Y H:i:s', strtotime($entry['tanggal']))) ?> WIB</dd></div>
                         <div><dt>Administrator</dt><dd><?= View::e($entry['administrator']) ?></dd></div>
-                        <div><dt>Uang diterima</dt><dd><?= View::e($money($entry['uang_diterima'])) ?></dd></div>
-                        <div><dt>Kembalian</dt><dd><?= View::e($money($entry['kembalian'])) ?></dd></div>
+                        <?php if ($entry['jenis'] === 'pembayaran'): ?>
+                            <div><dt>Uang diterima</dt><dd><?= View::e($money($entry['uang_diterima'])) ?></dd></div>
+                            <div><dt>Kembalian</dt><dd><?= View::e($money($entry['kembalian'])) ?></dd></div>
+                        <?php endif; ?>
                     </dl>
                     <?php if ($entry['keterangan'] !== null): ?>
                         <p class="payment-history-note"><span class="caption">Keterangan</span> <span><?= View::e($entry['keterangan']) ?></span></p>

@@ -19,6 +19,9 @@ if ($value['status_transaksi'] === 'proses') {
     if ($value['ada_item']) {
         $items[] = ['text' => $value['jenis'] === 'retail' ? 'Periksa Penyerahan' : 'Selesaikan Transaksi', 'icon' => 'circle-check', 'href' => $detail . '#selesai'];
     }
+    if ($value['boleh_batal']) {
+        $items[] = ['text' => 'Batalkan Transaksi', 'icon' => 'x', 'href' => $detail . '#batal'];
+    }
 }
 View::render('components/dropdown', [
     'label' => 'Aksi ' . $value['no_nota'], 'icon' => 'ellipsis', 'iconOnly' => true, 'items' => $items,

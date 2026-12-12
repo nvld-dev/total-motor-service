@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Repositories\CustomerRepository;
+use App\Repositories\IdempotencyRepository;
 use App\Repositories\PaymentRepository;
 use App\Repositories\TransactionRepository;
 use App\Repositories\VehicleRepository;
@@ -20,13 +21,16 @@ final class TransactionService
     public const INCREASE = 'transaksi.koreksi_tambah';
     public const RETURN_STOCK = 'transaksi.koreksi_kembali';
 
-    public const HTTP_OPERATIONS = [self::CREATE, self::EDIT, self::USE_STOCK, self::COMPLETE, PaymentService::RECORD];
+    public const HTTP_OPERATIONS = [self::CREATE, self::EDIT, self::USE_STOCK, self::COMPLETE, PaymentService::RECORD,
+        CancellationService::RECORD, RefundService::RECORD, self::INCREASE, self::RETURN_STOCK];
 
     private readonly TransactionRepository $repository;
     private readonly TransactionDetailService $details;
     private readonly TransactionStockService $stock;
     private readonly PaymentRepository $payments;
     private readonly PaymentService $paymentService;
+    private readonly CancellationService $cancellation;
+    private readonly RefundService $refunds;
     private readonly PersistentIdempotencyService $idempotency;
     private readonly CustomerRepository $customers;
     private readonly VehicleRepository $vehicles;
@@ -38,6 +42,8 @@ final class TransactionService
         $this->stock = new TransactionStockService($pdo);
         $this->payments = new PaymentRepository($pdo);
         $this->paymentService = new PaymentService($pdo);
+        $this->cancellation = new CancellationService($this->repository, $this->stock, $this->paymentService);
+        $this->refunds = new RefundService($pdo);
         $this->idempotency = new PersistentIdempotencyService($pdo);
         $this->customers = new CustomerRepository($pdo);
         $this->vehicles = new VehicleRepository($pdo);
@@ -45,7 +51,7 @@ final class TransactionService
 
     public function issueKey(string $operation, int $user): string
     {
-        TransactionInput::choice($operation, [...self::HTTP_OPERATIONS, self::INCREASE, self::RETURN_STOCK], 'operasi');
+        TransactionInput::choice($operation, self::HTTP_OPERATIONS, 'operasi');
         return $this->idempotency->issue($operation, $user);
     }
 
@@ -62,6 +68,18 @@ final class TransactionService
     public function recordPayment(int $user, mixed $key, array $input): array
     {
         return $this->paymentService->record($user, $key, $input);
+    }
+
+    public function cancel(int $user, mixed $key, array $input): array
+    {
+        $payload = $this->cancellation->normalize($key, $input);
+        return $this->mutate(CancellationService::RECORD, $user, $key, $input, $payload,
+            fn (int $id, array $state): array => $this->cancellation->cancel($user, $state, ...$payload));
+    }
+
+    public function recordRefund(int $user, mixed $key, array $input): array
+    {
+        return $this->refunds->record($user, $key, $input);
     }
 
     public function operationStatus(array $input, int $user, mixed $key, bool $retire): array
@@ -177,43 +195,36 @@ final class TransactionService
 
     public function correctIncrease(int $user, mixed $key, array $input): array
     {
-        [$detail, $reason, $adjustBill] = $this->correctionInput($input);
+        [$detail, $reason, $adjustBill] = $this->correctionInput($key, $input);
         $quantity = TransactionInput::positiveInt($input['jumlah'] ?? null, 'jumlah');
         return $this->mutate(self::INCREASE, $user, $key, $input, [$detail, $reason, $adjustBill, $quantity],
             function (int $id, array $state) use ($user, $detail, $reason, $adjustBill, $quantity): array {
                 $this->requireCorrection($state, $detail);
+                $bill = null;
                 if ($adjustBill) {
                     $newQuantity = $state['details'][$detail]['qty'] + $quantity;
-                    $this->adjustQuantity($id, $state, $detail, $newQuantity);
+                    $bill = $this->adjustQuantity($id, $state, $detail, $newQuantity);
                 }
-                return ['id_mutasi' => $this->stock->allocate($state['details'], [$detail => ['jumlah' => $quantity]], $user, $reason)];
+                return ['id_mutasi' => $this->stock->allocate($state['details'], [$detail => ['jumlah' => $quantity]], $user, $reason),
+                    'tagihan' => $bill];
             });
     }
 
     public function correctReturn(int $user, mixed $key, array $input): array
     {
-        [$detail, $reason, $adjustBill] = $this->correctionInput($input);
-        $origins = [];
-        $quantity = 0;
-        foreach (TransactionInput::entries($input['alokasi_asal'] ?? null, 'alokasi_asal') as $line) {
-            $origin = TransactionInput::positiveInt($line['id_alokasi_asal'] ?? null, 'id_alokasi_asal');
-            if (isset($origins[$origin])) {
-                throw TransactionInput::invalid('alokasi_asal', 'Isi satu jumlah untuk setiap alokasi asal.');
-            }
-            $origins[$origin] = TransactionInput::positiveInt($line['jumlah'] ?? null, 'jumlah');
-            $quantity += $origins[$origin];
-            TransactionInput::positiveInt($quantity, 'jumlah');
-        }
-        ksort($origins, SORT_NUMERIC);
+        [$detail, $reason, $adjustBill] = $this->correctionInput($key, $input);
+        $origins = CancellationService::normalizeReturns(TransactionInput::entries($input['alokasi_asal'] ?? null, 'alokasi_asal'));
+        $quantity = TransactionInput::positiveInt(array_sum($origins), 'jumlah');
         return $this->mutate(self::RETURN_STOCK, $user, $key, $input, [$detail, $reason, $adjustBill, $origins],
             function (int $id, array $state) use ($user, $detail, $reason, $adjustBill, $origins, $quantity): array {
                 $part = $this->requireCorrection($state, $detail);
                 $movements = $this->stock->returnToOrigins($detail, $part, $origins, $user, $reason);
+                $bill = null;
                 if ($adjustBill) {
                     $newQuantity = $state['details'][$detail]['qty'] - $quantity;
-                    $this->adjustQuantity($id, $state, $detail, $newQuantity);
+                    $bill = $this->adjustQuantity($id, $state, $detail, $newQuantity);
                 }
-                return ['id_mutasi' => $movements];
+                return ['id_mutasi' => $movements, 'tagihan' => $bill];
             });
     }
 
@@ -239,6 +250,11 @@ final class TransactionService
             $page = $this->repository->page($filter, $forScreen);
             if ($forScreen) {
                 $page['transaksi'] = $this->paymentService->forListing($page['transaksi']);
+                foreach ($page['transaksi'] as &$row) {
+                    $row['boleh_batal'] = $row['status_transaksi'] === 'proses' && $row['ada_item']
+                        && $this->cancellation->eligibility($this->state($row['id_transaksi'], false)) === null;
+                }
+                unset($row);
                 $page['ringkasan'] = $this->repository->summary(date('Y-m-d'));
             }
             return $page;
@@ -262,6 +278,10 @@ final class TransactionService
                     || $state['payments'] !== [] || $state['usage'] !== []];
             if ($forScreen) {
                 $result['informasi_pembayaran'] = $this->paymentService->presentation($state['header']);
+                $result['ringkasan_refund'] = $this->refunds->summary($state['header']);
+                $result['alasan_tidak_bisa_batal'] = $this->cancellation->eligibility($state);
+                $result['asal_retur'] = CancellationService::origins($result['alokasi']);
+                $result['koreksi_tagihan'] = (new IdempotencyRepository($this->pdo))->billingCorrections($id);
                 $result['alasan_penyerahan'] = $this->handoverProblem($state['header']);
                 $result['administrator'] = $this->repository->administrator($state['header']['id_user']);
                 $result['stok'] = $this->repository->itemStock($id);
@@ -326,34 +346,53 @@ final class TransactionService
         return $this->paymentService->anonymousHandoverProblem($header);
     }
 
-    private function correctionInput(array $input): array
+    private function correctionInput(mixed $key, array $input): array
     {
         $this->confirm($input);
         $adjustBill = $input['sesuaikan_tagihan'] ?? false;
         if (!is_bool($adjustBill)) {
             throw TransactionInput::invalid('sesuaikan_tagihan', 'Gunakan nilai boolean.');
         }
-        return [TransactionInput::positiveInt($input['id_detail'] ?? null, 'id_detail'),
-            TransactionInput::text($input['alasan'] ?? null, 'alasan', 500, true), $adjustBill];
+        $reason = TransactionInput::text($input['alasan'] ?? null, 'alasan', 500, true);
+        PaymentService::verifyNote($key, $reason, $input, 'alasan koreksi');
+        return [TransactionInput::positiveInt($input['id_detail'] ?? null, 'id_detail'), $reason, $adjustBill];
     }
 
     private function requireCorrection(array $state, int $detail): int
     {
-        if ($state['payments'] !== [] || !isset($state['usage'][$detail])) {
-            throw new TransactionProblem(409, 'Koreksi memerlukan histori pemakaian dan transaksi tanpa catatan pembayaran.');
+        if (!isset($state['usage'][$detail])) {
+            throw new TransactionProblem(409, 'Koreksi memerlukan histori pemakaian pada detail suku cadang.');
         }
+        $this->paymentService->actualPayment($state['header']);
+        TransactionMoney::verifyBill($state['header'], $state['details']);
         $this->requireHandover($state['header']);
         $this->stock->availableLines($state['details'], $state['usage']);
         return $this->stock->partForDetail($state['details'], $detail);
     }
 
-    private function adjustQuantity(int $id, array $state, int $detail, int $quantity): void
+    private function adjustQuantity(int $id, array $state, int $detail, int $quantity): array
     {
+        if ($quantity < 1) {
+            throw TransactionInput::invalid('sesuaikan_tagihan', 'Qty tagihan minimal satu. Retur fisik dapat dicatat dengan mempertahankan tagihan.');
+        }
         $details = $state['details'];
         $details[$detail] = $this->details->withQuantity($details[$detail], $quantity);
         $totals = TransactionMoney::totals($details, $state['header']);
+        $paid = $this->paymentService->actualPayment($state['header']);
+        $total = TransactionMoney::minor($totals['total']);
+        if ($total < $paid) {
+            throw new TransactionProblem(409, 'Koreksi membuat total tagihan lebih kecil dari pembayaran aktual.');
+        }
+        if ($state['header']['jenis'] === 'retail' && $state['header']['id_pelanggan'] === null && $paid < $total) {
+            throw new TransactionProblem(409, 'Koreksi tagihan retail anonim setelah pemakaian harus tetap terlunasi.');
+        }
         $this->repository->updateDetail($detail, $details[$detail]);
-        $this->repository->updateTotals($id, $totals);
+        $this->repository->updateTotals($id, $totals, PaymentService::statusForPaid(TransactionMoney::decimal($paid), $totals['total']));
+        $billFields = array_flip(['subtotal', 'diskon', 'total']);
+        return ['id_detail' => $detail, 'harga' => $details[$detail]['harga'],
+            'sebelum' => ['qty' => $state['details'][$detail]['qty'], 'subtotal_item' => $state['details'][$detail]['subtotal']]
+                + array_intersect_key($state['header'], $billFields),
+            'sesudah' => ['qty' => $quantity, 'subtotal_item' => $details[$detail]['subtotal']] + array_intersect_key($totals, $billFields)];
     }
 
     private function state(int $id, bool $lock): array

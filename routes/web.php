@@ -202,6 +202,18 @@ return [
         'methods' => ['GET' => $transactions->payments(...), 'HEAD' => $transactions->payments(...),
             'POST' => $transactions->recordPayment(...)],
     ],
+    '/api/transaksi/batal' => [
+        'methods' => ['POST' => $transactions->cancel(...)],
+    ],
+    '/api/transaksi/refund' => [
+        'methods' => ['POST' => $transactions->recordRefund(...)],
+    ],
+    '/api/transaksi/koreksi/tambah' => [
+        'methods' => ['POST' => $transactions->correctIncrease(...)],
+    ],
+    '/api/transaksi/koreksi/kembali' => [
+        'methods' => ['POST' => $transactions->correctReturn(...)],
+    ],
     '/logout' => [
         'methods' => ['POST' => $authController->logout(...)],
     ],

@@ -28,7 +28,8 @@ final class TransactionAuditRepository
             WITH bills AS (
                 SELECT id_transaksi, SUM(subtotal) AS subtotal FROM transaksi_detail GROUP BY id_transaksi
             ), payments AS (
-                SELECT id_transaksi, COUNT(*) AS entries, SUM(IF(jenis = 'pembayaran', jumlah, -jumlah)) AS net
+                SELECT id_transaksi, COUNT(*) AS entries, SUM(IF(jenis = 'pembayaran', jumlah, -jumlah)) AS net,
+                    SUM(IF(jenis = 'pembayaran', jumlah, 0)) AS paid, SUM(IF(jenis = 'refund', jumlah, 0)) AS refunded
                 FROM pembayaran GROUP BY id_transaksi
             ), stock_usage AS (
                 SELECT p.id_detail, SUM(IF(p.jenis = 'keluar', a.jumlah, -a.jumlah)) AS net,
@@ -71,6 +72,13 @@ final class TransactionAuditRepository
                     OR t.status_pembayaran <> CASE WHEN COALESCE(p.net, 0) = t.total THEN 'lunas'
                         WHEN COALESCE(p.net, 0) = 0 THEN 'belum_bayar' ELSE 'sebagian' END)
             ) AS payment_status_mismatches, (
+                SELECT COUNT(*) FROM transaksi t LEFT JOIN payments p USING (id_transaksi)
+                WHERE t.status_transaksi = 'batal' AND (COALESCE(p.paid, 0) > t.total
+                    OR COALESCE(p.refunded, 0) > t.refund_disepakati OR t.refund_disepakati > COALESCE(p.paid, 0)
+                    OR EXISTS (SELECT 1 FROM pembayaran r WHERE r.id_transaksi = t.id_transaksi AND (
+                        (r.jenis = 'pembayaran' AND r.tanggal > t.tanggal_batal)
+                        OR (r.jenis = 'refund' AND (r.tanggal < t.tanggal_batal OR r.uang_diterima IS NOT NULL OR r.kembalian <> 0)))))
+            ) AS cancellation_ledger_mismatches, (
                 SELECT COUNT(*) FROM transaksi t
                 WHERE (t.status_transaksi = 'selesai' AND (t.tanggal_selesai IS NULL OR t.tanggal_selesai < t.tanggal))
                     OR (t.status_transaksi <> 'selesai' AND t.tanggal_selesai IS NOT NULL)

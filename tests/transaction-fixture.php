@@ -321,6 +321,8 @@ try {
         'stock' => $fixture->stock((int) $argv[3]),
         'integration-part' => $fixture->part('INTEGRATION', 80000),
         'payment-retail-part' => $fixture->part('PAYMENT-RETAIL', 80000, [2 => 50000, 5 => 60000]),
+        'cancellation-part' => in_array($argv[3], ['full', 'none', 'rollback', 'correction', 'browser'], true)
+            ? $fixture->part('CANCEL-' . strtoupper($argv[3]), 80000, [2 => 50000, 5 => 60000]) : throw new RuntimeException('SKU fixture tidak valid.'),
         'integration-totals' => $fixture->integrationTotals((int) $argv[3], (int) $argv[4], (int) $argv[5]),
         'audit-probe' => $fixture->auditProbe((int) $argv[3]),
         'pay' => $fixture->pay((int) $argv[3], $argv[4]),
@@ -373,6 +375,7 @@ try {
         })(),
         'suite' => require __DIR__ . '/transaction-cases.php',
         'payment' => require __DIR__ . '/payment-fixture.php',
+        'cancellation' => require __DIR__ . '/cancellation-fixture.php',
         default => throw new RuntimeException('Operasi fixture tidak valid.'),
     };
     if ($output !== null) {

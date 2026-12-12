@@ -26,6 +26,21 @@
 | 07 — Transaction & POS | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna sebelum Phase 08. |
 | 08.1 — Payment Engine | Tunai, transfer, DP, pelunasan, API riwayat dan penyerahan retail anonim tersedia. Siap ditinjau pengguna. |
 | 08.2 — Payment UI | Implementasi, Chrome, regresi terarah dan audit baca-saja lulus. Siap ditinjau pengguna. |
+| 08.3 — Cancellation & Refund | Pembatalan, retur FIFO, refund bertahap, dan koreksi yang didukung tersedia. Migration 004 terverifikasi pada skema uji. Siap ditinjau sesuai batasan yang disetujui. |
+
+## Perubahan Phase 08.3
+
+- Mulai dari `5c49192`. Daftar dan detail menampilkan aksi pembatalan berdasarkan kelayakan server. Administrator memilih retur per alokasi asal dan meninjau HPP neto serta kesepakatan. Status Batal mempertahankan data historis dan memisahkan penyimpanan kesepakatan dari setiap realisasi refund. [Panduan review manual](../README.md#pembatalan-refund-dan-koreksi-phase-083)
+- Refund memakai metode tunai/transfer dengan konfirmasi, riwayat baca-saja, perhitungan dana ditahan, kewajiban, dan kas bersih. Pembatalan dan refund memakai transaksi tulis serta tanda terima persisten terpisah. Koreksi fisik dan tagihan sesuai D12/D16 memakai alokasi FIFO, harga snapshot, alasan dan riwayat perubahan.
+- Migration 004 dan DBML mendukung retail anonim Batal dengan pembayaran Belum Bayar atau Sebagian. Skema pengembangan diperiksa baca-saja dan migration 004 masih tertunda di sana. Saldo refund pecahan di bawah Rp1 dipertahankan. Retur fisik ke neto nol tetap menyimpan detail dan tagihan. [Keputusan dan dampak Phase 11](DECISIONS.md#phase-083--pembatalan-refund-dan-koreksi) · [Hasil verifikasi](TESTING.md#phase-083--pembatalan-refund-dan-koreksi)
+
+| Cakupan | File baru | File yang diubah |
+|---|---|---|
+| Service dan API | `CancellationService.php`, `RefundService.php` | `TransactionService.php`, `PaymentService.php`, `TransactionController.php`, `routes/web.php` |
+| Data dan audit | `004_anonymous_retail_cancellation.sql` | `schema.dbml`, `TransactionRepository.php`, `PaymentRepository.php`, `IdempotencyRepository.php`, `TransactionAuditRepository.php` |
+| UI transaksi | `transaction-adjustment-dialog.php`, `transaction-adjustment.js` | `transaction-recovery.php`, `transaction-actions.php`, `transaction-detail.php`, `transaction-payment-summary.php`, `transaction-money.js`, `transaction-operation.js`, `transaction-payment.js`, `transactions.js`, sumber dan hasil build `app.css`, `package.json` |
+| Uji | `cancellations.mjs`, `cancellation-fixture.php`, `cancellation-ui-browser.mjs` | `authentication.mjs`, `migrations.php`, `service-pos-browser.mjs`, `transaction-fixture.php`, `transactions.mjs` |
+| Dokumentasi | — | `README.md`, `DATABASE.md`, `DECISIONS.md`, `PROGRESS.md`, `TESTING.md` |
 
 ## Perubahan Phase 08.2
 

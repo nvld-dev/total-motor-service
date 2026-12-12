@@ -31,6 +31,13 @@ export function discountInput(type, value) {
     return amount <= (type === 'persen' ? 10000n : maxMinor) ? toDecimal(amount) : null;
 }
 
+export function wholeAmount(value) {
+    const decimal = discountInput('nominal', value.trim());
+    if (decimal === null) return null;
+    const whole = (minorUnits(decimal) + 50n) / 100n * 100n;
+    return whole <= maxMinor ? whole : null;
+}
+
 export function previewTotals(subtotal, type, value) {
     if (subtotal > maxMinor) return { error: 'Subtotal transaksi melebihi kapasitas penyimpanan.', field: 'items' };
     if (value === null) return { error: type === 'persen' ? 'Gunakan 0–100 dengan maksimal dua angka desimal.'

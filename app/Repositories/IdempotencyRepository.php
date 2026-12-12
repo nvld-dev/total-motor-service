@@ -50,4 +50,22 @@ final class IdempotencyRepository
         $statement = $this->pdo->prepare('UPDATE idempotency_keys SET operation = ? WHERE id = ? AND fingerprint IS NULL');
         $statement->execute([$operation, $id]);
     }
+
+    public function billingCorrections(int $transaction): array
+    {
+        $statement = $this->pdo->prepare("SELECT p.tanggal, p.keterangan, u.nama AS administrator,
+            JSON_EXTRACT(i.result, '$.tagihan') AS tagihan
+            FROM idempotency_keys i
+            JOIN persediaan p ON p.id_persediaan = CAST(i.result->>'$.id_mutasi[0]' AS UNSIGNED)
+            JOIN users u ON u.id_user = i.id_user
+            WHERE i.id_transaksi = ? AND i.operation IN ('transaksi.koreksi_tambah', 'transaksi.koreksi_kembali')
+                AND JSON_TYPE(JSON_EXTRACT(i.result, '$.tagihan')) = 'OBJECT'
+            ORDER BY p.id_persediaan");
+        $statement->execute([$transaction]);
+        return array_map(static function (array $row): array {
+            $values = json_decode($row['tagihan'], true, 32, JSON_THROW_ON_ERROR);
+            unset($row['tagihan']);
+            return $row + $values;
+        }, $statement->fetchAll());
+    }
 }

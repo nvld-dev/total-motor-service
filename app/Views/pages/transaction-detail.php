@@ -15,6 +15,10 @@ $date = static fn (?string $date): string => $date === null ? '—' : date('d/m/
 $proof = $record['pembayaran'] !== [];
 $payment = $record['informasi_pembayaran'];
 $balance = $payment['ringkasan'];
+$refund = $record['ringkasan_refund'];
+$mayCancel = $inProgress && $record['alasan_tidak_bisa_batal'] === null;
+$mayCorrect = $mayCancel && $record['alasan_penyerahan'] === null && $record['asal_retur'] !== [];
+$mayReturn = $mayCorrect && max(array_column($record['asal_retur'], 'dapat_kembali')) > 0;
 View::render('components/page-header', [
     'title' => $header['no_nota'], 'description' => 'Detail transaksi ' . $header['jenis'],
     'secondaryAction' => ['label' => 'Daftar Transaksi', 'href' => '/transaksi', 'icon' => 'arrow-left', 'variant' => 'secondary'],
@@ -39,6 +43,10 @@ View::render('components/transaction-recovery', compact('accountId'));
             <?php if (!$retail): ?><div><dt>Nomor polisi</dt><dd><?= View::e($header['no_polisi'] ?? '—') ?></dd></div><?php endif; ?>
             <?php if ($header['tanggal_selesai'] !== null): ?>
                 <div><dt>Tanggal selesai</dt><dd><?= View::e($date($header['tanggal_selesai'])) ?></dd></div>
+            <?php endif; ?>
+            <?php if ($header['tanggal_batal'] !== null): ?>
+                <div><dt>Tanggal batal</dt><dd><?= View::e($date($header['tanggal_batal'])) ?></dd></div>
+                <div><dt>Alasan pembatalan</dt><dd class="payment-history-note"><?= View::e($header['alasan_batal']) ?></dd></div>
             <?php endif; ?>
             <div><dt>Status transaksi</dt><dd><?php View::render('components/badge', ['status' => $header['status_transaksi']]); ?></dd></div>
         </dl>
@@ -68,8 +76,16 @@ View::render('components/transaction-recovery', compact('accountId'));
                 ]); ?>
             </div>
         <?php endif; ?>
+        <?php if ($mayCancel): ?>
+            <div class="transaction-actions" id="batal">
+                <?php View::render('components/button', ['label' => 'Batalkan Transaksi', 'icon' => 'x', 'variant' => 'danger',
+                    'controls' => ['adjustment-open' => 'cancel']]); ?>
+            </div>
+        <?php elseif ($inProgress): ?>
+            <p class="transaction-notice"><?= View::e($record['alasan_tidak_bisa_batal']) ?></p>
+        <?php endif; ?>
     </section>
-    <?php View::render('pages/transaction-payment-summary', compact('balance', 'payment')); ?>
+    <?php View::render('pages/transaction-payment-summary', compact('balance', 'payment', 'refund')); ?>
     <section class="card transaction-panel" aria-labelledby="transaction-lines">
         <h2 id="transaction-lines">Rincian Item</h2>
         <?php if ($record['items'] === []): ?>
@@ -85,7 +101,7 @@ View::render('components/transaction-recovery', compact('accountId'));
                             <div><dt><?= $line['tipe'] === 'jasa' ? 'Jumlah' : 'Rencana' ?></dt><dd><?= View::e(trim($line['qty'] . ' ' . $unit)) ?></dd></div>
                             <?php if ($line['tipe'] === 'sparepart'): ?>
                                 <div><dt><?= $retail ? 'Diserahkan' : 'Terpakai neto' ?></dt><dd><?= View::e($line['qty_digunakan']) ?></dd></div>
-                                <div><dt>Tersisa</dt><dd><?= View::e($line['qty'] - $line['qty_digunakan']) ?></dd></div>
+                                <?php if ($inProgress): ?><div><dt>Sisa rencana</dt><dd><?= View::e($line['qty'] - $line['qty_digunakan']) ?></dd></div><?php endif; ?>
                                 <?php if ($line['qty_kembali'] > 0): ?><div><dt>Dikembalikan</dt><dd><?= View::e($line['qty_kembali']) ?></dd></div><?php endif; ?>
                                 <?php if ($line['qty_keluar'] > 0): ?><div><dt>HPP aktual</dt><dd><?= View::e(Rupiah::formatDecimal($line['total_hpp'])) ?></dd></div><?php endif; ?>
                             <?php endif; ?>
@@ -104,12 +120,46 @@ View::render('components/transaction-recovery', compact('accountId'));
     <?php if ($record['alokasi'] !== []): ?>
         <section class="card transaction-panel" aria-labelledby="transaction-history">
             <h2 id="transaction-history"><?= $retail ? 'Riwayat Penyerahan' : 'Histori Pemakaian Stok' ?></h2>
+            <?php if ($mayCorrect): ?>
+                <div class="transaction-actions">
+                    <?php View::render('components/button', ['label' => 'Koreksi Tambah Pemakaian', 'variant' => 'secondary',
+                        'controls' => ['adjustment-open' => 'increase']]); ?>
+                    <?php if ($mayReturn): ?>
+                        <?php View::render('components/button', ['label' => 'Koreksi Retur Pemakaian', 'variant' => 'secondary',
+                            'controls' => ['adjustment-open' => 'return']]); ?>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
             <?php $names = array_column($record['items'], 'nama_item', 'id_detail'); ?>
             <ul class="transaction-history">
                 <?php foreach ($record['alokasi'] as $allocation): ?>
                     <li><span><?= View::e($names[$allocation['id_detail']] . ' · ' . ucfirst($allocation['jenis'])) ?>
                         <small class="caption"><?= View::e($date($allocation['tanggal']) . ' · Batch #' . $allocation['id_batch']) ?></small></span>
-                        <strong><?= View::e($allocation['jumlah']) ?> × <?= View::e(Rupiah::formatDecimal($allocation['harga_modal'])) ?></strong></li>
+                        <div><strong><?= View::e($allocation['jumlah']) ?> × <?= View::e(Rupiah::formatDecimal($allocation['harga_modal'])) ?></strong>
+                            <small class="caption"><?= View::e('Alokasi #' . $allocation['id_alokasi']
+                                . ($allocation['id_alokasi_asal'] === null ? '' : ' · Asal #' . $allocation['id_alokasi_asal'])) ?></small>
+                            <?php if ($allocation['keterangan'] !== null): ?><small class="caption payment-history-note"><?= View::e($allocation['keterangan']) ?></small><?php endif; ?>
+                        </div></li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+    <?php endif; ?>
+    <?php if ($record['koreksi_tagihan'] !== []): ?>
+        <section class="card transaction-panel" aria-labelledby="transaction-billing-history">
+            <h2 id="transaction-billing-history">Riwayat Koreksi Tagihan</h2>
+            <ul class="payment-history">
+                <?php foreach ($record['koreksi_tagihan'] as $entry): ?>
+                    <li>
+                        <strong><?= View::e($names[$entry['id_detail']]) ?></strong>
+                        <p class="caption"><?= View::e($date($entry['tanggal']) . ' · ' . $entry['administrator']) ?></p>
+                        <p class="payment-history-note"><?= View::e($entry['keterangan']) ?></p>
+                        <dl class="transaction-facts">
+                            <?php foreach (['sebelum' => 'Sebelum', 'sesudah' => 'Sesudah'] as $key => $label): ?>
+                                <div><dt><?= $label ?></dt><dd><?= View::e($entry[$key]['qty'] . ' unit · Total ' . Rupiah::formatDecimal($entry[$key]['total'])) ?></dd></div>
+                            <?php endforeach; ?>
+                            <div><dt>Harga per unit</dt><dd><?= View::e(Rupiah::formatDecimal($entry['harga'])) ?></dd></div>
+                        </dl>
+                    </li>
                 <?php endforeach; ?>
             </ul>
         </section>
@@ -124,5 +174,10 @@ if (!$retail && $inProgress && $remaining !== []) {
 }
 if ($mayComplete) {
     View::render('pages/transaction-stock-dialog', compact('record', 'header', 'parts') + ['completing' => true]);
+}
+foreach (['cancel' => $mayCancel, 'refund' => $refund['boleh_refund'] ?? false, 'increase' => $mayCorrect, 'return' => $mayReturn] as $operation => $available) {
+    if ($available) {
+        View::render('pages/transaction-adjustment-dialog', compact('operation'));
+    }
 }
 ?>

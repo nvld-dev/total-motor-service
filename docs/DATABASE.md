@@ -1,6 +1,6 @@
 # Skema database
 
-MySQL 8.0.30 memakai InnoDB dan default `utf8mb4_0900_ai_ci` pada seluruh tabel. Migration 001 mendefinisikan baseline dengan 15 tabel bisnis. Migration 002 menambahkan tabel `idempotency_keys` dan memperbarui CHECK identitas retail. Migration 003 mengizinkan status Sebagian pada retail anonim Proses. [PRD §5–6](PRD.md) · [Migration 001](../database/migrations/001_baseline.sql) · [Migration 002](../database/migrations/002_idempotency_keys.sql) · [Migration 003](../database/migrations/003_anonymous_retail_payment.sql) · [DBML](../database/schema.dbml) · [Bukti pengujian](TESTING.md)
+MySQL 8.0.30 memakai InnoDB dan default `utf8mb4_0900_ai_ci` pada seluruh tabel. Migration 001 mendefinisikan baseline dengan 15 tabel bisnis. Migration 002 menambahkan tabel `idempotency_keys` dan memperbarui CHECK identitas retail. Migration 003 mengizinkan status Sebagian pada retail anonim Proses. Migration 004 memperluas CHECK yang sama agar retail anonim Batal dapat menyimpan status pembayaran Belum Bayar atau Sebagian. Retail anonim Selesai tetap memerlukan Lunas. [PRD §5–6](PRD.md) · [Migration 001](../database/migrations/001_baseline.sql) · [Migration 002](../database/migrations/002_idempotency_keys.sql) · [Migration 003](../database/migrations/003_anonymous_retail_payment.sql) · [Migration 004](../database/migrations/004_anonymous_retail_cancellation.sql) · [DBML](../database/schema.dbml) · [Bukti pengujian](TESTING.md)
 
 | Kelompok | Tabel | Atribut | FK | PK | UNIQUE sekunder | CHECK aktif |
 |---|---:|---:|---:|---:|---:|---:|

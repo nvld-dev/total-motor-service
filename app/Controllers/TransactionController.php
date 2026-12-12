@@ -56,13 +56,32 @@ final class TransactionController
         $this->mutate($account, 'recordPayment', 201);
     }
 
+    public function cancel(array $account): void
+    {
+        $this->mutate($account, 'cancel');
+    }
+
+    public function recordRefund(array $account): void
+    {
+        $this->mutate($account, 'recordRefund', 201);
+    }
+
+    public function correctIncrease(array $account): void
+    {
+        $this->mutate($account, 'correctIncrease');
+    }
+
+    public function correctReturn(array $account): void
+    {
+        $this->mutate($account, 'correctReturn');
+    }
+
     public function issueKey(array $account): void
     {
         $this->respond(function (TransactionService $service) use ($account): array {
             $input = $this->body();
             $operation = TransactionInput::choice($input['operasi'] ?? null, TransactionService::HTTP_OPERATIONS, 'operasi');
-            $note = $operation === PaymentService::RECORD
-                ? TransactionInput::text($input['keterangan'] ?? '', 'keterangan', 500) : '';
+            $note = TransactionInput::text($input['keterangan'] ?? '', 'keterangan', 500);
             $key = $service->issueKey($operation, (int) $account['id_user']);
             return ['kunci' => $key] + ($note === '' ? [] : ['sidik_keterangan' => PaymentService::noteFingerprint($key, $note)]);
         }, 201);

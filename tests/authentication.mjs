@@ -333,7 +333,7 @@ try {
     fixturesCreated = true;
     pass('Seeder Phase 02 membuat tiga akun dummy dan menyimpan hash pada database uji');
     const base = await server();
-    if (['--service-pos', '--retail-pos', '--payment-ui'].some((flag) => process.argv.includes(flag))) {
+    if (['--service-pos', '--retail-pos', '--payment-ui', '--cancellation-ui'].some((flag) => process.argv.includes(flag))) {
         const { servicePosTests } = await import('./service-pos-browser.mjs');
         await servicePosTests({ base, php, root, tag, username, password });
     } else if (process.argv.includes('--transactions')) {
@@ -342,6 +342,9 @@ try {
     } else if (process.argv.includes('--payments')) {
         const { paymentTests } = await import('./payments.mjs');
         await paymentTests({ base, client, login, server, stopServer, php, root, tag, password });
+    } else if (process.argv.includes('--cancellations')) {
+        const { cancellationTests } = await import('./cancellations.mjs');
+        await cancellationTests({ base, client, login, server, php, root, tag, password });
     } else if (process.argv.includes('--inventory-integration')) {
         const { inventoryIntegrationTests } = await import('./inventory-integration.mjs');
         await inventoryIntegrationTests({ base, client, login, server, php, root, tag, username, password });

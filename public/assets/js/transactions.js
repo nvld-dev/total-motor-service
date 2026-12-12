@@ -3,6 +3,7 @@ import { openDialog } from './overlays.js';
 import { setupTransactionOperations, transactionDetailUrl } from './transaction-operation.js';
 import { setupTransactionPos } from './transaction-pos.js';
 import { setupTransactionPayment } from './transaction-payment.js';
+import { setupTransactionAdjustments } from './transaction-adjustment.js';
 import { rupiah, validQuantity } from './transaction-money.js';
 
 const panel = document.querySelector('[data-transaction-recovery]');
@@ -31,6 +32,7 @@ if (detail) {
         });
     }
     setupTransactionPayment(detail, operations);
+    setupTransactionAdjustments(detail, operations);
 
     for (const form of document.querySelectorAll('[data-stock-operation]')) {
         const operation = form.dataset.stockOperation;

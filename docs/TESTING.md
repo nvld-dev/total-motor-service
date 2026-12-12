@@ -1076,6 +1076,27 @@ Pengujian 12 Desember 2026 (WIB) menggunakan Chrome 158.0.8127.108 headless, PHP
 
 Bukti Chrome berisi 18 tangkapan layar data dummy di `storage/ui-testing/phase08-2/`. Pengujian perangkat fisik dan keyboard virtual asli belum dijalankan. Regresi menyeluruh dijadwalkan pada Phase 08.5. [Langkah review manual](../README.md#payment-ui-phase-082)
 
+## Phase 08.3 — Pembatalan, refund, dan koreksi
+
+Pengujian 12 Desember 2026 WIB memakai PHP 8.3.37 NTS, MySQL 8.0.30, Chrome 158.0.8127.108 headless, dan Tailwind 4.3.2. Runner HTTP/MySQL dan Chrome dijalankan bergantian pada `total_motor_service_2_test`. Runner membandingkan jumlah baris untuk memverifikasi pembersihan fixture.
+
+| Perintah atau skenario | Hasil aktual | Status |
+|---|---|---|
+| `node tests/authentication.mjs --cancellations` · Pembatalan | Proses tanpa alokasi atau dana menjadi Batal dengan alasan, tanggal, dan kesepakatan Rp0. Stok tetap dan ledger kosong. Selesai/Batal menolak pembatalan baru. Batal menolak edit, pembayaran, pemakaian, penyelesaian, dan koreksi. Rute memerlukan autentikasi dan CSRF. | PASS |
+| `--cancellations` · Retur FIFO | Alokasi 3 unit menghasilkan HPP Rp160.000 dan stok 4 unit/Rp240.000. Retur satu unit ke batch Rp50.000 menghasilkan HPP Rp110.000 dan stok 5 unit/Rp290.000. Retur lintas batch, penuh, tanpa retur, alokasi asing, retur melebihi sisa, histori asal dan replay diperiksa. | PASS |
+| `--cancellations` · Refund | Dari pembayaran Rp200.000, kesepakatan Rp150.000 menghasilkan kewajiban Rp150.000 dan dana ditahan Rp50.000. Tunai Rp100.000 dan transfer Rp50.000 menyisakan Rp0. Kas bersih berurutan Rp200.000, Rp100.000, dan Rp50.000. Saldo historis Rp0,51 dipertahankan setelah pengembalian Rp105 dari Rp105,51. Kesepakatan nol/penuh, metode invalid, nominal berlebih, konfirmasi, dan retail anonim Belum Bayar/Sebagian lulus. | PASS |
+| `--cancellations` · Koreksi | Tambah pemakaian, retur parsial, histori tagihan sebelum/sesudah dan alasan, harga snapshot, HPP neto, penyesuaian setelah DP, penolakan lebih bayar dan qty tagihan nol, serta retur fisik neto nol dengan tagihan dipertahankan lulus. | PASS |
+| `--cancellations` · Idempotensi, konkurensi dan rollback | Dua proses PHP menguji kunci sama dan berbeda, replay lintas sesi, payload berubah, dan dua refund yang akan melebihi kewajiban. Pembatalan bersaing dengan pembatalan, pembayaran, penyelesaian, dan pemakaian. Injeksi gagal saat retur kedua, pembaruan header, insert refund, atau simpan tanda terima mengembalikan keadaan sebelum operasi. | PASS |
+| `node tests/authentication.mjs --cancellation-ui` | Chrome 1440×1024, 1366×768, 768×1024 dan 390×844, masing-masing light/dark. Uji menu aksi, modal, fokus, batas viewport dan isi seluruh sisa. Konflik mempertahankan isian. Putus respons setelah commit, pemeriksaan hasil, replay dan pembaruan saldo dari server lulus. Bukti dummy di `storage/ui-testing/phase08-3/`. | PASS |
+| `node tests/authentication.mjs --transactions`, `--payments`, `--payment-ui`, `--service-pos`, `--retail-pos`, `--inventory` dan tanpa flag | Regresi Transaction Engine, Payment Engine, Payment UI, POS Servis/Retail, FIFO/Persediaan, autentikasi dan CSRF. | PASS |
+| `APP_ENV=test` · `database/migrate.php --verify`, `tests/migrations.php`, `tests/database.php`, `tests/environment.php` | Instalasi baru dan upgrade 001–004, deteksi drift, CHECK pembatalan retail anonim, penolakan penyerahan anonim belum lunas, integritas data, rollback, dan metadata 16 tabel, 130 atribut, 24 FK serta 24 CHECK. | PASS |
+| `php -l`, `npm.cmd run check:js`, `node --check` dan `npm.cmd run build` | 174 file PHP lulus lint, modul UI dan kedua runner JS lulus sintaks, build Tailwind berhasil. | PASS |
+| Smoke HTTP Laragon | Root 302, login/CSS 200, keempat rute JSON baru tanpa sesi 401, dan akses langsung proyek/dokumen melalui default localhost 403. | PASS |
+| `APP_ENV=local` · `database/audit-transactions.php` dan `database/audit-inventory.php` | Baca-saja. Nol transaksi, detail, pembayaran dan jadwal. Persediaan 2 SKU, 25 unit senilai Rp650.000. Seluruh penghitung selisih nol. | PASS |
+| `APP_ENV=local` · `database/migrate.php --verify` | Pemeriksaan metadata baca-saja mengonfirmasi skema cocok hingga migration 003. Verifikasi terhadap 004 menunjukkan migration itu masih tertunda pada skema pengembangan. | Tertunda |
+
+Perangkat fisik dan pembaca layar belum diuji. Pengujian menyeluruh Phase 08.5 mengikuti jadwal fase tersebut. [Panduan review manual](../README.md#pembatalan-refund-dan-koreksi-phase-083)
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

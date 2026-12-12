@@ -198,11 +198,11 @@ export async function transactionTests({ base, client, login, server, stopServer
         assert.equal((await send(a, route, service, null, 'POST', { 'X-CSRF-Token': 'invalid' })).status, 403);
         assert.equal((await call(a, '', {}, null, 'PUT')).status, 405);
         assert.equal((await call(a, '/koreksi', {})).status, 404);
-        assert.equal((await call(a, '/kunci', { operasi: 'transaksi.koreksi_kembali' })).status, 422);
+        assert.equal((await call(a, '/kunci', { operasi: 'transaksi.koreksi_kembali' })).status, 201);
         assert.equal((await a.agent.request(route, { method: 'POST', headers: a.headers, body: '[1, 2]' })).status, 400);
         assert.equal((await send(a, route, service, null, 'POST', { 'Content-Type': 'text/plain' })).status, 415);
         assert.equal((await call(a, '/harga?tipe=jasa&id_jasa=' + data.labor)).status, 200);
-        console.log('[PASS] Otorisasi, CSRF, HTTP method, format JSON, konflik dan endpoint koreksi tetap internal');
+        console.log('[PASS] Otorisasi, CSRF, HTTP method, format JSON, dan identitas operasi koreksi khusus');
 
         const same = await key('buat');
         const together = await Promise.all([call(a, '', service, same), call(b, '', service, same)]);

@@ -7,7 +7,7 @@ use App\Helpers\View;
     <h2 data-recovery-title tabindex="-1">Hasil operasi belum diketahui</h2>
     <p data-recovery-message role="status"></p>
     <div class="field" data-recovery-note-field hidden>
-        <label for="recovery-payment-note">Keterangan pembayaran asal (untuk coba lagi)</label>
+        <label for="recovery-payment-note">Alasan atau keterangan semula (untuk coba lagi)</label>
         <textarea id="recovery-payment-note" rows="2" maxlength="500" autocomplete="off"></textarea>
     </div>
     <div class="transaction-actions">

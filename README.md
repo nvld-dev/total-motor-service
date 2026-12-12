@@ -73,7 +73,7 @@ $env:APP_ENV = 'test'
 Remove-Item Env:APP_ENV
 ```
 
-`database/migrate.php` memeriksa semua tabel yang sudah ada, lalu menjalankan DDL tertunda sesuai urutan berkas migrasi. Migration 001 membuat 15 tabel bisnis. Migration 002 menambah satu tabel teknis `idempotency_keys` dan menyesuaikan CHECK untuk retail anonim Proses. Migration 003 mengizinkan status Sebagian pada retail anonim Proses. Runner menerima `CREATE TABLE` dalam urutan dependensi dan penggantian CHECK yang hasilnya dapat dicocokkan lewat `SHOW CREATE TABLE`. Mode `--verify` mensyaratkan skema akhir dan hanya membaca metadata. Jalankan ulang jika DDL berhenti sebagian setelah penyebabnya ditangani. Schema drift menghentikan migrasi sebelum DDL lanjutan. Advisory lock MySQL mengoordinasikan eksekusi bersamaan. [Kamus skema dan jumlah aktual](docs/DATABASE.md)
+`database/migrate.php` memeriksa semua tabel yang sudah ada, lalu menjalankan DDL tertunda sesuai urutan berkas migrasi. Migration 001 membuat 15 tabel bisnis. Migration 002 menambah `idempotency_keys` dan menyesuaikan CHECK untuk retail anonim Proses. Migration 003 mengizinkan status Sebagian pada retail anonim Proses. Migration 004 mengizinkan retail anonim dibatalkan saat Belum Bayar atau Sebagian. Runner menerima `CREATE TABLE` dalam urutan dependensi dan penggantian CHECK yang hasilnya dapat dicocokkan lewat `SHOW CREATE TABLE`. Mode `--verify` mensyaratkan skema akhir dan hanya membaca metadata. Jalankan ulang jika DDL berhenti sebagian setelah penyebabnya ditangani. Schema drift menghentikan migrasi sebelum DDL lanjutan. Advisory lock MySQL mengoordinasikan eksekusi bersamaan. [Kamus skema dan jumlah aktual](docs/DATABASE.md)
 
 ### Membuat administrator awal
 
@@ -396,6 +396,25 @@ Payment UI menambahkan field opsional pada kontrak yang sudah ada. POST pembayar
 Jalankan `node tests/authentication.mjs --payment-ui --browser` untuk review ulang berbasis fixture pada `total_motor_service_2_test`. [Bukti uji Phase 08.2](docs/TESTING.md#phase-082--payment-ui)
 - `400` badan JSON tidak valid, `401` sesi tidak aktif, `403` CSRF atau HTTPS, `404` transaksi atau status kunci tidak ditemukan, `405` metode tidak didukung, dan `415` tipe media salah. `422` memuat kesalahan masukan seperti nominal di atas sisa, format uang, atau kunci invalid. `409` mencakup tagihan lunas, transaksi Batal, saldo yang belum dapat diproses, atau masalah kunci.
 - Gunakan `errors` pada respons transaksi untuk kesalahan per field. Pada `409`, `errors.kunci` bernilai `isi_berbeda` jika payload berbeda, `tidak_berlaku` jika pemilik/operasi berbeda atau kunci ditutup, atau `ulang` saat server meminta retry dengan kunci sama. Pemulihan status juga dapat digunakan setelah respons `5xx` atau koneksi terputus.
+
+### Pembatalan, refund, dan koreksi Phase 08.3
+
+Untuk menyiapkan skema yang akan dipakai saat review, jalankan `database/migrate.php` dan `database/migrate.php --verify` dengan PHP 8.3 pada profil yang sesuai. Migration 004 diperlukan untuk membatalkan retail anonim berstatus Belum Bayar atau Sebagian. Gunakan data dummy untuk review.
+
+1. Buka daftar **Transaksi**, pilih **Batalkan Transaksi** melalui menu aksi transaksi Proses, atau gunakan tombol pada detail. Isi alasan, pilih jumlah yang benar-benar kembali per alokasi asal, lalu periksa perkiraan HPP neto dan kewajiban refund. Jumlah retur berawal kosong. Isi **Refund disepakati**, centang konfirmasi, dan simpan.
+2. Buka **Ringkasan Refund**. Bandingkan pembayaran sebelumnya, kesepakatan, realisasi, kewajiban tersisa, dana yang dipertahankan, dan kas bersih. Catatan Batal mempertahankan status pembayaran pada saat pembatalan dan menutup edit, pemakaian, pembayaran reguler, serta penyelesaian.
+3. Setelah uang benar-benar dikembalikan, pilih **Catat Refund**. Pilih **Tunai** atau **Transfer**, masukkan nominal atau gunakan **Isi Seluruh Sisa**, centang konfirmasi, dan simpan. Detail memuat ulang ringkasan serta riwayat. Saldo historis pecahan tetap terlihat. Tombol isi seluruh sisa tersedia untuk saldo rupiah utuh, dan realisasi ditahan bila sisa kurang dari Rp1.
+4. Pada transaksi Proses yang sudah memiliki pemakaian, buka **Koreksi Tambah Pemakaian** atau **Koreksi Retur Pemakaian**. Isi alasan dan konfirmasi fisik. Centang **Sesuaikan qty tagihan dengan harga snapshot** bila kuantitas yang ditagihkan ikut berubah. Retur fisik sampai neto nol dapat disimpan dengan opsi tersebut kosong. Rincian tagihan tetap tampil. Koreksi dengan total di bawah pembayaran aktual, qty tagihan nol, atau retail anonim yang kehilangan status pelunasan setelah pemakaian ditolak.
+5. Saat respons terputus, gunakan **Periksa Hasil** pada tab asal atau coba ulang dengan kunci yang sama. Ketik ulang alasan atau keterangan semula jika tab dimuat ulang. Sebelum mengulang dengan tab baru, periksa ringkasan dan riwayat pada nota yang sama.
+
+| Rute `POST` | Operasi persisten | Data khusus |
+|---|---|---|
+| `/api/transaksi/batal` | `transaksi.batal` | `versi`, `alasan`, `refund_disepakati`, `alokasi_asal` opsional berisi `id_alokasi_asal` dan `jumlah` |
+| `/api/transaksi/refund` | `transaksi.refund` | `metode`, `jumlah`, `keterangan` opsional, `sisa_refund_dilihat` opsional |
+| `/api/transaksi/koreksi/tambah` | `transaksi.koreksi_tambah` | `versi`, `id_detail`, `alasan`, `jumlah`, `sesuaikan_tagihan` opsional |
+| `/api/transaksi/koreksi/kembali` | `transaksi.koreksi_kembali` | `versi`, `id_detail`, `alasan`, `alokasi_asal`, `sesuaikan_tagihan` opsional |
+
+Keempat rute memerlukan sesi aktif, CSRF, `Idempotency-Key`, `id_transaksi`, dan `konfirmasi: true`. Gunakan `GET /api/transaksi/rekaman?id_transaksi=ID&tampilan=1` untuk data terkini. Respons operasi berisi tanda terima tersimpan. Jalankan `node tests/authentication.mjs --cancellations` dan `node tests/authentication.mjs --cancellation-ui` untuk mengulang pengujian di skema test. [Kontrak dan keputusan](docs/DECISIONS.md#phase-083--pembatalan-refund-dan-koreksi) · [Hasil pengujian](docs/TESTING.md#phase-083--pembatalan-refund-dan-koreksi)
 
 ## DocumentRoot dan perlindungan localhost
 

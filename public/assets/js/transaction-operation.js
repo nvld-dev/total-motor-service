@@ -8,10 +8,17 @@ const operations = {
     usage: { name: 'transaksi.pemakaian', path: api + '/pemakaian', method: 'POST', label: 'Pemakaian stok berhasil dicatat.' },
     complete: { name: 'transaksi.selesai', path: api + '/selesai', method: 'POST', label: 'Transaksi selesai.' },
     payment: { name: 'transaksi.pembayaran', path: api + '/pembayaran', method: 'POST', label: 'Pembayaran berhasil dicatat.' },
+    cancel: { name: 'transaksi.batal', path: api + '/batal', method: 'POST', label: 'Transaksi berhasil dibatalkan.' },
+    refund: { name: 'transaksi.refund', path: api + '/refund', method: 'POST', label: 'Refund berhasil dicatat.' },
+    increase: { name: 'transaksi.koreksi_tambah', path: api + '/koreksi/tambah', method: 'POST', label: 'Koreksi pemakaian berhasil dicatat.' },
+    return: { name: 'transaksi.koreksi_kembali', path: api + '/koreksi/kembali', method: 'POST', label: 'Retur pemakaian berhasil dicatat.' },
 };
+
+const privateFields = { payment: 'keterangan', refund: 'keterangan', cancel: 'alasan', increase: 'alasan', return: 'alasan' };
 
 export const transactionDetailUrl = (id) => '/transaksi/detail?id_transaksi=' + id;
 export const transactionPaymentUrl = (id) => operations.payment.path + '?id_transaksi=' + id;
+export const transactionRecordUrl = (id) => api + '/rekaman?id_transaksi=' + id + '&tampilan=1';
 
 export function setupTransactionOperations(panel) {
     const storage = 'tms.transaction.' + panel.dataset.account;
@@ -28,7 +35,7 @@ export function setupTransactionOperations(panel) {
     let pending = JSON.parse(sessionStorage.getItem(storage) ?? 'null');
     let busy = false;
     let navigating = false;
-    let paymentNote = null;
+    let privateText = null;
 
     function update() {
         panel.hidden = pending === null;
@@ -36,7 +43,7 @@ export function setupTransactionOperations(panel) {
         check.disabled = retry.disabled = busy;
         retry.hidden = pending?.origin !== origin;
         jump.hidden = pending?.origin === origin;
-        noteField.hidden = !(pending?.payload.sidik_keterangan && paymentNote === null && pending.origin === origin);
+        noteField.hidden = !(pending?.payload.sidik_keterangan && privateText === null && pending.origin === origin);
         noteInput.disabled = busy;
         if (pending) jump.href = pending.origin;
         for (const listener of listeners) listener(busy || navigating || pending !== null, busy || navigating);
@@ -49,7 +56,7 @@ export function setupTransactionOperations(panel) {
     function clear() {
         sessionStorage.removeItem(storage);
         pending = null;
-        paymentNote = null;
+        privateText = null;
         noteInput.value = '';
     }
 
@@ -58,15 +65,22 @@ export function setupTransactionOperations(panel) {
             throw new Error('Tanda terima operasi tidak lengkap.');
         }
         const { operation, preview } = pending;
+        if (operation !== 'create' && data.id_transaksi !== pending.payload.id_transaksi) {
+            throw new Error('Tanda terima transaksi tidak cocok.');
+        }
         if (operation === 'payment') {
-            if (data.id_transaksi !== pending.payload.id_transaksi || !Number.isSafeInteger(data.hasil.id_pembayaran)) {
+            if (!Number.isSafeInteger(data.hasil.id_pembayaran)) {
                 throw new Error('Tanda terima pembayaran tidak cocok.');
             }
             await request(transactionPaymentUrl(data.id_transaksi), 'GET', undefined, AbortSignal.timeout(12000));
         }
+        if (operation === 'refund') {
+            if (!Number.isSafeInteger(data.hasil.id_pembayaran)) throw new Error('Tanda terima refund tidak cocok.');
+            await request(transactionRecordUrl(data.id_transaksi), 'GET', undefined, AbortSignal.timeout(12000));
+        }
         sessionStorage.setItem(feedback, JSON.stringify({
             id: data.id_transaksi, label: operations[operation].label, preview,
-            result: operation === 'payment' ? null : data.hasil,
+            result: preview ? data.hasil : null,
         }));
         navigating = true;
         clear();
@@ -85,7 +99,8 @@ export function setupTransactionOperations(panel) {
             location.assign(pending.origin);
             return;
         }
-        const formPayload = operation === 'payment' ? { ...payload, keterangan: paymentNote ?? noteInput.value } : payload;
+        const field = privateFields[operation];
+        const formPayload = field ? { ...payload, [field]: privateText ?? noteInput.value } : payload;
         clear();
         handlers[operation]?.reject(error, formPayload);
         if (!handlers[operation]) showToast('error', messageFor(error));
@@ -98,9 +113,9 @@ export function setupTransactionOperations(panel) {
         const { operation, payload, key } = pending;
         const { path, method } = operations[operation];
         let body = payload;
-        if (operation === 'payment' && payload.sidik_keterangan) {
-            const note = paymentNote ?? noteInput.value.trim();
-            body = { ...payload, keterangan: note };
+        if (payload.sidik_keterangan) {
+            const note = privateText ?? noteInput.value.trim();
+            body = { ...payload, [privateFields[operation]]: note };
         }
         let response;
         try {
@@ -171,18 +186,19 @@ export function setupTransactionOperations(panel) {
             if (pending) return;
             void run(async () => {
                 const issuance = { operasi: operations[operation].name };
-                if (operation === 'payment' && payload.keterangan) issuance.keterangan = payload.keterangan;
+                const field = privateFields[operation];
+                if (field && payload[field]) issuance.keterangan = payload[field];
                 const { kunci, sidik_keterangan } = await request(api + '/kunci', 'POST', issuance, AbortSignal.timeout(12000));
                 if (!/^[0-9a-f]{64}$/.test(kunci)) throw new Error('Identitas operasi tidak valid.');
                 const operationData = { operation, origin, key: kunci, payload, preview };
-                if (operation === 'payment') {
-                    const { keterangan, ...savedPayload } = payload;
+                if (field) {
+                    const { [field]: note, ...savedPayload } = payload;
                     operationData.payload = savedPayload;
-                    if (keterangan) {
+                    if (note) {
                         if (!/^[0-9a-f]{64}$/.test(sidik_keterangan)) throw new Error('Identitas keterangan tidak valid.');
                         operationData.payload.sidik_keterangan = sidik_keterangan;
                     }
-                    paymentNote = keterangan;
+                    privateText = note;
                 }
                 sessionStorage.setItem(storage, JSON.stringify(operationData));
                 pending = operationData;

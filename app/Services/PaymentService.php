@@ -50,12 +50,7 @@ final class PaymentService
             }
         }
         $note = TransactionInput::text($input['keterangan'] ?? '', 'keterangan', 500);
-        if (array_key_exists('sidik_keterangan', $input)
-            && (!is_string($key) || !is_string($input['sidik_keterangan'])
-                || !hash_equals(self::noteFingerprint($key, $note), $input['sidik_keterangan']))) {
-            throw new TransactionProblem(409, 'Isi kembali keterangan pembayaran yang sama atau periksa hasil operasi.',
-                ['kunci' => 'keterangan_berbeda']);
-        }
+        self::verifyNote($key, $note, $input, 'keterangan pembayaran');
         $reviewedBalance = array_key_exists('sisa_tagihan_dilihat', $input)
             ? TransactionMoney::amount($input['sisa_tagihan_dilihat'], 'sisa_tagihan_dilihat') : null;
         $fingerprint = [$id, $method, $amount, $received, $note];
@@ -92,6 +87,16 @@ final class PaymentService
     public static function noteFingerprint(string $key, string $note): string
     {
         return hash_hmac('sha256', $note, $key);
+    }
+
+    public static function verifyNote(mixed $key, string $note, array $input, string $label = 'keterangan'): void
+    {
+        if (array_key_exists('sidik_keterangan', $input)
+            && (!is_string($key) || !is_string($input['sidik_keterangan'])
+                || !hash_equals(self::noteFingerprint($key, $note), $input['sidik_keterangan']))) {
+            throw new TransactionProblem(409, "Isi kembali {$label} yang sama atau periksa hasil operasi.",
+                ['kunci' => 'keterangan_berbeda']);
+        }
     }
 
     public function detail(int $id): array
@@ -134,6 +139,15 @@ final class PaymentService
         return $rows;
     }
 
+    public function actualPayment(array $header): int
+    {
+        $balance = $this->balance($header);
+        if ($balance['sisa_tagihan'] === null) {
+            throw new TransactionProblem(409, $balance['alasan']);
+        }
+        return TransactionMoney::minor($balance['total_pembayaran']);
+    }
+
     /** Recompute from the ledger in the caller's write transaction with the header already locked. */
     public function recalculateStatus(array $header): void
     {
@@ -170,11 +184,7 @@ final class PaymentService
             return $unknown + ['alasan' => 'Pembayaran tercatat melebihi total transaksi. Periksa riwayat pembayaran.'];
         }
         $remaining = TransactionMoney::minor($total) - TransactionMoney::minor($paid);
-        $status = match (true) {
-            $remaining === 0 => 'lunas',
-            $paid === '0.00' => 'belum_bayar',
-            default => 'sebagian',
-        };
+        $status = self::statusForPaid($paid, $total);
         $reason = match (true) {
             $remaining === 0 => 'Tagihan sudah lunas.',
             $remaining < 100 => 'Sisa tagihan pecahan kurang dari satu rupiah memerlukan penanganan khusus.',
@@ -182,6 +192,15 @@ final class PaymentService
         };
         return ['total_pembayaran' => $paid, 'sisa_tagihan' => TransactionMoney::decimal($remaining),
             'status_pembayaran' => $status, 'alasan' => $reason];
+    }
+
+    public static function statusForPaid(string $paid, string $total): string
+    {
+        return match (true) {
+            $paid === $total => 'lunas',
+            $paid === '0.00' => 'belum_bayar',
+            default => 'sebagian',
+        };
     }
 
     private function header(int $id, bool $lock = false): array

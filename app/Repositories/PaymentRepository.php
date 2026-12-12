@@ -15,6 +15,7 @@ final class PaymentRepository
     {
         $statement = $this->pdo->prepare("SELECT
             COALESCE(SUM(CASE WHEN jenis = 'pembayaran' THEN jumlah END), 0.00) AS dibayar,
+            COALESCE(SUM(CASE WHEN jenis = 'refund' THEN jumlah END), 0.00) AS dikembalikan,
             COUNT(CASE WHEN jenis = 'refund' THEN 1 END) AS jumlah_refund
             FROM pembayaran WHERE id_transaksi = ?");
         $statement->execute([$id]);
@@ -46,11 +47,11 @@ final class PaymentRepository
         return $statement->fetchAll();
     }
 
-    public function insert(int $id, int $user, array $payment, ?string $note): int
+    public function insert(int $id, int $user, array $payment, ?string $note, string $kind = 'pembayaran'): int
     {
         $statement = $this->pdo->prepare("INSERT INTO pembayaran (id_transaksi, id_user, jenis, tanggal, metode,
-            jumlah, uang_diterima, kembalian, keterangan) VALUES (?, ?, 'pembayaran', ?, ?, ?, ?, ?, ?)");
-        $statement->execute([$id, $user, $payment['tanggal'], $payment['metode'], $payment['jumlah'],
+            jumlah, uang_diterima, kembalian, keterangan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $statement->execute([$id, $user, $kind, $payment['tanggal'], $payment['metode'], $payment['jumlah'],
             $payment['uang_diterima'], $payment['kembalian'], $note]);
         return (int) $this->pdo->lastInsertId();
     }

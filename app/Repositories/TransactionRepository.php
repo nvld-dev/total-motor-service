@@ -60,15 +60,21 @@ final class TransactionRepository
         $this->query('DELETE FROM transaksi_detail WHERE id_detail = ?', [$id]);
     }
 
-    public function updateTotals(int $id, array $totals): void
+    public function updateTotals(int $id, array $totals, ?string $paymentStatus = null): void
     {
         $this->query('UPDATE transaksi SET subtotal = ?, tipe_diskon = ?, nilai_diskon = ?, diskon = ?, total = ?,
-            status_pembayaran = ? WHERE id_transaksi = ?', [...$this->moneyParams($totals), $id]);
+            status_pembayaran = ? WHERE id_transaksi = ?', [...$this->moneyParams($totals, $paymentStatus), $id]);
     }
 
     public function complete(int $id, string $date): void
     {
         $this->query("UPDATE transaksi SET status_transaksi = 'selesai', tanggal_selesai = ? WHERE id_transaksi = ?", [$date, $id]);
+    }
+
+    public function cancel(int $id, string $date, string $reason, string $agreement, string $paymentStatus): void
+    {
+        $this->query("UPDATE transaksi SET status_transaksi = 'batal', tanggal_batal = ?, alasan_batal = ?, refund_disepakati = ?,
+            status_pembayaran = ? WHERE id_transaksi = ?", [$date, $reason, $agreement, $paymentStatus, $id]);
     }
 
     public function usage(int $id): array
@@ -102,8 +108,9 @@ final class TransactionRepository
     public function allocationHistory(int $id): array
     {
         return $this->query('SELECT p.id_detail, p.id_persediaan, p.id_user, p.jenis, p.tanggal, p.keterangan,
-            a.id_alokasi, a.id_alokasi_asal, a.id_batch, a.jumlah, a.harga_modal, a.subtotal_hpp
+            a.id_alokasi, a.id_alokasi_asal, a.id_batch, a.jumlah, a.harga_modal, a.subtotal_hpp, b.tanggal_masuk
             FROM transaksi_detail d JOIN persediaan p USING (id_detail) JOIN alokasi_stok a USING (id_persediaan)
+            JOIN batch_stok b ON b.id_batch = a.id_batch
             WHERE d.id_transaksi = ? ORDER BY p.id_detail, p.id_persediaan, a.id_alokasi', [$id])->fetchAll();
     }
 
@@ -166,10 +173,10 @@ final class TransactionRepository
         return ['transaksi' => $rows, 'halaman' => $page, 'jumlah_halaman' => $pages, 'jumlah_hasil' => $count];
     }
 
-    private function moneyParams(array $totals): array
+    private function moneyParams(array $totals, ?string $paymentStatus = null): array
     {
         return [$totals['subtotal'], $totals['tipe_diskon'], $totals['nilai_diskon'], $totals['diskon'], $totals['total'],
-            $totals['total'] === '0.00' ? 'lunas' : 'belum_bayar'];
+            $paymentStatus ?? ($totals['total'] === '0.00' ? 'lunas' : 'belum_bayar')];
     }
 
     private function query(string $sql, array $parameters): PDOStatement

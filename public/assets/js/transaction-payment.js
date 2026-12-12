@@ -1,14 +1,8 @@
 import { messageFor, request } from './master-data.js';
 import { openDialog } from './overlays.js';
-import { discountInput, minorUnits, rupiah, toDecimal } from './transaction-money.js';
+import { minorUnits, rupiah, toDecimal, wholeAmount } from './transaction-money.js';
 import { transactionPaymentUrl } from './transaction-operation.js';
 
-const wholeAmount = (value) => {
-    const decimal = discountInput('nominal', value.trim());
-    if (decimal === null) return null;
-    const whole = (minorUnits(decimal) + 50n) / 100n * 100n;
-    return whole < 1000000000000000n ? whole : null;
-};
 const formatInput = (amount) => rupiah(amount).slice(2);
 
 export function setupTransactionPayment(detail, operations) {
