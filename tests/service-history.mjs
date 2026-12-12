@@ -10,6 +10,7 @@ const receipt = (id) => '/transaksi/nota?id_transaksi=' + id;
 const transaction = (id) => '/transaksi/detail?id_transaksi=' + id;
 const api = '/api/transaksi';
 const note = (data, key) => data.prefix + '-' + key;
+const displayPlate = (data) => data.oldPlate.replace(/^BM(\d+)KP$/, 'BM $1 KP');
 
 export async function serviceHistoryTests({ base, client, login, php, root, tag, username, password }) {
     function fixture(operation, input) {
@@ -57,6 +58,8 @@ export async function serviceHistoryTests({ base, client, login, php, root, tag,
 
     try {
         const data = fixture('setup');
+        assert.deepEqual(fixture('plate-format'), ['BM 0 NS', 'BM 12 AB', 'BM 123 AB', 'BM 1234 AB', 'BM 9012 CD',
+            'B 1234 XYZ', 'BM 5678', 'CD12-34', '—', '—']);
         const beforeReads = fixture('checksum');
         const ids = data.transactions;
         const allEligible = ['FREE', 'UNPAID', 'PAID', 'PARTIAL'];
@@ -73,9 +76,15 @@ export async function serviceHistoryTests({ base, client, login, php, root, tag,
 
         assert.deepEqual(recordKeys(await searchHtml({ q: note(data, 'UNPAID') }), data), ['UNPAID']);
         assert.deepEqual(recordKeys(await searchHtml({ q: 'Pelanggan Lama <KP>', id_kendaraan: data.vehicle }), data), allEligible);
-        for (const q of [data.oldPlate, data.oldPlate.replaceAll(' ', '')]) {
+        for (const q of [data.oldPlate, displayPlate(data)]) {
             assert.deepEqual(recordKeys(await searchHtml({ q }), data), allEligible);
+            assert.ok((await searchHtml({ q })).includes(displayPlate(data)));
+            const options = JSON.parse(await expect(post(api + '/pilihan', { tipe: 'kendaraan', q, id_pelanggan: data.customer })));
+            assert.equal(options.items[0].no_polisi, displayPlate(data));
+            const transactions = JSON.parse(await expect(post('/transaksi/cari', { q })));
+            assert.ok(transactions.html.includes(displayPlate(data)));
         }
+        assert.ok((await expect(agent.request('/transaksi/servis/edit?id_transaksi=' + ids.PROCESS))).includes(displayPlate(data)));
         assert.deepEqual(recordKeys(await expect(agent.request(vehiclePath(data.vehicle))), data), allEligible);
         assert.deepEqual(recordKeys(await searchHtml({ id_kendaraan: data.other }), data), []);
         assert.deepEqual(recordKeys(await searchHtml({ id_kendaraan: data.vehicle, dari: '2025-03-01', sampai: '2025-03-01' }), data), ['UNPAID', 'PAID', 'PARTIAL']);
@@ -95,16 +104,17 @@ export async function serviceHistoryTests({ base, client, login, php, root, tag,
             assert.deepEqual(recordKeys(await searchHtml({ q, id_kendaraan: data.vehicle }), data), []);
         }
         const record = await expect(agent.request(detail(ids.UNPAID)));
-        for (const value of ['Pelanggan Lama &lt;KP&gt;', data.oldPlate, 'Merek Terkini Model Terkini 2018', 'Jasa Snapshot &lt;KP&gt;',
+        for (const value of ['Pelanggan Lama &lt;KP&gt;', displayPlate(data), 'Merek Terkini Model Terkini 2018', 'Jasa Snapshot &lt;KP&gt;',
             'Suku Cadang Snapshot', 'Rp35.000', 'Rp70.000', 'Rp170.000', 'Rp10.000', 'Rp160.000', '28/02/2025 23:59 WIB',
             '01/03/2025 23:59 WIB', 'Administrator', 'Selesai', 'Belum Bayar', 'Qty tagihan']) assert.ok(record.includes(value), value);
         assert.match(record, /Qty tagihan<\/dt><dd>2<\/dd>/);
         assert.doesNotMatch(record, /Pemilik Baru|Nama Master Baru|Jasa Baru|Suku Cadang Baru|Catat Pembayaran|Batalkan Transaksi|Catat Pemakaian|Edit Transaksi/);
         assert.ok(record.includes(transaction(ids.UNPAID)) && record.includes(receipt(ids.UNPAID)));
-        assert.match(await expect(agent.request(transaction(ids.UNPAID))), /Informasi Transaksi/);
+        assert.ok((await expect(agent.request(transaction(ids.UNPAID)))).includes(displayPlate(data)));
         const preview = await expect(agent.request(receipt(ids.UNPAID)));
         assert.match(preview, /Preview Nota/);
         assert.match(preview, /Pelanggan Lama &lt;KP&gt;/);
+        assert.ok(preview.includes(displayPlate(data)));
         const vehicle = JSON.parse(await expect(agent.request('/kendaraan/rekaman?id=' + data.vehicle, { headers })));
         assert.ok(vehicle.html.includes(vehiclePath(data.vehicle)));
         assert.deepEqual(fixture('context'), { id_transaksi: ids.UNPAID, id_pelanggan: data.customer, id_kendaraan: data.vehicle,
@@ -250,6 +260,9 @@ async function review(page, base, credentials, data, width, height, theme, evide
     await page.getByRole('link', { name: 'Cetak Nota', exact: true }).click();
     await page.waitForURL('**' + receipt(id));
     assert.ok(await page.getByRole('heading', { name: 'Preview Nota' }).isVisible());
+    await page.emulateMedia({ media: 'print' });
+    assert.ok(await page.locator('.thermal-receipt').getByText(displayPlate(data), { exact: true }).isVisible());
+    await page.emulateMedia({ media: 'screen' });
     await page.goBack();
     await page.getByRole('link', { name: 'Lihat Riwayat Kendaraan', exact: true }).click();
     await page.waitForURL('**' + vehiclePath(data.vehicle));

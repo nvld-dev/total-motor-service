@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Helpers;
 
+use App\Models\LicensePlate;
 use InvalidArgumentException;
 
 final class View
@@ -20,6 +21,12 @@ final class View
     public static function e(string|int $value): string
     {
         return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    public static function plate(?string $value): string
+    {
+        $formatted = LicensePlate::format($value ?? '');
+        return $formatted === '' ? '—' : $formatted;
     }
 
     public static function capture(string $template, array $data): string

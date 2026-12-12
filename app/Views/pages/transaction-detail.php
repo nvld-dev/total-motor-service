@@ -65,7 +65,7 @@ View::render('components/transaction-recovery', compact('accountId'));
             <div><dt>Administrator</dt><dd><?= View::e($record['administrator']) ?></dd></div>
             <div><dt>Jenis transaksi</dt><dd><?= View::e(ucfirst($header['jenis'])) ?></dd></div>
             <div><dt>Pelanggan</dt><dd><?= View::e($header['nama_pelanggan'] ?? 'Tanpa Pelanggan') ?></dd></div>
-            <?php if (!$retail): ?><div><dt>Nomor polisi</dt><dd><?= View::e($header['no_polisi'] ?? '—') ?></dd></div><?php endif; ?>
+            <?php if (!$retail): ?><div><dt>Nomor polisi</dt><dd><?= View::e(View::plate($header['no_polisi'])) ?></dd></div><?php endif; ?>
             <?php if ($header['tanggal_selesai'] !== null): ?>
                 <div><dt>Tanggal selesai</dt><dd><?= View::e($date($header['tanggal_selesai'])) ?></dd></div>
             <?php endif; ?>

@@ -65,7 +65,7 @@ $format = static fn (int $value): string => number_format($value, 0, ',', '.');
                 $rows[] = [
                     'number' => $format($offset + $index + 1), 'receipt' => $row['no_nota'],
                     'date' => date('d/m/Y H:i', strtotime($row['tanggal'])),
-                    'customer' => $row['nama_pelanggan'] ?? 'Tanpa Pelanggan', 'vehicle' => $row['no_polisi'] ?? '—',
+                    'customer' => $row['nama_pelanggan'] ?? 'Tanpa Pelanggan', 'vehicle' => View::plate($row['no_polisi']),
                     'kind' => $row['jenis'], 'total' => Rupiah::formatDecimal($row['total']),
                     'status' => $row['status_transaksi'], 'payment' => $row['status_pembayaran'], 'actions' => $row,
                 ];

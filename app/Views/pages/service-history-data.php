@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 use App\Helpers\Rupiah;
 use App\Helpers\View;
-use App\Models\LicensePlate;
 
 $format = static fn (int $value): string => number_format($value, 0, ',', '.');
 $vehicleId = $filter['id_kendaraan'] ?? '';
@@ -32,7 +31,7 @@ $vehicleId = $filter['id_kendaraan'] ?? '';
         <?php if ($vehicleId !== ''): ?>
             <p class="caption service-history-vehicle" data-history-vehicle>
                 Kendaraan terpilih: <?= View::e($vehicle === null ? '#' . $vehicleId
-                    : LicensePlate::format($vehicle['no_polisi']) . ' · ' . trim($vehicle['merek'] . ' ' . $vehicle['model']) . ' (data saat ini)') ?>
+                    : View::plate($vehicle['no_polisi']) . ' · ' . trim($vehicle['merek'] . ' ' . $vehicle['model']) . ' (data saat ini)') ?>
             </p>
         <?php endif; ?>
         <?php if ($count === 0): ?>
@@ -56,7 +55,7 @@ $vehicleId = $filter['id_kendaraan'] ?? '';
                 $more = $preview['count'] - count($preview['names']);
                 $records[] = [
                     'receipt' => $row['no_nota'], 'date' => date('d/m/Y H:i', strtotime($row['tanggal_selesai'])) . ' WIB',
-                    'customer' => $row['nama_pelanggan'], 'plate' => $row['no_polisi'],
+                    'customer' => $row['nama_pelanggan'], 'plate' => View::plate($row['no_polisi']),
                     'vehicle' => trim($row['merek'] . ' ' . $row['model']) ?: '—',
                     'items' => $preview['names'] === [] ? '—' : implode(', ', $preview['names']) . ($more > 0 ? ' +' . $format($more) . ' item' : ''),
                     'total' => Rupiah::formatDecimal($row['total']), 'payment' => $row['status_pembayaran'], 'actions' => $row,

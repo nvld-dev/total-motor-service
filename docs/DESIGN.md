@@ -154,6 +154,12 @@ Preview putih dengan teks hitam pada kedua tema. Wordmark, identitas bengkel yan
 
 Cari kendaraan/nopol, daftar servis selesai, detail servis dan pembayaran. Pengingat: KPI H-7/jatuh tempo/overdue, filter, nama pelanggan, kendaraan, nopol, tanggal target, riwayat kirim. Preview pesan, buka WhatsApp melalui wa.me, kirim manual, kembali dan konfirmasi. Jangan tampilkan tanda pesan delivered/read otomatis. Pengiriman tidak menutup jadwal. Kepemilikan berubah: nonaktifkan jadwal lama sesuai PRD v1.1.
 
+### Format tampilan nomor polisi
+
+Gunakan `LicensePlate::format()` sebagai sumber format bersama. Untuk template PHP, `View::plate()` menerapkan formatter tersebut dan memakai tanda `—` untuk nilai kosong. Escape hasilnya dengan `View::e()` saat merender HTML. Untuk selector atau komponen JavaScript, format label di server dan gunakan teks hasilnya. Standar ini berlaku juga untuk Dashboard dan Pengingat Servis.
+
+Format umum memakai huruf kapital dan satu spasi di antara kode wilayah, satu hingga empat digit, dan akhiran bila tersedia. Contohnya `BM0NS` tampil sebagai `BM 0 NS` dan `BM5678` sebagai `BM 5678`. Format khusus mempertahankan susunan karakter dan tanda baca dengan perapian kapitalisasi serta spasi yang sama dengan Data Kendaraan. Pada transaksi, riwayat, dan nota, format tampilan diterapkan pada snapshot tersimpan. Pencarian tetap menerima nomor dengan atau tanpa spasi.
+
 ### Pengeluaran dan laporan
 
 Pengeluaran: tanggal, kategori, nama, nominal, metode, keterangan; tambah/edit, tidak ada hapus dalam cakupan saat ini. Laporan: tab/menu ringkasan, transaksi, persediaan, pendapatan, pengeluaran, arus kas, piutang, keuntungan. Filter periode, KPI/tabel/grafik sesuai jenis, validasi rentang dan kondisi tanpa data. Bedakan omzet, kas masuk, HPP, pembelian stok, biaya operasional, refund. Tidak menjanjikan export PDF/Excel tanpa persetujuan.

@@ -46,6 +46,10 @@
 
 - Dari checkpoint `ac8866f`, POS Servis Baru dan Edit Servis memakai dua pilihan radio horizontal untuk Jasa dan Suku Cadang. Perpindahan jenis memakai reset pencarian yang sudah ada untuk membatalkan permintaan lama dan membersihkan hasil, dengan isi keranjang tetap tersedia. [Hasil pengujian](TESTING.md#pemilih-jenis-item-pos-servis)
 
+## Penyelarasan tampilan nomor polisi
+
+- Dari checkpoint `458281e`, daftar dan detail Transaksi, Edit Servis, Riwayat Servis, serta nota memakai `View::plate()`. Selector POS Servis menerima label yang sudah diformat dari server. Pembacaan snapshot dan pencarian tetap memakai sumber yang sama. [Standar desain](DESIGN.md#format-tampilan-nomor-polisi)
+
 ## Perbaikan filter daftar Transaksi
 
 - Pada viewport di atas 1.100 px, tempatkan enam kontrol `/transaksi` dan Reset Filter dalam satu baris, dengan label sejajar dan jarak antarkolom 6 px. Tablet memakai tiga kolom. Pada mobile, pencarian dan status pembayaran memakai lebar penuh. [Hasil pengujian](TESTING.md#perbaikan-filter-daftar-transaksi)

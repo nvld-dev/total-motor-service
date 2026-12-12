@@ -57,7 +57,13 @@ final class TransactionOptionsService
             'sparepart' => ['id_sparepart', 'kode_sparepart', 'nama_sparepart', 'kategori', 'harga_jual', 'stok', 'satuan'],
         };
         $keys = array_flip($fields);
-        return ['items' => array_map(static fn (array $row): array => array_intersect_key($row, $keys),
-            array_slice($rows, 0, self::LIMIT)), 'more' => count($rows) > self::LIMIT];
+        $items = array_map(static fn (array $row): array => array_intersect_key($row, $keys), array_slice($rows, 0, self::LIMIT));
+        if ($type === 'kendaraan') {
+            foreach ($items as &$item) {
+                $item['no_polisi'] = LicensePlate::format($item['no_polisi']);
+            }
+            unset($item);
+        }
+        return ['items' => $items, 'more' => count($rows) > self::LIMIT];
     }
 }

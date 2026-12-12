@@ -464,7 +464,7 @@ export async function servicePosTests({ base, php, root, tag, username, password
             assert.equal(historical.transaksi.total, '189000.00');
             assert.equal(fixture('pos-plate', data.vehicle, 'BM 2000 ZZ'), 1);
             await open(page, detailPath(savedId));
-            await page.getByText(plate, { exact: true }).waitFor();
+            await page.getByText(plate.toUpperCase(), { exact: true }).waitFor();
             await open(page, editPath(savedId));
             await addOil(page, 1);
             assert.equal(fixture('pos-price', data.oil, '90000.00'), 1);

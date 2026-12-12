@@ -21,7 +21,7 @@ View::render('components/page-header', [
             <div><dt>Tanggal selesai</dt><dd><?= View::e($date($header['tanggal_selesai'])) ?></dd></div>
             <div><dt>Administrator</dt><dd><?= View::e($header['administrator']) ?></dd></div>
             <div><dt>Pelanggan historis</dt><dd><?= View::e($header['nama_pelanggan']) ?></dd></div>
-            <div><dt>Nomor polisi historis</dt><dd><?= View::e($header['no_polisi']) ?></dd></div>
+            <div><dt>Nomor polisi historis</dt><dd><?= View::e(View::plate($header['no_polisi'])) ?></dd></div>
             <div><dt>Kendaraan saat ini</dt><dd><?= View::e(trim($header['merek'] . ' ' . $header['model'] . ' ' . ($header['tahun'] ?? '')) ?: '—') ?></dd></div>
             <div><dt>Status transaksi</dt><dd><?php View::render('components/badge', ['status' => $header['status_transaksi']]); ?></dd></div>
         </dl>

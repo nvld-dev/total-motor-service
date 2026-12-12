@@ -34,7 +34,7 @@ $prefix = 'H' . substr($tag, 0, 12);
 $oldName = $prefix . ' Pelanggan Lama <KP>';
 $ownerName = $prefix . ' Pemilik Baru';
 $masterName = $prefix . ' Nama Master Baru';
-$oldPlate = 'BM ' . strtoupper(substr($tag, 0, 4)) . ' KP';
+$oldPlate = 'BM' . (hexdec(substr($tag, 0, 4)) % 10000) . 'KP';
 $newPlate = 'B ' . strtoupper(substr($tag, 0, 4)) . ' KJ';
 $otherPlate = 'DK ' . strtoupper(substr($tag, 0, 4)) . ' PG';
 $created = '2025-02-28 23:59:59';
@@ -55,6 +55,8 @@ $findVehicle = static fn (string $plate): int => (int) $query('SELECT id_kendara
 $findRecord = static fn (string $key): int => (int) $query('SELECT id_transaksi FROM transaksi WHERE id_user = ? AND no_nota = ?', [$user, $prefix . '-' . $key])->fetchColumn();
 
 $result = match ($operation) {
+    'plate-format' => array_map(App\Helpers\View::plate(...),
+        ['bm0ns', 'BM12AB', 'BM123AB', 'BM1234AB', 'BM9012CD', 'B1234XYZ', 'BM5678', 'CD12-34', '', null]),
     'setup' => (static function () use ($pdo, $query, $insert, $user, $prefix, $oldName, $ownerName, $masterName,
         $oldPlate, $newPlate, $otherPlate, $start, $end, $makeTransaction): array {
         $pdo->beginTransaction();

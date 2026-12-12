@@ -27,7 +27,7 @@ $initial = $record === null ? null : [
                 <?php if ($header !== null): ?>
                     <dl class="transaction-facts">
                         <div><dt>Pelanggan</dt><dd><?= View::e($header['nama_pelanggan'] ?? 'Tanpa Pelanggan') ?></dd></div>
-                        <?php if (!$retail): ?><div><dt>Nomor polisi</dt><dd><?= View::e($header['no_polisi']) ?></dd></div><?php endif; ?>
+                        <?php if (!$retail): ?><div><dt>Nomor polisi</dt><dd><?= View::e(View::plate($header['no_polisi'])) ?></dd></div><?php endif; ?>
                     </dl>
                 <?php else: ?>
                     <?php View::render('components/customer-selector', ['id' => 'pos-customer', 'label' => $retail ? 'Pelanggan (opsional)' : 'Pelanggan',

@@ -44,7 +44,7 @@ View::render('components/page-header', [
             <div><dt>Pelanggan</dt><dd><?= View::e($header['nama_pelanggan']) ?></dd></div>
         <?php endif; ?>
         <?php if ($header['jenis'] === 'servis'): ?>
-            <div><dt>No. polisi</dt><dd><?= View::e($header['no_polisi']) ?></dd></div>
+            <div><dt>No. polisi</dt><dd><?= View::e(View::plate($header['no_polisi'])) ?></dd></div>
         <?php endif; ?>
     </dl>
 

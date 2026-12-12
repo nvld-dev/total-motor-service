@@ -1267,3 +1267,10 @@ Pengujian perangkat fisik dan pembaca layar, printer thermal dan scanner fisik, 
 - `npm.cmd run build`, `npm.cmd run check:js`, `node --check tests/service-pos-browser.mjs`, dan PHP 8.3.37 `-l app/Views/pages/transaction-pos.php` lulus.
 - `node tests/authentication.mjs --service-pos --browser` lulus pada 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 dalam tema terang dan gelap. Pengujian mencakup dua segmen sama lebar dalam satu baris, tinggi kontrol, warna aktif, fokus dan tombol panah, pilihan awal Jasa, reset input dan hasil pencarian, placeholder, keranjang campuran, dan penyimpanan dari Edit Servis. Bukti visual POS berada di `storage/ui-testing/phase08-1/servis/`.
 - `node tests/authentication.mjs --retail-pos --browser` lulus pada matriks yang sama. POS Retail tetap langsung mencari suku cadang dan tidak merender pemilih jenis item.
+
+## Penyelarasan tampilan nomor polisi
+
+- PHP 8.3.37 `-l` pada seluruh PHP yang berubah dan `node --check tests/service-history.mjs` lulus. Aset frontend tidak berubah.
+- `node tests/authentication.mjs --service-history --browser` lulus pada matriks empat viewport dan dua tema. Fixture memeriksa satu hingga empat digit, akhiran opsional, kapitalisasi, nilai kosong dan format khusus bertanda baca. Pencarian dengan dan tanpa spasi lulus pada selector kendaraan, daftar Transaksi dan Riwayat Servis. Detail Transaksi, Edit Servis, Riwayat Servis, preview dan media cetak menggunakan tampilan berformat. Checksum data bisnis serta nilai snapshot mentah tetap sama setelah akses baca.
+- `node tests/authentication.mjs --vehicles --browser` lulus untuk format tampilan dan pencarian, daftar, modal, dropdown, dan perubahan status maupun pemilik kendaraan.
+- `node tests/authentication.mjs --service-pos --browser` lulus untuk selector, POS Baru, Edit Servis dan snapshot setelah perubahan master. `node tests/authentication.mjs --receipts` lulus untuk preview serta enam PDF thermal 58 mm di Chrome. Printer fisik tetap tercatat untuk verifikasi perangkat.
