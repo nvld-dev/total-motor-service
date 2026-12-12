@@ -33,7 +33,7 @@
 
 ## Perbaikan filter daftar Transaksi
 
-- Atur ulang lebar kolom filter `/transaksi` agar label dan kontrol sejajar pada desktop serta Reset Filter berada di tengah tinggi kontrol. Pada kartu yang lebih sempit, filter memakai beberapa baris. Pada mobile, pencarian dan status pembayaran memakai lebar penuh. [Hasil pengujian](TESTING.md#perbaikan-filter-daftar-transaksi)
+- Pada viewport di atas 1.100 px, tempatkan enam kontrol `/transaksi` dan Reset Filter dalam satu baris, dengan label sejajar dan jarak antarkolom 6 px. Tablet memakai tiga kolom. Pada mobile, pencarian dan status pembayaran memakai lebar penuh. [Hasil pengujian](TESTING.md#perbaikan-filter-daftar-transaksi)
 
 ## Perubahan Phase 08.5
 

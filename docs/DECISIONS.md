@@ -166,7 +166,7 @@ Definisi kas keluar pembelian dipakai pada Phase 11.
 
 ## Penyesuaian filter bar bersama
 
-Khusus daftar Transaksi, susunan satu baris mengikuti lebar kartu agar placeholder pencarian, label Status pembayaran, dan kontrol tanggal mendapat ruang yang cukup. Pada kartu sempit, filter memakai tiga kolom atau dua kolom pada mobile, dengan pencarian dan status pembayaran selebar baris pada mobile.
+Khusus daftar Transaksi, gunakan breakpoint viewport sebelum checkpoint `6a47d25`. Di atas 1.100 px, enam kontrol dan Reset Filter menempati satu baris, dengan ruang tambahan untuk pencarian dan Status pembayaran. Tablet memakai tiga kolom. Pada mobile, pencarian dan status pembayaran memakai lebar penuh, sedangkan jenis, status transaksi, dan tanggal tetap berpasangan.
 
 | ID | Keputusan dan dampak |
 |---|---|

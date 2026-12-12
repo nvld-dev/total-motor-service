@@ -167,18 +167,21 @@ export async function servicePosTests({ base, php, root, tag, username, password
                         const { fontSize, minHeight, color } = getComputedStyle(node);
                         return [fontSize, minHeight, color];
                     })), Array(6).fill(['12px', '40px', theme === 'light' ? 'rgb(82, 82, 91)' : 'rgb(182, 182, 191)']));
-                    const measurements = await filters.evaluate(async (bar) => {
+                    const measureFilters = () => filters.evaluate(async (bar) => {
                         await document.fonts.ready;
                         const bounds = (node) => node.getBoundingClientRect();
                         const labels = [...bar.querySelectorAll('label')];
                         const controls = [...bar.querySelectorAll('input, select')];
                         const reset = bounds(bar.parentElement.querySelector('[data-list-reset]'));
+                        const form = bounds(bar.parentElement);
+                        const row = [...controls.map(bounds), reset];
                         const canvas = document.createElement('canvas').getContext('2d');
                         return {
                             labelTops: labels.map((node) => bounds(node).top),
-                            controlTops: controls.map((node) => bounds(node).top),
-                            controlCenters: controls.map((node) => bounds(node).top + bounds(node).height / 2),
-                            resetCenter: reset.top + reset.height / 2,
+                            labelLineCounts: labels.map((node) => Math.round(bounds(node).height / parseFloat(getComputedStyle(node).lineHeight))),
+                            row: row.map(({ left, right, top, height }) => ({ left, right, top, height })),
+                            formLeft: form.left,
+                            formRight: form.right,
                             clipped: controls.flatMap((node, index) => {
                                 const label = labels[index];
                                 const style = getComputedStyle(node);
@@ -196,12 +199,20 @@ export async function servicePosTests({ base, php, root, tag, username, password
                             }),
                         };
                     });
+                    const assertOneDesktopRow = ({ labelTops, labelLineCounts, row, formLeft, formRight }) => {
+                        assert.equal(row.length, 7, 'Enam kontrol dan Reset Filter harus terlihat');
+                        assert.equal(new Set(labelTops).size, 1, 'Label harus mulai pada posisi vertikal yang sama');
+                        assert.deepEqual(labelLineCounts, Array(6).fill(1), 'Setiap label harus satu baris');
+                        const controls = row.slice(0, -1);
+                        const reset = row.at(-1);
+                        assert.ok(controls.every(({ top, height }) => top === controls[0].top && height === 40));
+                        assert.equal(reset.top + reset.height / 2, controls[0].top + 20);
+                        assert.ok(row.every(({ left, right }, index) => left >= (row[index - 1]?.right ?? formLeft)
+                            && right > left && right <= formRight), 'Ketujuh elemen harus berurutan dan muat dalam satu baris');
+                    };
+                    const measurements = await measureFilters();
                     assert.deepEqual(measurements.clipped, []);
-                    if (width >= 1366) {
-                        assert.equal(new Set(measurements.labelTops).size, 1);
-                        assert.equal(new Set(measurements.controlTops).size, 1);
-                        assert.ok(measurements.controlCenters.every((center) => center === measurements.resetCenter));
-                    }
+                    if (width > 1100) assertOneDesktopRow(measurements);
                     await noOverflow(page, width);
                     if (width >= 1024) {
                         assert.deepEqual(await records.evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height))),
@@ -209,6 +220,17 @@ export async function servicePosTests({ base, php, root, tag, username, password
                         assert.equal(await page.locator('.transaction-list .table-wrap').evaluate((node) => node.scrollWidth - node.clientWidth), 0);
                     }
                     await screenshot(page, 'daftar-' + width + '-' + theme);
+                    if (width > 1100) {
+                        const sidebarToggle = page.locator('#sidebar-toggle');
+                        await sidebarToggle.click();
+                        assert.equal(await page.locator('html').getAttribute('data-sidebar'), 'collapsed');
+                        const collapsed = await measureFilters();
+                        assert.deepEqual(collapsed.clipped, []);
+                        assertOneDesktopRow(collapsed);
+                        await noOverflow(page, width);
+                        await screenshot(page, 'daftar-' + width + '-' + theme + '-sidebar-ringkas');
+                        await sidebarToggle.click();
+                    }
                     const trigger = records.first().locator('[data-dropdown] summary');
                     await trigger.click();
                     const menu = records.first().locator('.dropdown-panel');

@@ -763,7 +763,6 @@
 .transaction-check input { width: 18px; height: 18px; flex: none; appearance: auto; accent-color: var(--action); }
 #transaction-price-conflict .dialog-body { display: grid; gap: 12px; }
 #transaction-results .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.transaction-list { container: transaction-list / inline-size; }
 .transaction-list .live-filter { gap: 8px; }
 .transaction-list .filter-bar {
     grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
@@ -787,13 +786,21 @@
 @media (min-width: 1024px) {
     .transaction-summary-column { position: sticky; top: calc(var(--topbar-height) + 16px); }
 }
-@container transaction-list (min-width: 1000px) {
+@media (width > 1100px) {
+    .transaction-list .live-filter {
+        grid-template-columns: minmax(0, 1fr) max-content;
+        grid-template-areas: "fields reset";
+        gap: 6px;
+    }
     .transaction-list .filter-bar {
-        grid-template-columns: minmax(0, 1.85fr) repeat(2, minmax(0, 1.12fr)) minmax(0, 1.26fr) repeat(2, minmax(0, 1fr));
+        grid-area: fields;
+        grid-template-columns: minmax(0, 1.85fr) repeat(2, minmax(0, 1.1fr)) minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+        gap: 6px;
     }
     .transaction-list .filter-bar label { white-space: nowrap; }
+    .transaction-list .live-filter-actions { grid-area: reset; }
 }
-@container transaction-list (max-width: 670px) {
+@media (max-width: 702px) {
     .transaction-list .live-filter { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
