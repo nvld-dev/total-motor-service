@@ -52,8 +52,10 @@ final class ServiceScheduleRepository
         return (int) $this->pdo->lastInsertId();
     }
 
-    public function reminderCandidates(string $through): array
+    public function reminderCandidates(string $through, ?int $scheduleId = null): array
     {
+        $scheduleCondition = $scheduleId === null ? '' : ' AND j.id_jadwal = ?';
+        $parameters = $scheduleId === null ? [$through] : [$through, $scheduleId];
         return $this->query("SELECT j.id_jadwal, j.id_transaksi, t.id_kendaraan, t.id_pelanggan,
             t.nama_pelanggan, t.no_polisi AS no_polisi_historis, p.is_active AS pelanggan_historis_aktif,
             v.id_pelanggan AS id_pemilik_sekarang, p.nama_pelanggan AS nama_pemilik_sekarang,
@@ -67,7 +69,8 @@ final class ServiceScheduleRepository
             JOIN pelanggan p ON p.id_pelanggan = v.id_pelanggan AND p.id_pelanggan = t.id_pelanggan
             WHERE j.status = 'aktif' AND j.tanggal_servis_berikutnya <= ?
                 AND t.jenis = 'servis' AND t.status_transaksi = 'selesai' AND v.is_active = 1 AND p.is_active = 1
-            ORDER BY j.tanggal_servis_berikutnya, j.id_jadwal", [$through])->fetchAll();
+                {$scheduleCondition}
+            ORDER BY j.tanggal_servis_berikutnya, j.id_jadwal", $parameters)->fetchAll();
     }
 
     private function query(string $sql, array $parameters): PDOStatement

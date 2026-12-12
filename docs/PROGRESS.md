@@ -33,8 +33,15 @@
 | 09.1 — Riwayat Servis | Implementasi dan pengujian terarah selesai. Siap ditinjau pengguna. |
 | 09.2 — Penjadwalan Servis | Kriteria teknis terpenuhi. Uji kalender, siklus jadwal, konkurensi, rollback, Chrome, regresi terarah, dan audit baca-saja lulus. Siap ditinjau pengguna. |
 | 09.3 — Integrasi dan pengujian | Selesai. Skenario A–E, kontrak baca Phase 10, audit fixture, audit pengembangan, matriks Chrome dan regresi menyeluruh lulus. |
-| 09 — Riwayat Servis dan Penjadwalan | Definition of Done teknis terpenuhi. Siap ditinjau pengguna pada checkpoint Git lokal. |
-| 10 — Pengingat WhatsApp | Belum dimulai. Kontrak eligibility baca-saja terverifikasi. |
+| 09 — Riwayat Servis dan Penjadwalan | Selesai dan disetujui, termasuk penyelarasan KPI Clean Compact pada checkpoint `de733a4`. |
+| 10.1 — Reminder Engine dan Query Data | Fondasi backend, kontrak JSON baca-saja, uji khusus, lima regresi terarah, dan audit lulus. Siap ditinjau pengguna. |
+| 10 — Pengingat WhatsApp | Phase 10.2 menunggu arahan pengguna. |
+
+## Perubahan Phase 10.1
+
+- Checkpoint `de733a4` menjadi baseline. Kontrak JSON menyediakan KPI global, daftar eligible dengan pencarian dan filter, detail dan riwayat. Urutan tanggal target paling awal lalu ID jadwal terkecil mengikuti persetujuan pengguna. Konteks preview dan validasi per jadwal tersedia untuk integrasi berikutnya. [Kontrak API](../README.md#reminder-engine-phase-101)
+- Eligibility menggunakan Service Scheduling. Pembacaan riwayat mempertahankan snapshot nomor tujuan dan pesan setelah perubahan master atau jadwal. Pengujian batas kalender WIB, siklus jadwal, akses HTTP, checksum dan konsistensi snapshot lintas koneksi lulus. [Bukti pengujian](TESTING.md#phase-101--reminder-engine-dan-query-data)
+- Verifikasi kedua skema lulus pada migration 001–004 dengan 16 tabel, 130 atribut, 24 FK dan 24 CHECK aktif. Audit pengembangan baca-saja menemukan nol selisih, nol jadwal dan nol catatan pengingat. Register technical debt tetap tercatat. [Audit dan keputusan](DECISIONS.md#phase-101--reminder-engine-dan-query-data) · [Register Phase 08](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
 
 ## Penutupan Phase 09.3
 

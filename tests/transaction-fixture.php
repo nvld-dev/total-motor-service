@@ -431,6 +431,7 @@ try {
         'payment' => require __DIR__ . '/payment-fixture.php',
         'cancellation' => require __DIR__ . '/cancellation-fixture.php',
         'schedule' => require __DIR__ . '/service-schedule-fixture.php',
+        'reminder' => require __DIR__ . '/reminder-fixture.php',
         'phase09' => require __DIR__ . '/phase09-fixture.php',
         default => throw new RuntimeException('Operasi fixture tidak valid.'),
     };

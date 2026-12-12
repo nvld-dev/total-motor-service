@@ -153,6 +153,18 @@ return [
     '/riwayat-servis/detail' => [
         'methods' => ['GET' => $serviceHistory->detail(...), 'HEAD' => $serviceHistory->detail(...)],
     ],
+    '/api/pengingat-servis' => [
+        'methods' => ['GET' => $reminders->index(...), 'HEAD' => $reminders->index(...)],
+    ],
+    '/api/pengingat-servis/cari' => [
+        'methods' => ['POST' => $reminders->search(...)],
+    ],
+    '/api/pengingat-servis/rekaman' => [
+        'methods' => ['GET' => $reminders->detail(...), 'HEAD' => $reminders->detail(...)],
+    ],
+    '/api/pengingat-servis/riwayat' => [
+        'methods' => ['GET' => $reminders->history(...), 'HEAD' => $reminders->history(...)],
+    ],
     '/transaksi' => [
         'methods' => ['GET' => $transactionPages->index(...), 'HEAD' => $transactionPages->index(...)],
     ],

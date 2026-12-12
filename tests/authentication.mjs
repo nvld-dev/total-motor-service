@@ -336,6 +336,9 @@ try {
     if (process.argv.includes('--phase09')) {
         const { phase09Tests } = await import('./phase09.mjs');
         await phase09Tests({ base, client, login, php, root, tag });
+    } else if (process.argv.includes('--reminders')) {
+        const { reminderTests } = await import('./reminders.mjs');
+        await reminderTests({ base, client, login, php, root, tag });
     } else if (process.argv.includes('--service-scheduling')) {
         const { serviceScheduleTests } = await import('./service-scheduling.mjs');
         await serviceScheduleTests({ base, client, login, server, php, root, tag });

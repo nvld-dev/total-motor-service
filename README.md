@@ -469,6 +469,23 @@ Gunakan `APP_ENV=test` pada seeder administrator dummy dan saat menjalankan serv
 
 Untuk audit, jalankan `database/migrate.php --verify` dan `database/audit-transactions.php` menggunakan PHP 8.3 dengan `APP_ENV=local`. Audit mencetak penghitung agregat jadwal, snapshot, stok, HPP, pembayaran, refund dan idempotensi. Kode keluar `0` menandakan seluruh pemeriksaan konsisten. Gunakan `APP_ENV=test` untuk memeriksa skema uji. [Perintah dan bukti Phase 09.3](docs/TESTING.md#phase-093--integrasi-dan-pengujian)
 
+## Reminder Engine Phase 10.1
+
+Gunakan API JSON di bawah dengan sesi administrator dan header `Accept: application/json`. Pencarian Fetch mengirim `Content-Type: application/json` dan `X-CSRF-Token` dari shell. Kirim kata pencarian di badan JSON. URL daftar memuat filter dan halaman, sedangkan URL detail dan riwayat memakai ID jadwal.
+
+| Metode dan rute | Parameter | Hasil |
+|---|---|---|
+| `GET /api/pengingat-servis` | `page`, `klasifikasi` | Daftar kandidat dan KPI global. |
+| `POST /api/pengingat-servis/cari` | Objek JSON dengan `q`, `klasifikasi`, `page` | Kontrak daftar yang sama dengan pencarian nama pemilik terkini, nopol dengan atau tanpa spasi, serta merek dan model. |
+| `GET /api/pengingat-servis/rekaman?id_jadwal=<id>` | ID jadwal | `tanggal_acuan`, `jadwal`, `pengingat` dan `riwayat`. `pengingat` bernilai `null` saat jadwal tidak memenuhi syarat. |
+| `GET /api/pengingat-servis/riwayat?id_jadwal=<id>` | ID jadwal | `id_jadwal` dan `rows` berisi snapshot catatan konfirmasi manual. Jadwal dikenal tanpa catatan mengembalikan array kosong. |
+
+Daftar mengembalikan `rows`, `summary`, `tanggal_acuan` WIB, `count` setelah pencarian dan filter, `page`, `lastPage`, `pageSize` dan `offset`. Halaman berisi hingga 10 baris dalam urutan tanggal target lalu ID jadwal dari terkecil. Nilai `klasifikasi` kosong menampilkan semua kategori. `akan_jatuh_tempo` mencakup H-7 sampai H-1, `jatuh_tempo_hari_ini` mencakup hari H, dan `lewat_jatuh_tempo` mencakup semua tanggal sebelumnya. `summary` memuat hitungan global untuk ketiga nilai tersebut. `selisih_hari` positif untuk tanggal mendatang, nol untuk hari H, dan negatif setelah lewat.
+
+Kandidat dan konteks preview membawa ID jadwal/transaksi/kendaraan, `id_pelanggan` dari transaksi asal, `nama_pelanggan_historis` dan `no_polisi_historis` dari snapshot transaksi, serta `id_pemilik_sekarang`, `nama_pemilik_sekarang` dan `no_whatsapp` aktif yang telah dinormalisasi. Keduanya juga memuat nopol terkini terformat, merek, model, `tanggal_selesai` servis asal, `tanggal_servis_terakhir`, `interval_bulan`, `tanggal_servis_berikutnya`, `selisih_hari`, `klasifikasi` dan `status` jadwal. Ringkasan `riwayat` berisi `jumlah` dan `terakhir` berupa ID pengingat serta `tanggal_kirim`, atau `null` bila kosong. Riwayat lengkap juga memuat ID admin, nomor tujuan, pesan dan keterangan tersimpan. `tanggal_kirim` merekam konfirmasi manual administrator.
+
+`ReminderService::eligibleReminder($id)` membaca ulang keadaan terkini dan mengembalikan konteks yang sama dengan `pengingat` untuk dipakai sebelum tindakan pada phase berikutnya. Jalankan `node tests/authentication.mjs --reminders` pada profil database uji. [Aturan dan arsitektur](docs/DECISIONS.md#phase-101--reminder-engine-dan-query-data) · [Bukti pengujian](docs/TESTING.md#phase-101--reminder-engine-dan-query-data)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.

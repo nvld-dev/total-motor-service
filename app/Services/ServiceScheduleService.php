@@ -90,13 +90,13 @@ final class ServiceScheduleService
         $this->schedules->transitionActive($vehicle, 'nonaktif');
     }
 
-    /** Active, eligible schedules from H-7 WIB through all overdue dates. */
-    public function eligibleReminders(?DateTimeImmutable $now = null): array
+    /** Active, eligible schedules from H-7 WIB through all overdue dates, optionally for one schedule. */
+    public function eligibleReminders(?DateTimeImmutable $now = null, ?int $scheduleId = null): array
     {
         $zone = new DateTimeZone(self::TIMEZONE);
         $through = ($now ?? new DateTimeImmutable('now', $zone))->setTimezone($zone)->modify('+7 days')->format('Y-m-d');
         $eligible = [];
-        foreach ($this->schedules->reminderCandidates($through) as $schedule) {
+        foreach ($this->schedules->reminderCandidates($through, $scheduleId) as $schedule) {
             $phone = CustomerService::normalizeWhatsApp($schedule['no_whatsapp']);
             if ($phone !== null) {
                 $schedule['no_whatsapp'] = $phone;

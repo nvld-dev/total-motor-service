@@ -1432,3 +1432,41 @@ $env:APP_ENV = 'local'
 Untuk smoke Laragon, gunakan `curl.exe --noproxy '*' -I` pada rute root, login, CSS, JS Riwayat Servis, detail, API dan jalur internal. Pakai `Accept: application/json` saat memeriksa respons autentikasi rute internal. [Daftar alamat smoke](../README.md#documentroot-dan-perlindungan-localhost)
 
 Log putaran regresi, uji ulang, skenario akhir dan audit JSON tersedia di `storage/ui-testing/phase09-3/`. Screenshot Riwayat Servis ada di `storage/ui-testing/phase09-1/`, penjadwalan di `storage/ui-testing/phase09-2/`, KPI di `storage/ui-testing/kpi-clean-compact/`, dan PDF nota di `storage/ui-testing/phase08-5/`. Cakupan fisik dan aksesibilitas perangkat menunggu verifikasi sesuai register. [Panduan review manual](../README.md#review-integrasi-phase-093) · [Register keterbatasan](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
+
+## Phase 10.1 — Reminder Engine dan query data
+
+Pengujian 12 Desember 2026 WIB dimulai dari `de733a4`. Fixture khusus memakai `total_motor_service_2_test` dan administrator dummy unik.
+
+| Pemeriksaan | Status dan bukti aktual |
+|---|---|
+| Batas kalender dan eligibility | PASS. H-8 ditolak. H-7, H-1, hari H, serta keterlambatan 1 dan 4.000 hari lolos dengan selisih bertanda dan klasifikasi yang sesuai. Satu milidetik sebelum tengah malam WIB masih memakai tanggal sebelumnya dan tepat tengah malam memakai tanggal baru. |
+| Eligibility negatif dan sumber | PASS. Digantikan, Nonaktif, Selesai, pelanggan nonaktif, kendaraan nonaktif, pemilik berbeda, nomor invalid, serta sumber Proses, Batal dan Retail ditolak. Kandidat mengikuti perubahan nomor, penggantian jadwal dan transfer. Servis selesai tanpa interval mengubah tanggal servis terakhir, dengan jadwal dan tanggal servis asal tetap. |
+| Pencarian dan KPI | PASS. Nama pemilik terkini, nopol terformat dan kanonis, merek/model, karakter literal `%_!`, ketiga filter, hasil kosong, dan 15 hasil terbagi 10+5 terverifikasi. Target sama diurutkan menurut ID terkecil. Halaman melebihi rentang dibatasi. KPI global untuk fixture bertambah 2 Akan Jatuh Tempo, 1 Jatuh Tempo Hari Ini dan 12 Lewat Jatuh Tempo, konsisten lintas filter dan halaman. |
+| Detail dan riwayat | PASS. Ringkasan jumlah dan catatan terbaru cocok dengan urutan tanggal/ID. Snapshot nomor, pesan, admin dan keterangan bertahan setelah nomor dan nama berubah, jadwal digantikan, transfer, penonaktifan pelanggan/kendaraan, serta penonaktifan jadwal pengganti. Pembacaan detail yang diselingi commit pada koneksi lain memakai satu snapshot dan permintaan selanjutnya membaca perubahan yang sudah commit. |
+| Keamanan HTTP | PASS. Tamu JSON dan sesi administrator yang dicabut mendapat 401. Permintaan HTML tanpa sesi diarahkan ke login. GET/HEAD baca tersedia, metode lain ditolak dengan 405 dan HEAD tanpa badan respons. POST pencarian memeriksa CSRF, tipe konten, objek JSON dan batas 8192 byte. Parameter yang salah menghasilkan 422, ID sah yang tidak ditemukan 404, dan respons memakai `no-store`. |
+| Integritas baca | PASS. `CHECKSUM TABLE … EXTENDED` untuk seluruh tabel identik sebelum dan sesudah blok baca, termasuk setelah perubahan master. Pembersihan fixture mengembalikan checksum skema uji ke baseline. |
+| Regresi terarah | PASS. Service Scheduling termasuk konkurensi, rollback dan eligibility, Riwayat Servis termasuk snapshot dan checksum, Pelanggan, Kendaraan termasuk transfer atomik, serta autentikasi termasuk CSRF dan pencabutan sesi. |
+| Verifikasi skema dan audit | PASS. `database/migrate.php --verify` memeriksa 16 tabel yang sudah sesuai pada setiap skema dengan nol perubahan. Metadata MySQL mengonfirmasi 16 tabel InnoDB, 130 atribut, 24 FK, 24 CHECK aktif. Kolom `riwayat_pengingat` sesuai baseline. Skema uji kembali memiliki 0 transaksi, jadwal, riwayat pengingat, dan kunci idempotensi. Audit transaksi/persediaan pengembangan mencatat nol selisih. Hitungan pengembangan 2 transaksi, 5 kunci idempotensi, 0 jadwal, 0 kandidat, dan 0 riwayat pengingat. |
+| Smoke Lokal dan lint | PASS. Laragon mengembalikan 302 pada root, 200 pada login, 401 pada empat rute JSON pengingat tanpa sesi, 404 untuk bootstrap melalui vhost, dan 403 untuk dokumen privat melalui default localhost. Environment test, lint sembilan file PHP yang berubah, dan `node --check` untuk kedua runner Node lulus. |
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+node tests/authentication.mjs --reminders
+foreach ($tmsSuite in @('service-scheduling', 'service-history', 'customers', 'vehicles')) {
+    node tests/authentication.mjs "--$tmsSuite"
+}
+node tests/authentication.mjs
+node --check tests/authentication.mjs
+node --check tests/reminders.mjs
+& $tmsPhp tests/environment.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+```
+
+Untuk audit metadata, periksa `information_schema.TABLES`, `COLUMNS` dan `TABLE_CONSTRAINTS` dengan `TABLE_SCHEMA` atau `CONSTRAINT_SCHEMA = DATABASE()`. Gunakan `COUNT(*)` untuk jadwal dan riwayat, lalu hitung kandidat dengan kontrak eligibility dalam transaksi baca-saja. Untuk smoke vhost, jalankan `curl.exe --noproxy '*' -I` dengan `Accept: application/json`. Tambahkan `-X POST` untuk `/api/pengingat-servis/cari`.
+
+Regresi menyeluruh, antarmuka pengingat dan alur konfirmasi manual mengikuti fase penanggung jawabnya. Matriks Chrome KPI Phase 09 dan verifikasi perangkat tetap tercatat. [KPI Clean Compact](#kpi-card-modern-industrial-pro--clean-compact) · [Register keterbatasan](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
