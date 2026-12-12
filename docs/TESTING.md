@@ -1109,6 +1109,28 @@ Finalisasi 12 Desember 2026 WIB dimulai dari checkpoint `cf483e0`. Backup privat
 | `database/audit-inventory.php` dan `database/audit-transactions.php` | Semua penghitung selisih nol. Persediaan 2 SKU, 25 unit senilai Rp650.000. Nol transaksi, pembayaran, detail, dan jadwal. |
 | Smoke HTTP Apache | Root 302, login/CSS/modul penyesuaian 200, keempat endpoint mutasi Phase 08.3 tanpa sesi 401, dan akses langsung proyek melalui default localhost 403. Bukti regresi Phase 08.3 tetap berlaku. |
 
+## Phase 08.4 — Receipt dan thermal printing
+
+Pengujian 12 Desember 2026 WIB memakai PHP 8.3.37 NTS, MySQL 8.0.30, Node.js 24.18.0, Chrome 158.0.8127.108 headless dan Tailwind 4.3.2. Fixture bisnis dan akun dummy memakai `total_motor_service_2_test`.
+
+| Perintah atau skenario | Hasil aktual | Status |
+|---|---|---|
+| `node tests/authentication.mjs --receipts` · Akses dan kelayakan | Tamu mendapat redirect login atau 401 sesuai format, POST ditolak, ID invalid mendapat 422, ID tidak ditemukan 404, dan Proses 409. Selesai dan Batal dapat membuka preview. HEAD menghasilkan respons tanpa badan. Preview memakai `Cache-Control: no-store`. | PASS |
+| `--receipts` · Isi dan snapshot | Servis jasa, suku cadang dan kombinasi, retail berpelanggan dan anonim, diskon nominal/persen, serta tagihan Rp0 lulus. Nota memakai administrator transaksi saat dibuka oleh akun lain. Perubahan harga master untuk item Rp80.000 tidak mengubah harga nota lama. HPP, FIFO, harga modal, laba, dan keterangan internal tidak muncul pada lembar pelanggan. | PASS |
+| `--receipts` · Ledger | Tagihan Rp120.000 berubah dari Belum Bayar ke Sebagian setelah tunai bersih Rp20.000. Uang diterima Rp25.000 dan kembalian Rp5.000 terikat pada baris tunai. Transfer Rp100.000 memperbarui saldo menjadi Rp0 dan status Lunas. Retail anonim Rp0 memiliki nol pembayaran. Saldo historis Rp0,51 tetap terlihat pada tagihan. | PASS |
+| `--receipts` · Batal dan refund | Kesepakatan Rp105,51 berawal dengan realisasi Rp0. Setelah refund Rp105, kewajiban Rp0,51 tetap terlihat. Penanda BATAL dan status pembayaran saat batal tampil. Sisa tagihan penjualan tidak muncul. | PASS |
+| `--receipts` · Integritas data | `CHECKSUM TABLE … EXTENDED` untuk semua tabel uji identik sebelum dan sesudah preview, klik cetak dengan dialog disimulasikan batal, render PDF, dan cetak ulang. Runner memverifikasi jumlah baris kembali ke baseline setelah cleanup. | PASS |
+| `--receipts` · Chrome dan cetak | 1440×1024, 1366×768, 768×1024 dan 390×844 pada kedua tema. Menu aksi, keyboard, tombol Kembali, dan dua pemanggilan print lulus. Print media tetap hitam putih, menyembunyikan shell dan toolbar serta menunjukkan area isi 48 mm tanpa overflow. Stress mencakup 25 item, pelanggan dan item panjang, nomor nota 30 karakter, dan Rp9.999.999.999.999,99. PDF 58 mm dibuat sebagai bukti uji. | PASS |
+| `pdftotext.exe -layout` · PDF layout final | Enam PDF 58 mm pada kedua tema. Nota panjang berisi 25 item dan nominal maksimal dalam lima halaman. Nota pembayaran tunai/transfer dan nota refund masing-masing satu halaman. Seluruh halaman berisi teks, footer terbaca, dan toolbar aplikasi tidak muncul. | PASS |
+| `node tests/authentication.mjs --transactions`, `--service-pos`, `--retail-pos`, `--payments`, `--payment-ui`, `--cancellations` dan `--cancellation-ui` | Transaction Engine, kedua POS, Payment Engine dan UI, pembatalan, koreksi dan refund lulus pada rangkaian Phase 08.4. Bukti terbaru UI pembatalan/refund mencakup delapan kombinasi viewport dan tema serta saldo sesudah replay di `storage/ui-testing/phase08-3/`. | PASS |
+| `node tests/authentication.mjs` | Login/logout, validasi sesi, CSRF HTML dan Fetch, pembatasan percobaan, pencabutan akses, kedaluwarsa, dan penjagaan rute production lulus. | PASS |
+| `APP_ENV=test` · `database/migrate.php --verify`, `tests/database.php` dan `tests/environment.php` | Migration 001–004 cocok. MySQL memverifikasi 16 tabel, 130 atribut, 24 FK, 24 CHECK dan constraint transaksi serta ledger. Rollback fixture memulihkan jumlah baris semua tabel. PHP 8.3.37, PDO, zona Asia/Jakarta, locale dan autoload lulus. | PASS |
+| `php -l`, `npm.cmd run check:js`, `node --check` dan `npm.cmd run build` | Lint 178 file PHP, sintaks JS receipt dan runner, serta build Tailwind berhasil. | PASS |
+| Smoke HTTP Apache | Root dan preview tanpa sesi 302, login serta CSS dan JS nota 200. Akses langsung dokumen melalui default localhost pada port 80 dan 443 mendapat 403. | PASS |
+| `APP_ENV=local` · `database/migrate.php --verify`, `database/audit-transactions.php`, `database/audit-inventory.php` dan metadata `information_schema` | Migration 001–004 cocok untuk 16 tabel, 130 atribut, 24 FK dan 24 CHECK. Nol transaksi, detail, pembayaran dan jadwal. Persediaan 2 SKU, 25 unit dengan nilai Rp650.000. Seluruh penghitung selisih nol. | PASS |
+
+Bukti dummy tersimpan di `storage/ui-testing/phase08-4/`. Runner receipt diulang untuk memverifikasi perubahan terakhir pada layout pasangan label dan nilai serta PDF pembayaran. Regresi modul lain memakai hasil rangkaian pengujian sebelumnya. Dialog native Chrome dan pembatalannya disimulasikan pada pengujian browser. Sebelum deployment, uji dialog dan cetak pada printer thermal fisik, konfirmasi identitas resmi bengkel (D10), serta uji pemulihan backup pada lingkungan terisolasi. [Panduan review](../README.md#preview-dan-cetak-nota-phase-084)
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

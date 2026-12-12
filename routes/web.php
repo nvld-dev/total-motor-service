@@ -165,6 +165,9 @@ return [
     '/transaksi/detail' => [
         'methods' => ['GET' => $transactionPages->detail(...), 'HEAD' => $transactionPages->detail(...)],
     ],
+    '/transaksi/nota' => [
+        'methods' => ['GET' => $receipts->show(...), 'HEAD' => $receipts->show(...)],
+    ],
     '/transaksi/servis/edit' => [
         'methods' => ['GET' => $transactionPages->edit(...), 'HEAD' => $transactionPages->edit(...)],
     ],

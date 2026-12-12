@@ -14,6 +14,7 @@ use App\Helpers\View;
     <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml">
     <script src="/assets/js/preferences.js"></script>
     <link rel="stylesheet" href="/assets/css/app.css">
+    <?php if (isset($stylesheet)): ?><link rel="stylesheet" href="<?= View::e($stylesheet) ?>"><?php endif; ?>
     <script type="module" src="<?= View::e($script ?? '/assets/js/app.js') ?>"></script>
 </head>
 <body>

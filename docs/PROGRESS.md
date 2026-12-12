@@ -27,6 +27,13 @@
 | 08.1 — Payment Engine | Tunai, transfer, DP, pelunasan, API riwayat dan penyerahan retail anonim tersedia. Siap ditinjau pengguna. |
 | 08.2 — Payment UI | Implementasi, Chrome, regresi terarah dan audit baca-saja lulus. Siap ditinjau pengguna. |
 | 08.3 — Cancellation & Refund | Implementasi dan regresi terarah lulus. Migration 001–004 terverifikasi pada skema uji dan pengembangan. Finalisasi lokal selesai dan siap ditinjau sebelum Phase 08.4. |
+| 08.4 — Receipt & Thermal Printing | Preview, cetak, dan cetak ulang nota 58 mm lulus pengujian terarah, verifikasi skema, dan audit lokal. Siap ditinjau pengguna. |
+
+## Perubahan Phase 08.4
+
+- Mulai dari `a3f048d`. KF-20 dan skenario penerimaan U29 mencakup preview sebelum cetak, nota servis/retail, saldo tagihan, status transaksi, serta penyajian refund. Action **Cetak Nota** tersedia pada daftar dan detail transaksi Selesai atau Batal.
+- Preview membaca snapshot item, identitas, tagihan dan ledger aktual melalui transaksi baca-saja. Harga nota historis tetap bersumber dari snapshot setelah perubahan harga master. Setelah pembayaran atau refund tambahan, preview yang dibuka kembali menampilkan saldo terbaru dengan nomor nota yang sama. [Keputusan Phase 08.4](DECISIONS.md#phase-084--receipt-dan-thermal-printing)
+- Stylesheet khusus mencetak area 48 mm untuk kertas 58 mm. Bukti PDF dan Chrome emulasi tersimpan di `storage/ui-testing/phase08-4/`. Sebelum deployment, verifikasi alamat dan WhatsApp resmi (D10), printer thermal 58 mm fisik, serta pemulihan backup pada lingkungan terisolasi. [Panduan review](../README.md#preview-dan-cetak-nota-phase-084) · [Bukti pengujian](TESTING.md#phase-084--receipt-dan-thermal-printing)
 
 ## Perubahan Phase 08.3
 

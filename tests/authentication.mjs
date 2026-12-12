@@ -336,6 +336,9 @@ try {
     if (['--service-pos', '--retail-pos', '--payment-ui', '--cancellation-ui'].some((flag) => process.argv.includes(flag))) {
         const { servicePosTests } = await import('./service-pos-browser.mjs');
         await servicePosTests({ base, php, root, tag, username, password });
+    } else if (process.argv.includes('--receipts')) {
+        const { receiptTests } = await import('./receipts.mjs');
+        await receiptTests({ base, client, login, php, root, tag, username, password });
     } else if (process.argv.includes('--transactions')) {
         const { transactionTests } = await import('./transactions.mjs');
         await transactionTests({ base, client, login, server, stopServer, php, root, tag, password });

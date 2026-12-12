@@ -2,10 +2,14 @@
 declare(strict_types=1);
 
 use App\Helpers\View;
+use App\Services\ReceiptService;
 
 $id = $value['id_transaksi'];
 $detail = '/transaksi/detail?id_transaksi=' . $id;
 $items = [['text' => 'Detail', 'icon' => 'eye', 'href' => $detail]];
+if (ReceiptService::canPrint($value['status_transaksi'])) {
+    $items[] = ['text' => 'Cetak Nota', 'icon' => 'printer', 'href' => '/transaksi/nota?id_transaksi=' . $id];
+}
 if ($value['boleh_bayar']) {
     $items[] = ['text' => 'Catat Pembayaran', 'icon' => 'wallet', 'href' => $detail . '#pembayaran'];
 }

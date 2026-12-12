@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Helpers\Rupiah;
 use App\Helpers\View;
+use App\Services\ReceiptService;
 
 $header = $record['transaksi'];
 $id = $header['id_transaksi'];
@@ -24,7 +25,9 @@ View::render('components/page-header', [
     'secondaryAction' => ['label' => 'Daftar Transaksi', 'href' => '/transaksi', 'icon' => 'arrow-left', 'variant' => 'secondary'],
     'action' => !$record['edit_terkunci'] ? [
         'label' => 'Edit Transaksi', 'icon' => 'pencil', 'href' => '/transaksi/' . $header['jenis'] . '/edit?id_transaksi=' . $id,
-    ] : null,
+    ] : (ReceiptService::canPrint($header['status_transaksi']) ? [
+        'label' => 'Cetak Nota', 'icon' => 'printer', 'href' => '/transaksi/nota?id_transaksi=' . $id,
+    ] : null),
 ]);
 View::render('components/transaction-recovery', compact('accountId'));
 ?>

@@ -416,6 +416,19 @@ Untuk menyiapkan skema yang akan dipakai saat review, jalankan `database/migrate
 
 Keempat rute memerlukan sesi aktif, CSRF, `Idempotency-Key`, `id_transaksi`, dan `konfirmasi: true`. Gunakan `GET /api/transaksi/rekaman?id_transaksi=ID&tampilan=1` untuk data terkini. Respons operasi berisi tanda terima tersimpan. Jalankan `node tests/authentication.mjs --cancellations` dan `node tests/authentication.mjs --cancellation-ui` untuk mengulang pengujian di skema test. [Kontrak dan keputusan](docs/DECISIONS.md#phase-083--pembatalan-refund-dan-koreksi) · [Hasil pengujian](docs/TESTING.md#phase-083--pembatalan-refund-dan-koreksi)
 
+### Preview dan cetak nota Phase 08.4
+
+Preview tersedia untuk administrator di `/transaksi/nota?id_transaksi=ID`. Buka **Cetak Nota** dari menu aksi daftar atau dari detail transaksi Selesai dan Batal. Transaksi Selesai yang belum lunas tetap dapat dicetak sebagai nota tagihan. Untuk mencetak ulang, buka preview transaksi yang sama. Nomor nota dan snapshot menggunakan catatan tersimpan, sedangkan total pembayaran dan refund mengikuti ledger saat preview dimuat.
+
+1. Buka transaksi servis dan retail dummy. Periksa nama, nomor polisi khusus servis, harga snapshot, qty tagihan, diskon, serta status. Tambahkan pembayaran pada transaksi Selesai yang masih memiliki saldo. Buka ulang preview dan cocokkan saldo terbaru dengan nomor nota semula.
+2. Buka transaksi Batal dan periksa penanda **BATAL**. Bandingkan dana yang dibayar sebelum batal, kesepakatan refund, pengembalian yang sudah direalisasikan, dan kewajiban refund tersisa.
+3. Klik **Cetak Nota** di preview. Di Chrome pilih printer thermal, profil kertas gulung **58 mm**, orientasi potret, dan skala **100%**. Nonaktifkan header/footer browser. Layout memakai area teks 48 mm dan meminta margin halaman 2 mm. Periksa posisi teks dan panjang potong pada preview driver. Pilih margin yang sesuai dengan area cetak perangkat bila driver menimpa margin CSS. Panjang kertas dan pemotongan gulungan mengikuti driver.
+4. Batalkan dialog cetak, lalu buka kembali nota yang sama dan ulangi pencetakan. Bandingkan nomor nota, pembayaran, refund, dan stok tanpa melakukan operasi bisnis tambahan.
+
+`ReceiptController` memvalidasi ID melalui konvensi transaksi. `ReceiptService` membaca header, detail, administrator dan ringkasan ledger pada satu snapshot baca-saja. `public/assets/css/receipt.css` memakai media print untuk menampilkan lembar nota saja. Klik tombol memanggil dialog browser, sedangkan hasil cetak fisik dikonfirmasi oleh operator. Identitas yang tampil adalah Total Motor Service 2 dan Pekanbaru. Validasi alamat resmi, WhatsApp, hasil fisik printer 58 mm dan pemulihan backup database dijadwalkan sebelum deployment.
+
+Ulangi pengujian otomatis dengan `node tests/authentication.mjs --receipts` pada `total_motor_service_2_test`. Bukti dummy tersimpan di `storage/ui-testing/phase08-4/`. [Hasil pengujian Phase 08.4](docs/TESTING.md#phase-084--receipt-dan-thermal-printing)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.

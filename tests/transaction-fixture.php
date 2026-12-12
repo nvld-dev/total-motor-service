@@ -200,6 +200,29 @@ final class TransactionFixture
         return $counts;
     }
 
+    public function receiptStress(int $customer): array
+    {
+        $suffix = str_repeat('KomponenPanjang', 4) . ' <Dummy>';
+        $this->query('UPDATE pelanggan SET nama_pelanggan = ? WHERE id_pelanggan = ? AND nama_pelanggan LIKE ?',
+            [$this->prefix . $suffix, $customer, $this->prefix . '%']);
+        $lines = [];
+        for ($index = 0; $index < 25; $index++) {
+            $price = $index === 0 ? '9999999999975.99' : '1.00';
+            $id = $this->labor($index . ' ' . $suffix, $price);
+            $lines[] = ['tipe' => 'jasa', 'id_jasa' => $id, 'qty' => 1, 'harga_dilihat' => $price];
+        }
+        return $lines;
+    }
+
+    public function receiptChecksum(): array
+    {
+        $checksums = [];
+        foreach (array_keys($this->posCounts()) as $table) {
+            $checksums[$table] = $this->query("CHECKSUM TABLE `{$table}` EXTENDED")->fetchColumn(1);
+        }
+        return $checksums;
+    }
+
     private function filterCode(): string
     {
         return '00' . hexdec(substr($this->tag, 0, 12));
@@ -313,6 +336,10 @@ try {
         'pos-list' => $fixture->posList(),
         'retail-filter' => $fixture->retailFilter(),
         'pos-counts' => $fixture->posCounts(),
+        'receipt-checksum' => $fixture->receiptChecksum(),
+        'receipt-stress' => $fixture->receiptStress((int) $argv[3]),
+        'receipt-number' => $fixture->query('UPDATE transaksi SET no_nota = ? WHERE id_transaksi = ? AND id_user = ?',
+            [$argv[4], (int) $argv[3], $fixture->user])->rowCount(),
         'pos-price' => $fixture->query('UPDATE sparepart SET harga_jual = ? WHERE id_sparepart = ? AND kode_sparepart LIKE ?',
             [$argv[4], (int) $argv[3], 'TRX-' . $tag . '-%'])->rowCount(),
         'pos-plate' => $fixture->query('UPDATE kendaraan v JOIN pelanggan p USING (id_pelanggan) SET v.no_polisi = ?
