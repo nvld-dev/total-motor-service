@@ -38,6 +38,10 @@ $format = static fn (int $number): string => number_format($number, 0, ',', '.')
             <div><dt>Jumlah transaksi</dt><dd><?= $format((int) $vehicle['history']['transactions']) ?></dd></div>
             <div><dt>Servis selesai</dt><dd><?= $format((int) $vehicle['history']['completed_services']) ?></dd></div>
         </dl>
+        <?php View::render('components/button', [
+            'label' => 'Lihat Riwayat Servis', 'variant' => 'secondary', 'icon' => 'history',
+            'href' => '/riwayat-servis?id_kendaraan=' . $vehicle['id_kendaraan'],
+        ]); ?>
         <?php if ($vehicle['can_delete']): ?>
             <p class="vehicle-note">Belum ada riwayat transaksi.</p>
         <?php else: ?>

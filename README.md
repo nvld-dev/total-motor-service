@@ -435,6 +435,20 @@ Runner `--receipts` mencakup servis dengan DP, penyelesaian FIFO, pelunasan dan 
 
 Untuk memeriksa data pengembangan, gunakan `database/audit-transactions.php` dengan `APP_ENV=local`. Perintah membuka snapshot MySQL baca-saja dan mengembalikan kode 1 bila ada selisih. Tinjau hasil secara manual. [Regresi dan verifikasi database](docs/TESTING.md#phase-085--integrasi-pembayaran-dan-pengujian-akhir) · [Kontrak Phase 09 dan Phase 11 serta keterbatasan](docs/DECISIONS.md#phase-085--integrasi-pembayaran-dan-pengujian-akhir)
 
+## Riwayat Servis Phase 09.1
+
+Masuk sebagai administrator dan buka [Riwayat Servis](http://total-motor-service-2.test/riwayat-servis) dari sidebar atau menu mobile. Halaman membaca transaksi Servis Selesai, termasuk Belum Bayar, Sebagian, Lunas, dan total Rp0. Daftar menampilkan 10 hasil per halaman, dari `tanggal_selesai` WIB dan ID terbaru. KPI global menghitung semua servis selesai, servis selesai pada bulan berjalan WIB, dan kendaraan unik yang pernah diservis.
+
+| Metode dan rute | Kegunaan |
+|---|---|
+| `GET /riwayat-servis` | Daftar dan ringkasan. Gunakan `?id_kendaraan=…` untuk seluruh histori satu kendaraan. |
+| `POST /riwayat-servis/cari` | Baca daftar lewat live search, filter tanggal selesai, filter ID kendaraan, dan paginasi. Memerlukan token CSRF. |
+| `GET /riwayat-servis/detail?id_transaksi=…` | Rincian baca-saja dengan tautan **Detail Transaksi**, **Lihat Riwayat Kendaraan**, dan **Cetak Nota**. |
+
+Untuk review, cari nomor nota, nama pelanggan saat transaksi dibuat, atau nomor polisi historis. Gunakan tanggal mulai dan akhir, lalu pilih **Reset Filter**. Buka **Riwayat Kendaraan Ini** dari menu aksi, atau buka detail di **Data Kendaraan** dan pilih **Lihat Riwayat Servis**. Bandingkan hasil setelah perpindahan pemilik dengan transaksi yang menggunakan identitas lama. Nama pelanggan, nomor polisi, rincian, dan total berasal dari snapshot transaksi. Merek, model, dan tahun menggunakan data kendaraan saat ini. Saldo dan status pembayaran mengikuti ledger aktual.
+
+Pilih **Detail Riwayat Servis** untuk memeriksa jasa, suku cadang, qty tagihan, diskon, total, dan ringkasan pembayaran. **Cetak Nota** membuka preview yang sudah tersedia pada modul Transaksi. Lingkungan pengembangan yang kosong menampilkan empty state. Untuk mengulang skenario dengan data dummy dan memeriksa bukti visual, jalankan `node tests/authentication.mjs --service-history --browser` setelah skema test terverifikasi. [Hasil pengujian](docs/TESTING.md#phase-091--riwayat-servis)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.

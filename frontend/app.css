@@ -763,31 +763,41 @@
 .transaction-check input { width: 18px; height: 18px; flex: none; appearance: auto; accent-color: var(--action); }
 #transaction-price-conflict .dialog-body { display: grid; gap: 12px; }
 #transaction-results .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.transaction-list .live-filter { gap: 8px; }
-.transaction-list .filter-bar {
+:is(.transaction-list, .service-history-list) .live-filter { gap: 8px; }
+:is(.transaction-list, .service-history-list) .filter-bar {
     grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
     gap: 8px;
 }
-.transaction-list .filter-bar .field :is(input, select),
-.transaction-list .filter-bar input::placeholder { color: var(--muted); font-size: 12px; }
-.transaction-list .filter-bar .field :is(input, select) { min-height: 40px; }
-.transaction-list .filter-bar input[type="date"] { padding-inline: 6px; }
-.transaction-list .filter-bar input[type="date"]::-webkit-datetime-edit { color: inherit; }
-.transaction-list .filter-bar input[type="search"] { padding-inline-start: 29px; }
-.transaction-list .filter-bar .field-prefix { inset-inline-start: 7px; }
-.transaction-list .data-table :is(td, th) { padding-inline: 7px; }
-.transaction-list .data-table th { white-space: normal; }
+:is(.transaction-list, .service-history-list) .filter-bar .field :is(input, select),
+:is(.transaction-list, .service-history-list) .filter-bar input::placeholder { color: var(--muted); font-size: 12px; }
+:is(.transaction-list, .service-history-list) .filter-bar .field :is(input, select) { min-height: 40px; }
+:is(.transaction-list, .service-history-list) .filter-bar input[type="date"] { padding-inline: 6px; }
+:is(.transaction-list, .service-history-list) .filter-bar input[type="date"]::-webkit-datetime-edit { color: inherit; }
+:is(.transaction-list, .service-history-list) .filter-bar input[type="search"] { padding-inline-start: 29px; }
+:is(.transaction-list, .service-history-list) .filter-bar .field-prefix { inset-inline-start: 7px; }
+:is(.transaction-list, .service-history-list) .data-table :is(td, th) { padding-inline: 7px; }
+:is(.transaction-list, .service-history-list) .data-table th { white-space: normal; }
 .transaction-list .data-table td:nth-child(3) { white-space: nowrap; }
-.transaction-list .data-table td:last-child { padding-block: 0; }
+:is(.transaction-list, .service-history-list) .data-table td:last-child { padding-block: 0; }
 .transaction-list .data-table .record-text { max-width: 155px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.transaction-list .record-card,
-.transaction-list .record-card dd { min-width: 0; overflow-wrap: anywhere; }
-.transaction-list .record-card-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+:is(.transaction-list, .service-history-list) .record-card,
+:is(.transaction-list, .service-history-list) .record-card dd { min-width: 0; overflow-wrap: anywhere; }
+:is(.transaction-list, .service-history-list) .record-card-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+.service-history-list .filter-bar .field input { height: 40px; }
+.service-history-list .service-history-vehicle { padding: 0 18px 10px; overflow-wrap: anywhere; }
+.service-history-list .data-table td,
+.service-history-detail :is(dd, .transaction-detail-lines strong) { overflow-wrap: anywhere; }
+.service-history-list .data-table { table-layout: fixed; }
+.service-history-list .data-table :is([data-column="receipt"], [data-column="date"]) { width: 115px; }
+.service-history-list .data-table [data-column="total"] { width: 107px; }
+.service-history-list .data-table [data-column="payment"] { width: 109px; }
+.service-history-list .data-table [data-column="actions"] { width: 52px; }
+.service-history-detail .transaction-detail-lines dl { flex-shrink: 0; }
 @media (min-width: 1024px) {
     .transaction-summary-column { position: sticky; top: calc(var(--topbar-height) + 16px); }
 }
 @media (width > 1100px) {
-    .transaction-list .live-filter {
+    :is(.transaction-list, .service-history-list) .live-filter {
         grid-template-columns: minmax(0, 1fr) max-content;
         grid-template-areas: "fields reset";
         gap: 6px;
@@ -797,23 +807,24 @@
         grid-template-columns: minmax(0, 1.85fr) repeat(2, minmax(0, 1.1fr)) minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
         gap: 6px;
     }
-    .transaction-list .filter-bar label { white-space: nowrap; }
-    .transaction-list .live-filter-actions { grid-area: reset; }
+    .service-history-list .filter-bar { grid-area: fields; gap: 6px; }
+    :is(.transaction-list, .service-history-list) .filter-bar label { white-space: nowrap; }
+    :is(.transaction-list, .service-history-list) .live-filter-actions { grid-area: reset; }
 }
 @media (max-width: 702px) {
-    .transaction-list .live-filter { grid-template-columns: minmax(0, 1fr); }
+    :is(.transaction-list, .service-history-list) .live-filter { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
-    .transaction-list .table-wrap { display: none; }
-    .transaction-list .record-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 14px 8px; }
+    :is(.transaction-list, .service-history-list) .table-wrap { display: none; }
+    :is(.transaction-list, .service-history-list) .record-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 14px 8px; }
     #transaction-results .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .transaction-pos-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
     .transaction-panel, .transaction-recovery { padding: 14px; }
-    .transaction-list .record-cards { grid-template-columns: minmax(0, 1fr); }
-    .transaction-list .filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .transaction-list .filter-bar .field:has(:is(#transaction-search, #transaction-payment)) { grid-column: 1 / -1; }
+    :is(.transaction-list, .service-history-list) .record-cards { grid-template-columns: minmax(0, 1fr); }
+    :is(.transaction-list, .service-history-list) .filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    :is(.transaction-list, .service-history-list) .filter-bar .field:has(:is(input[type="search"], #transaction-payment)) { grid-column: 1 / -1; }
     .transaction-cart-line { grid-template-columns: minmax(0, 1fr) 90px 44px; }
     .transaction-cart-line > div:first-child { grid-column: 1 / -1; }
     .transaction-quantity .button, .transaction-cart-line > button { width: 44px; min-height: 44px; }

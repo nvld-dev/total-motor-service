@@ -144,6 +144,15 @@ return [
     '/pengelolaan-harga/riwayat/rekaman' => [
         'methods' => ['GET' => $prices->historyDetail(...), 'HEAD' => $prices->historyDetail(...)],
     ],
+    '/riwayat-servis' => [
+        'methods' => ['GET' => $serviceHistory->index(...), 'HEAD' => $serviceHistory->index(...)],
+    ],
+    '/riwayat-servis/cari' => [
+        'methods' => ['POST' => $serviceHistory->search(...)],
+    ],
+    '/riwayat-servis/detail' => [
+        'methods' => ['GET' => $serviceHistory->detail(...), 'HEAD' => $serviceHistory->detail(...)],
+    ],
     '/transaksi' => [
         'methods' => ['GET' => $transactionPages->index(...), 'HEAD' => $transactionPages->index(...)],
     ],

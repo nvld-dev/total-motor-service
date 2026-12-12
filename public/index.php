@@ -11,6 +11,7 @@ use App\Controllers\SparepartController;
 use App\Controllers\TransactionController;
 use App\Controllers\ReceiptController;
 use App\Controllers\TransactionPageController;
+use App\Controllers\ServiceHistoryController;
 use App\Controllers\VehicleController;
 use App\Helpers\WebRouter;
 use App\Middleware\AuthMiddleware;
@@ -51,6 +52,7 @@ $inventory = new InventoryController($config['name'], $environment, $csrf, $sess
 $prices = new PriceController($config['name'], $environment, $csrf, $session);
 $transactions = new TransactionController($environment, $session);
 $transactionPages = new TransactionPageController($config['name'], $environment, $csrf);
+$serviceHistory = new ServiceHistoryController($config['name'], $environment, $csrf);
 $receipts = new ReceiptController($config, $environment, $csrf);
 $router = new WebRouter($session, new AuthMiddleware($session, $users), new GuestMiddleware(), new CsrfMiddleware($csrf));
 $router->dispatch(require $root . '/routes/web.php', $environment, $https);

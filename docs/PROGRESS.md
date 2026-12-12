@@ -30,6 +30,13 @@
 | 08.4 — Receipt & Thermal Printing | Preview, cetak, dan cetak ulang nota 58 mm lulus pengujian terarah, verifikasi skema, dan audit lokal. Siap ditinjau pengguna. |
 | 08.5 — Integrasi pembayaran dan pengujian akhir | Integrasi A/B/C, audit, konkurensi, rollback, nota dan regresi Phase 01–08.4 lulus. |
 | 08 — Payment, Refund & Receipt | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna. |
+| 09.1 — Riwayat Servis | Implementasi dan pengujian terarah selesai. Siap ditinjau pengguna. |
+
+## Perubahan Phase 09.1
+
+- Mulai dari `bb80ae1`. Cakupan KF-21 meliputi daftar dan detail servis selesai, tiga KPI aktual, pencarian snapshot, filter tanggal selesai dan kendaraan, paginasi 10 hasil, serta akses baca-saja ke transaksi dan preview nota. Filter bar memakai standar halaman Transaksi. [Panduan review](../README.md#riwayat-servis-phase-091)
+- Histori tetap terhubung ke ID kendaraan setelah perubahan nomor polisi, transfer dan penonaktifan. Pembayaran terkini mengikuti ledger. Skema MySQL tetap pada migration 001–004 dengan 16 tabel, 130 atribut, 24 FK dan 24 CHECK. [Arsitektur dan kontrak Phase 09.2](DECISIONS.md#phase-091--riwayat-servis)
+- Pengujian HTTP, MySQL, Chrome dan regresi terarah dicatat bersama audit database pengembangan baca-saja. Penjadwalan dan pengingat tetap pada scope phase berikutnya. Register technical debt Phase 08 tetap berlaku. [Bukti pengujian](TESTING.md#phase-091--riwayat-servis) · [Register Phase 08](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
 
 ## Perbaikan filter daftar Transaksi
 

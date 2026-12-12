@@ -18,7 +18,7 @@ $money = static fn (?string $value): string => $value === null ? '—' : Rupiah:
             <div><dt>Status pembayaran saat batal</dt><dd><?php View::render('components/badge', ['status' => $balance['status_pembayaran']]); ?></dd></div>
             <div><dt>Status realisasi</dt><dd><?= View::e($refund['status']) ?></dd></div>
         </dl>
-        <?php if ($refund['boleh_refund']): ?>
+        <?php if (empty($readOnly) && $refund['boleh_refund']): ?>
             <div class="transaction-actions">
                 <?php View::render('components/button', ['label' => 'Catat Refund', 'icon' => 'wallet', 'controls' => ['adjustment-open' => 'refund']]); ?>
             </div>
@@ -35,14 +35,14 @@ $money = static fn (?string $value): string => $value === null ? '—' : Rupiah:
             <?php else: ?><?php View::render('components/badge', ['status' => $balance['status_pembayaran']]); ?><?php endif; ?>
         </dd></div>
     </dl>
-    <?php if ($balance['boleh_bayar']): ?>
+    <?php if (empty($readOnly) && $balance['boleh_bayar']): ?>
         <div class="transaction-actions">
             <?php View::render('components/button', [
                 'label' => 'Catat Pembayaran', 'icon' => 'wallet',
                 'controls' => ['payment-open' => ''],
             ]); ?>
         </div>
-    <?php elseif ($balance['sisa_tagihan'] !== '0.00'): ?>
+    <?php elseif ($balance['sisa_tagihan'] !== '0.00' && $balance['alasan'] !== null): ?>
         <p class="transaction-notice"><?= View::e($balance['alasan']) ?></p>
     <?php endif; ?>
     <?php endif; ?>
