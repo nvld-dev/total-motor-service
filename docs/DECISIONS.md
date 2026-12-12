@@ -166,6 +166,8 @@ Definisi kas keluar pembelian dipakai pada Phase 11.
 
 ## Penyesuaian filter bar bersama
 
+Khusus daftar Transaksi, susunan satu baris mengikuti lebar kartu agar placeholder pencarian, label Status pembayaran, dan kontrol tanggal mendapat ruang yang cukup. Pada kartu sempit, filter memakai tiga kolom atau dua kolom pada mobile, dengan pencarian dan status pembayaran selebar baris pada mobile.
+
 | ID | Keputusan dan dampak |
 |---|---|
 | T55 | Gunakan ukuran tipografi dan kontrol yang sama pada komponen filter. Lebar minimum fleksibel dan pembungkusan baris mengikuti ruang tiap kartu sehingga modul memakai aturan CSS bersama. Select menyisihkan ruang untuk indikator dropdown, dan date input mempertahankan tombol kalender bawaan browser. |

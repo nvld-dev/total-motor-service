@@ -167,6 +167,41 @@ export async function servicePosTests({ base, php, root, tag, username, password
                         const { fontSize, minHeight, color } = getComputedStyle(node);
                         return [fontSize, minHeight, color];
                     })), Array(6).fill(['12px', '40px', theme === 'light' ? 'rgb(82, 82, 91)' : 'rgb(182, 182, 191)']));
+                    const measurements = await filters.evaluate(async (bar) => {
+                        await document.fonts.ready;
+                        const bounds = (node) => node.getBoundingClientRect();
+                        const labels = [...bar.querySelectorAll('label')];
+                        const controls = [...bar.querySelectorAll('input, select')];
+                        const reset = bounds(bar.parentElement.querySelector('[data-list-reset]'));
+                        const canvas = document.createElement('canvas').getContext('2d');
+                        return {
+                            labelTops: labels.map((node) => bounds(node).top),
+                            controlTops: controls.map((node) => bounds(node).top),
+                            controlCenters: controls.map((node) => bounds(node).top + bounds(node).height / 2),
+                            resetCenter: reset.top + reset.height / 2,
+                            clipped: controls.flatMap((node, index) => {
+                                const label = labels[index];
+                                const style = getComputedStyle(node);
+                                const labelStyle = getComputedStyle(label);
+                                canvas.font = `${labelStyle.fontWeight} ${labelStyle.fontSize} ${labelStyle.fontFamily}`;
+                                if (canvas.measureText(label.textContent.trim()).width > bounds(label).width) return [label.textContent];
+                                canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+                                const values = node.options ? [...node.options].map((option) => option.text) :
+                                    node.type === 'date' ? ['dd/mm/yyyy', '12/12/2026'] : [node.placeholder];
+                                const available = bounds(node).width - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth)
+                                    - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+                                const indicator = node.options || node.type === 'date' ? 16 : 0;
+                                return values.filter((value) => canvas.measureText(value).width + indicator > available)
+                                    .map((value) => `${node.id} (${value}, ${available}px available)`);
+                            }),
+                        };
+                    });
+                    assert.deepEqual(measurements.clipped, []);
+                    if (width >= 1366) {
+                        assert.equal(new Set(measurements.labelTops).size, 1);
+                        assert.equal(new Set(measurements.controlTops).size, 1);
+                        assert.ok(measurements.controlCenters.every((center) => center === measurements.resetCenter));
+                    }
                     await noOverflow(page, width);
                     if (width >= 1024) {
                         assert.deepEqual(await records.evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height))),

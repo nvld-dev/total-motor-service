@@ -31,6 +31,10 @@
 | 08.5 — Integrasi pembayaran dan pengujian akhir | Integrasi A/B/C, audit, konkurensi, rollback, nota dan regresi Phase 01–08.4 lulus. |
 | 08 — Payment, Refund & Receipt | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna. |
 
+## Perbaikan filter daftar Transaksi
+
+- Atur ulang lebar kolom filter `/transaksi` agar label dan kontrol sejajar pada desktop serta Reset Filter berada di tengah tinggi kontrol. Pada kartu yang lebih sempit, filter memakai beberapa baris. Pada mobile, pencarian dan status pembayaran memakai lebar penuh. [Hasil pengujian](TESTING.md#perbaikan-filter-daftar-transaksi)
+
 ## Perubahan Phase 08.5
 
 - Checkpoint awal `61a58d9`. Cakupan meliputi integrasi servis, retail, pembatalan, refund dan nota, serta regresi Phase 01–08.4. Perubahan kode aplikasi terbatas pada pemeriksaan audit ledger baca-saja. Skema terverifikasi terhadap migration 001–004 dengan 16 tabel, 130 atribut, 24 FK dan 24 CHECK.

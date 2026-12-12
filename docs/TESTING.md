@@ -1224,3 +1224,11 @@ Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam p
 | 05–08 | Validasi master serta histori, stok dan FIFO, jalur servis/retail, konkurensi/rollback, DP dan refund, nota dan cetak 58 mm. |
 | 09–12 | Clamp kalender, H-7 dan overdue, pindah pemilik, konfirmasi WhatsApp, laporan historis, rekonsiliasi kas/HPP/piutang, dan sumber angka dashboard. |
 | 13–15 | Regresi dan penerimaan PRD U01–U30, restore backup dummy, smoke deployment, validasi identitas resmi, dan kecocokan evidensi laporan KP dengan hasil aktual. |
+## Perbaikan filter daftar Transaksi
+
+| Perintah atau pemeriksaan | Hasil |
+|---|---|
+| `npm.cmd run build` | PASS. Tailwind CSS 4.3.2 membangun ulang aset frontend. |
+| `node tests/authentication.mjs --service-pos --browser` | PASS. Chrome 158 menguji 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 dalam Light dan Dark Mode. Pemeriksaan mencakup lebar label dan isi kontrol, teks 12 px dengan warna placeholder, tinggi minimum 40 px, dan overflow halaman. Pada kedua ukuran desktop, posisi label dan kontrol sejajar serta titik tengah Reset Filter sama dengan titik tengah kontrol. Live search, pilihan filter, tanggal, reset, dan paginasi diuji dengan fixture dummy. |
+
+Bukti visual tersimpan pada `storage/ui-testing/phase08-1/servis/daftar-*.png`.
