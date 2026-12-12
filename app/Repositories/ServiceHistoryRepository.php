@@ -89,14 +89,6 @@ final class ServiceHistoryRepository
             WHERE t.id_transaksi = ? AND ' . self::ELIGIBLE, [$id])->fetch() ?: null;
     }
 
-    public function existingSchedules(int $id, int $vehicle): array
-    {
-        return $this->query("SELECT j.id_jadwal, j.id_transaksi, j.interval_bulan, j.tanggal_servis_berikutnya, j.status
-            FROM jadwal_servis j JOIN transaksi t ON t.id_transaksi = j.id_transaksi
-            WHERE t.id_kendaraan = ? AND (j.status = 'aktif' OR j.id_transaksi = ?)
-            ORDER BY j.tanggal_servis_berikutnya, j.id_jadwal", [$vehicle, $id])->fetchAll();
-    }
-
     private function query(string $sql, array $parameters): PDOStatement
     {
         $statement = $this->pdo->prepare($sql);

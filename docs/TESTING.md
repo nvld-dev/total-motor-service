@@ -1287,3 +1287,51 @@ Screenshot grid dan log pengujian lokal tersimpan di `storage/ui-testing/kpi-com
 - `node tests/authentication.mjs --service-history --browser` lulus pada matriks empat viewport dan dua tema. Fixture memeriksa satu hingga empat digit, akhiran opsional, kapitalisasi, nilai kosong dan format khusus bertanda baca. Pencarian dengan dan tanpa spasi lulus pada selector kendaraan, daftar Transaksi dan Riwayat Servis. Detail Transaksi, Edit Servis, Riwayat Servis, preview dan media cetak menggunakan tampilan berformat. Checksum data bisnis serta nilai snapshot mentah tetap sama setelah akses baca.
 - `node tests/authentication.mjs --vehicles --browser` lulus untuk format tampilan dan pencarian, daftar, modal, dropdown, dan perubahan status maupun pemilik kendaraan.
 - `node tests/authentication.mjs --service-pos --browser` lulus untuk selector, POS Baru, Edit Servis dan snapshot setelah perubahan master. `node tests/authentication.mjs --receipts` lulus untuk preview serta enam PDF thermal 58 mm di Chrome. Printer fisik tetap tercatat untuk verifikasi perangkat.
+
+## Phase 09.2 — Penjadwalan Servis
+
+Verifikasi 12 Desember 2026 (WIB) memakai PHP 8.3.37 NTS, MySQL 8.0.30 dan Chrome headless 158.0.8127.108. Pengujian penulisan menggunakan data dummy di `total_motor_service_2_test`. Runner membandingkan jumlah baris di seluruh tabel sebelum membuat dan setelah membersihkan fixture.
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Kalender | PASS. Sembilan contoh mencakup penambahan lintas tahun, hari 31 dan 30, Februari biasa/kabisat, tahun setelah kabisat, dan pergantian tanggal WIB. Semua enam hasil contoh brief cocok. Interval kosong setara interval absen. Nol, negatif, pecahan, teks, boolean, array, dan nilai yang melampaui kapasitas penyimpanan ditolak. |
+| Siklus jadwal | PASS. Servis belum lunas dan Rp0 membuat jadwal, dengan status pembayaran tetap sesuai ledger. Servis berinterval mengganti jadwal aktif. Tanpa interval mempertahankan jadwal dan tanggal lama. Retail, servis Proses, dan Batal tidak memiliki jadwal baru. |
+| Histori dan transfer | PASS. Nomor polisi historis dan snapshot pelanggan tetap terbaca. Transfer menonaktifkan jadwal aktif. Transaksi Proses pemilik lama ditolak dengan 422 jika membawa interval, lalu dapat selesai tanpa interval. Transfer kembali mengizinkan jadwal baru saat kecocokan pemilik tervalidasi. |
+| Eligibility Phase 10 | PASS. Jadwal tampil mulai H-7, pada hari H, dan setelah tanggal target. H-8, nomor WhatsApp tidak sah, kendaraan nonaktif, dan pelanggan nonaktif dikecualikan. Pengaktifan ulang master mengembalikan eligibility untuk jadwal yang masih Aktif. Tanggal servis asal dan tanggal servis terakhir dibedakan ketika servis berikutnya tanpa interval. |
+| Idempotensi dan konkurensi | PASS. Submit paralel lintas sesi menghasilkan satu alokasi FIFO, satu jadwal dan replay identik. Interval berbeda pada kunci yang sama ditolak 409. Replay jadwal lama tidak mengganti jadwal baru. Dua servis kendaraan yang sama meninggalkan satu jadwal aktif. Transfer yang menang lebih dulu menolak interval lama, dan transfer yang menang setelah completion menonaktifkan jadwal yang baru tersimpan. |
+| Rollback | PASS. Injeksi kegagalan INSERT jadwal dan UPDATE supersesi mengembalikan status transaksi, detail/HPP, ledger FIFO, saldo dan jadwal aktif sebelumnya. Kunci belum mempunyai hasil tersimpan setelah rollback dan dapat dipakai ulang. |
+| Browser | PASS. Modal, input kosong, preview akhir Februari di WIB, koreksi nilai invalid, keyboard, pengembalian fokus, detail transaksi, detail riwayat, status Digantikan, dan luapan horizontal diperiksa pada 1440×1024, 1366×768, 768×1024 dan 390×844, masing-masing light/dark. Kasus mobile pascatransfer memeriksa fokus setelah respons 422, kirim ulang tanpa interval, dan histori Nonaktif. Bukti dummy berada di `storage/ui-testing/phase09-2/`. |
+| Audit lokal | PASS. `database/migrate.php --verify` menemukan 16 tabel sesuai migration 001–004. `information_schema` pada kedua skema memuat 16 tabel, 130 atribut, 24 FK dan 24 CHECK. Audit baca-saja lokal menemukan 2 transaksi servis, 4 detail, 1 pembayaran, nol jadwal, 2 SKU dengan 22 unit senilai Rp500.000, serta nol selisih pada seluruh pemeriksaan. |
+| Smoke HTTP Laragon | PASS. Root 302, login dan JavaScript 200. Detail transaksi, detail riwayat dan API transaksi dengan `Accept: application/json` tanpa sesi menghasilkan 401. Berkas bootstrap tidak dapat diakses melalui vhost (404) maupun jalur proyek pada localhost port 80 dan 443 (403). |
+| Regresi operasional | PASS. Transaction Engine dan idempotensi persisten, FIFO lintas modul, Payment Engine, Cancellation, dan Data Pelanggan lulus. POS Servis, POS Retail, Data Kendaraan, dan Riwayat Servis juga lulus matriks Chrome empat viewport dan dua tema. Uji mencakup replay lintas sesi, lock timeout, deadlock InnoDB, penyerahan retail, dan transfer atomik. |
+| Autentikasi, skema, lint dan build | PASS. HTTP autentikasi/CSRF dan Chrome aksesibilitas dasar login lulus. `tests/migrations.php` memeriksa instalasi dan upgrade pada skema temporer, `tests/database.php` memeriksa constraint, satu jadwal per transaksi, relasi histori, lock dan rollback. PHP lint 189 file, lint JavaScript, Tailwind build, dan `tests/environment.php` lulus. Audit akhir di skema test menunjukkan nol transaksi, pembayaran, jadwal, SKU dan selisih. |
+
+Perintah verifikasi dan lint dari root workspace.
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+node tests/authentication.mjs --service-scheduling --browser
+foreach ($tmsSuite in @('transactions', 'inventory-integration', 'payments', 'cancellations', 'customers')) {
+    node tests/authentication.mjs "--$tmsSuite"
+}
+foreach ($tmsSuite in @('service-pos', 'retail-pos', 'vehicles', 'service-history')) {
+    node tests/authentication.mjs "--$tmsSuite" --browser
+}
+node tests/authentication.mjs --browser
+& $tmsPhp tests/environment.php
+rg --files app tests database public config routes -g '*.php' | ForEach-Object { & $tmsPhp -l $_ }
+npm.cmd run check:js
+npm.cmd run build
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/migrations.php
+& $tmsPhp tests/database.php
+& $tmsPhp database/audit-transactions.php
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+```
+
+Pada putaran browser awal, satu permintaan menerima 500 saat dua file PHP terkait diperbarui. Putaran dengan versi file yang konsisten lulus. Review visual menemukan pesan validasi yang masih tampil setelah input dikoreksi. Perbaikan diuji pada matriks final.
+
+Review perangkat fisik dan pembaca layar masih terbuka. Langkah review tersedia di README. [Panduan review manual](../README.md#penjadwalan-servis-phase-092) · [Register keterbatasan](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)

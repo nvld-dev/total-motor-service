@@ -93,6 +93,7 @@ final class TransactionFixture
         $this->query('UPDATE sparepart SET kode_sparepart = nama_sparepart WHERE nama_sparepart = ? AND kode_sparepart = ?',
             [$this->prefix . 'FILTER', $this->filterCode()]);
         $this->query('DELETE FROM idempotency_keys WHERE id_user IN (?, ?)', [$this->user, $this->other]);
+        $this->query('DELETE j FROM jadwal_servis j JOIN transaksi t USING (id_transaksi) WHERE t.id_user IN (?, ?)', [$this->user, $this->other]);
         $this->query('DELETE p FROM pembayaran p JOIN transaksi t USING (id_transaksi) WHERE t.id_user IN (?, ?)', [$this->user, $this->other]);
         foreach (['IS NOT NULL', 'IS NULL'] as $condition) {
             $this->query("DELETE a FROM alokasi_stok a JOIN persediaan p USING (id_persediaan)
@@ -429,6 +430,7 @@ try {
         'suite' => require __DIR__ . '/transaction-cases.php',
         'payment' => require __DIR__ . '/payment-fixture.php',
         'cancellation' => require __DIR__ . '/cancellation-fixture.php',
+        'schedule' => require __DIR__ . '/service-schedule-fixture.php',
         default => throw new RuntimeException('Operasi fixture tidak valid.'),
     };
     if ($output !== null) {

@@ -13,7 +13,8 @@ const size = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const retail = process.argv.includes('--retail-pos');
 const payment = process.argv.includes('--payment-ui');
 const cancellation = process.argv.includes('--cancellation-ui');
-const evidence = new URL(cancellation ? '../storage/ui-testing/phase08-3/' : payment ? '../storage/ui-testing/phase08-2/'
+const scheduling = process.argv.includes('--service-scheduling');
+const evidence = new URL(scheduling ? '../storage/ui-testing/phase09-2/' : cancellation ? '../storage/ui-testing/phase08-3/' : payment ? '../storage/ui-testing/phase08-2/'
     : '../storage/ui-testing/phase08-1/' + (retail ? 'retail/' : 'servis/'), import.meta.url);
 
 export async function servicePosTests({ base, php, root, tag, username, password }) {
@@ -129,6 +130,11 @@ export async function servicePosTests({ base, php, root, tag, username, password
         const nextDetail = (page) => page.waitForURL('**/transaksi/detail?id_transaksi=*');
         const currentId = (page) => Number(new URL(page.url()).searchParams.get('id_transaksi'));
         const savePos = (page) => page.getByRole('button', { name: 'Simpan Transaksi', exact: true });
+        if (scheduling) {
+            const { serviceScheduleBrowserTests } = await import('./service-scheduling-browser.mjs');
+            await serviceScheduleBrowserTests({ size, identity, labor, data, withPage, open, read, send, create, noOverflow, screenshot });
+            return;
+        }
         if (cancellation) {
             const { cancellationUiTests } = await import('./cancellation-ui-browser.mjs');
             await cancellationUiTests({ size, data, fixture, withPage, open, read, send, create, noOverflow, screenshot });

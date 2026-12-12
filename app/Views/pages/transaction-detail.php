@@ -91,6 +91,9 @@ View::render('components/transaction-recovery', compact('accountId'));
             <p class="transaction-notice"><?= View::e($record['alasan_tidak_bisa_batal']) ?></p>
         <?php endif; ?>
     </section>
+    <?php if (!$retail && $header['status_transaksi'] === 'selesai'): ?>
+        <?php View::render('pages/service-schedule-detail', ['schedule' => $record['jadwal']]); ?>
+    <?php endif; ?>
     <?php View::render('pages/transaction-payment-summary', compact('balance', 'payment', 'refund')); ?>
     <section class="card transaction-panel" aria-labelledby="transaction-lines">
         <h2 id="transaction-lines">Rincian Item</h2>

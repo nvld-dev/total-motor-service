@@ -110,7 +110,22 @@ final class TransactionAuditRepository
                         WHERE d.id_transaksi = t.id_transaksi AND s.allocations > 0))
                     AND (t.status_pembayaran <> 'lunas' OR COALESCE(p.net, 0) <> t.total
                         OR (t.total = 0 AND COALESCE(p.entries, 0) <> 0))
-            ) AS anonymous_handover_mismatches
+            ) AS anonymous_handover_mismatches, (
+                SELECT COUNT(*) FROM jadwal_servis j JOIN transaksi t USING (id_transaksi)
+                WHERE t.jenis <> 'servis' OR t.status_transaksi <> 'selesai' OR t.tanggal_selesai IS NULL
+            ) AS invalid_schedule_sources, (
+                SELECT COUNT(*) FROM jadwal_servis j JOIN transaksi t USING (id_transaksi)
+                WHERE NOT (j.tanggal_servis_berikutnya <=> DATE_ADD(DATE(t.tanggal_selesai), INTERVAL j.interval_bulan MONTH))
+            ) AS schedule_target_mismatches, (
+                SELECT COUNT(*) FROM (
+                    SELECT t.id_kendaraan FROM jadwal_servis j JOIN transaksi t USING (id_transaksi)
+                    WHERE j.status = 'aktif' GROUP BY t.id_kendaraan HAVING COUNT(*) > 1
+                ) duplicates
+            ) AS vehicles_with_multiple_active_schedules, (
+                SELECT COUNT(*) FROM jadwal_servis j JOIN transaksi t USING (id_transaksi)
+                LEFT JOIN kendaraan v USING (id_kendaraan)
+                WHERE j.status = 'aktif' AND (v.id_kendaraan IS NULL OR NOT (v.id_pelanggan <=> t.id_pelanggan))
+            ) AS active_schedule_owner_mismatches
             SQL)->fetch() + $this->orphans();
     }
 

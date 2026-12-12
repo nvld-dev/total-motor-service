@@ -11,6 +11,18 @@ const operations = setupTransactionOperations(panel);
 const listing = document.getElementById('transaction-results');
 const pos = document.querySelector('[data-transaction-pos]');
 const detail = document.querySelector('[data-transaction-detail]');
+const jakartaDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'numeric', year: 'numeric' });
+
+function schedulePreview(interval) {
+    if (!validQuantity(interval)) return null;
+    const parts = Object.fromEntries(jakartaDate.formatToParts(new Date()).map(({ type, value }) => [type, Number(value)]));
+    const monthIndex = parts.year * 12 + parts.month - 1 + Number(interval);
+    const year = Math.floor(monthIndex / 12);
+    if (year > 9999) return null;
+    const month = monthIndex % 12;
+    const day = Math.min(parts.day, new Date(Date.UTC(year, month + 1, 0)).getUTCDate());
+    return [day, month + 1, year].map((part) => String(part).padStart(2, '0')).join('/');
+}
 
 if (listing) {
     const refresh = setupListing(listing.id);
@@ -44,10 +56,31 @@ if (detail) {
         const stale = form.querySelector('[data-stock-stale]');
         const inputs = [...form.querySelectorAll('[data-detail-id]')];
         const loading = form.querySelector('[data-stock-loading]');
+        const interval = form.querySelector('[data-schedule-interval]');
+        const preview = form.querySelector('[data-schedule-preview]');
         let needsRefresh = false;
         let blocked = false;
         let refreshing = false;
         let stockRead;
+
+        function updateSchedulePreview() {
+            const value = interval.value.trim();
+            const target = schedulePreview(value);
+            preview.textContent = value === '' ? 'Opsional. Kosongkan jika tidak membuat jadwal baru.'
+                : (target === null ? 'Masukkan bilangan bulat positif yang menghasilkan tanggal valid.'
+                    : 'Perkiraan tanggal servis berikutnya: ' + target + ' (WIB).');
+        }
+
+        if (interval) {
+            interval.addEventListener('input', () => {
+                if (interval.hasAttribute('aria-invalid')) {
+                    interval.removeAttribute('aria-invalid');
+                    alert.hidden = true;
+                }
+                updateSchedulePreview();
+            });
+            trigger.addEventListener('click', updateSchedulePreview);
+        }
 
         function showError(message, input = alert) {
             alert.textContent = message;
@@ -65,17 +98,29 @@ if (detail) {
         operations.register(operation, {
             reject(error, payload) {
                 needsRefresh = error.status === 409 && !error.fields?.estimasi;
-                stale.hidden = error.status !== 409 && error.status !== 422;
+                const intervalProblem = interval && error.fields?.interval_bulan;
+                stale.hidden = Boolean(intervalProblem) || (error.status !== 409 && error.status !== 422);
                 if (!dialog.open) {
                     const quantities = new Map(payload[completing ? 'pemakaian_akhir' : 'pemakaian']
                         .map(({ id_detail, jumlah }) => [String(id_detail), String(jumlah)]));
                     for (const input of inputs) {
                         input.value = quantities.get(input.dataset.detailId) ?? '';
                     }
+                    if (interval) {
+                        interval.value = payload.interval_bulan ?? '';
+                        updateSchedulePreview();
+                    }
                     form.elements.confirmed.checked = false;
                     openDialog(dialog, trigger);
                 }
-                showError(error.message + ' ' + Object.values(error.fields ?? {}).filter((value) => typeof value === 'string').join(' '));
+                if (intervalProblem) {
+                    interval.setAttribute('aria-invalid', 'true');
+                    requestAnimationFrame(() => {
+                        if (dialog.open) showError(intervalProblem, interval);
+                    });
+                } else {
+                    showError(error.message + ' ' + Object.values(error.fields ?? {}).filter((value) => typeof value === 'string').join(' '));
+                }
             },
             unknown() {
                 if (dialog.open) dialog.close();
@@ -147,6 +192,12 @@ if (detail) {
                 showError('Isi minimal satu jumlah pemakaian tambahan.', inputs[0]);
                 return;
             }
+            const months = interval?.value.trim();
+            if (months && schedulePreview(months) === null) {
+                interval.setAttribute('aria-invalid', 'true');
+                showError('Masukkan bilangan bulat positif yang menghasilkan tanggal valid.', interval);
+                return;
+            }
             if (!form.elements.confirmed.checked) {
                 showError(form.hasAttribute('data-retail') ? 'Konfirmasi bahwa barang benar-benar diserahkan.'
                     : 'Centang konfirmasi pemakaian aktual sebelum melanjutkan.', form.elements.confirmed);
@@ -155,6 +206,7 @@ if (detail) {
             operations.send(operation, {
                 id_transaksi: id, versi: detail.dataset.version, konfirmasi: true,
                 [completing ? 'pemakaian_akhir' : 'pemakaian']: quantities,
+                ...(months ? { interval_bulan: Number(months) } : {}),
             });
         });
     }

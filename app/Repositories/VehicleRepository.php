@@ -146,15 +146,6 @@ final class VehicleRepository
         $this->query('UPDATE kendaraan SET id_pelanggan = ? WHERE id_kendaraan = ?', [$owner, $id]);
     }
 
-    public function deactivateSchedules(int $id): void
-    {
-        $this->query(
-            "UPDATE jadwal_servis AS j JOIN transaksi AS t ON t.id_transaksi = j.id_transaksi
-             SET j.status = 'nonaktif' WHERE t.id_kendaraan = ? AND j.status = 'aktif'",
-            [$id],
-        );
-    }
-
     public function setActive(int $id, bool $active): void
     {
         $this->query('UPDATE kendaraan SET is_active = ? WHERE id_kendaraan = ?', [(int) $active, $id]);

@@ -16,11 +16,13 @@ final class ServiceHistoryService
 
     private readonly ServiceHistoryRepository $history;
     private readonly PaymentService $payments;
+    private readonly ServiceScheduleService $schedules;
 
     public function __construct(private readonly PDO $pdo)
     {
         $this->history = new ServiceHistoryRepository($pdo);
         $this->payments = new PaymentService($pdo);
+        $this->schedules = new ServiceScheduleService($pdo);
     }
 
     public function listing(array $input): array
@@ -61,7 +63,8 @@ final class ServiceHistoryService
             $header = $this->completedService($id);
             $items = (new TransactionRepository($this->pdo))->details($id);
             $payment = $this->payments->presentation($header);
-            return compact('header', 'items', 'payment');
+            $schedule = $this->schedules->forTransaction($id);
+            return compact('header', 'items', 'payment', 'schedule');
         });
     }
 
@@ -73,7 +76,7 @@ final class ServiceHistoryService
             $fields = ['id_transaksi', 'id_kendaraan', 'tanggal_selesai', 'id_pelanggan', 'nama_pelanggan', 'no_polisi',
                 'pelanggan_historis_aktif', 'kendaraan_aktif', 'id_pemilik_sekarang', 'nama_pemilik_sekarang', 'pemilik_sekarang_aktif'];
             return array_intersect_key($header, array_flip($fields)) + [
-                'jadwal' => $this->history->existingSchedules($id, (int) $header['id_kendaraan']),
+                'jadwal' => $this->schedules->forHistoryContext($id, (int) $header['id_kendaraan']),
             ];
         });
     }

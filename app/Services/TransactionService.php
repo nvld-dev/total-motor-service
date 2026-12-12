@@ -9,6 +9,8 @@ use App\Repositories\PaymentRepository;
 use App\Repositories\TransactionRepository;
 use App\Repositories\VehicleRepository;
 use Closure;
+use DateTimeImmutable;
+use DateTimeZone;
 use PDO;
 use Throwable;
 
@@ -34,6 +36,7 @@ final class TransactionService
     private readonly PersistentIdempotencyService $idempotency;
     private readonly CustomerRepository $customers;
     private readonly VehicleRepository $vehicles;
+    private readonly ServiceScheduleService $schedules;
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -47,6 +50,7 @@ final class TransactionService
         $this->idempotency = new PersistentIdempotencyService($pdo);
         $this->customers = new CustomerRepository($pdo);
         $this->vehicles = new VehicleRepository($pdo);
+        $this->schedules = new ServiceScheduleService($pdo);
     }
 
     public function issueKey(string $operation, int $user): string
@@ -159,6 +163,7 @@ final class TransactionService
     public function complete(int $user, mixed $key, array $input): array
     {
         $this->confirm($input);
+        $interval = ServiceScheduleService::interval($input['interval_bulan'] ?? null);
         $confirmed = null;
         if (array_key_exists('pemakaian_akhir', $input)) {
             $confirmed = [];
@@ -172,8 +177,13 @@ final class TransactionService
             }
             ksort($confirmed, SORT_NUMERIC);
         }
-        return $this->mutate(self::COMPLETE, $user, $key, $input, $confirmed === null ? [] : [$confirmed],
-            function (int $id, array $state) use ($user, $confirmed): array {
+        // Preserve fingerprints already saved for completions without scheduling.
+        $payload = $confirmed === null ? [] : [$confirmed];
+        if ($interval !== null) {
+            $payload[] = ['interval_bulan' => $interval];
+        }
+        return $this->mutate(self::COMPLETE, $user, $key, $input, $payload,
+            function (int $id, array $state) use ($user, $confirmed, $interval): array {
                 $header = $state['header'];
                 $this->requireHandover($header);
                 TransactionMoney::verifyBill($header, $state['details']);
@@ -181,15 +191,21 @@ final class TransactionService
                 if ($confirmed !== null && $confirmed !== $remaining) {
                     throw TransactionInput::invalid('pemakaian_akhir', 'Pemakaian aktual harus sesuai dengan sisa rencana setiap detail.');
                 }
+                $vehicle = $interval === null ? null : $this->schedules->lockForCompletion($header);
                 $lines = array_map(static fn (int $quantity): array => ['jumlah' => $quantity], $remaining);
                 $this->stock->lockDetailsStock($state['details']);
                 $movements = $this->stock->allocate($state['details'], $lines, $user);
-                $date = date('Y-m-d H:i:s');
+                $completedAt = new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'));
+                $date = $completedAt->format('Y-m-d H:i:s');
                 if ($date < $header['tanggal']) {
                     throw new TransactionProblem(409, 'Waktu server lebih awal dari tanggal transaksi.');
                 }
                 $this->repository->complete($id, $date);
-                return ['id_mutasi' => $movements, 'tanggal_selesai' => $date];
+                $result = ['id_mutasi' => $movements, 'tanggal_selesai' => $date];
+                if ($interval !== null) {
+                    $result['jadwal'] = $this->schedules->createForCompletion($id, $vehicle, $interval, $completedAt);
+                }
+                return $result;
             });
     }
 
@@ -276,6 +292,9 @@ final class TransactionService
                 'alokasi' => $this->repository->allocationHistory($id), 'versi' => $this->version($state),
                 'edit_terkunci' => $state['header']['status_transaksi'] !== 'proses'
                     || $state['payments'] !== [] || $state['usage'] !== []];
+            if ($state['header']['jenis'] === 'servis' && $state['header']['status_transaksi'] === 'selesai') {
+                $result['jadwal'] = $this->schedules->forTransaction($id);
+            }
             if ($forScreen) {
                 $result['informasi_pembayaran'] = $this->paymentService->presentation($state['header']);
                 $result['ringkasan_refund'] = $this->refunds->summary($state['header']);

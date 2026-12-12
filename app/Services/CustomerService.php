@@ -136,11 +136,10 @@ final class CustomerService
         } elseif ($name === null || !preg_match('/\A[^\p{Cc}]{1,100}\z/u', $name)) {
             $errors['nama_pelanggan'] = 'Gunakan maksimal 100 karakter tanpa karakter kontrol.';
         }
-        $digits = self::phoneDigits($phone ?? '');
-        $normalizedPhone = $digits === null ? '' : (preg_replace('/\A0/', '62', $digits) ?? '');
+        $normalizedPhone = self::normalizeWhatsApp($phone ?? '');
         if ($phone === '') {
             $errors['no_whatsapp'] = 'Masukkan nomor WhatsApp.';
-        } elseif (!preg_match('/\A628[1-9][0-9]{7,10}\z/', $normalizedPhone)) {
+        } elseif ($normalizedPhone === null) {
             $errors['no_whatsapp'] = 'Masukkan nomor seluler Indonesia yang valid dengan awalan 08, 62, atau +62.';
         }
         if ((isset($input['alamat']) && !is_string($input['alamat']))
@@ -152,6 +151,13 @@ final class CustomerService
             throw new CustomerProblem(422, 'Periksa kembali data pelanggan.', $errors);
         }
         return ['nama_pelanggan' => $name, 'no_whatsapp' => $normalizedPhone, 'alamat' => $address === '' ? null : $address];
+    }
+
+    public static function normalizeWhatsApp(string $phone): ?string
+    {
+        $digits = self::phoneDigits($phone);
+        $normalized = $digits === null ? '' : (preg_replace('/\A0/', '62', $digits) ?? '');
+        return preg_match('/\A628[1-9][0-9]{7,10}\z/', $normalized) ? $normalized : null;
     }
 
     private static function input(array $input, string $key): string

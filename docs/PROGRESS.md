@@ -31,6 +31,14 @@
 | 08.5 — Integrasi pembayaran dan pengujian akhir | Integrasi A/B/C, audit, konkurensi, rollback, nota dan regresi Phase 01–08.4 lulus. |
 | 08 — Payment, Refund & Receipt | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna. |
 | 09.1 — Riwayat Servis | Implementasi dan pengujian terarah selesai. Siap ditinjau pengguna. |
+| 09.2 — Penjadwalan Servis | Kriteria teknis terpenuhi. Uji kalender, siklus jadwal, konkurensi, rollback, Chrome, regresi terarah, dan audit baca-saja lulus. Siap ditinjau pengguna. |
+
+## Perubahan Phase 09.2
+
+- Dari checkpoint `914efa9`, tambahkan interval opsional pada penyelesaian servis. Server menghitung target dalam bulan kalender WIB dan menyimpan jadwal bersama completion, perubahan FIFO dan hasil idempotensi. Jadwal berinterval baru menggantikan jadwal aktif sebelumnya. Penyelesaian tanpa interval mempertahankannya.
+- Detail transaksi dan riwayat menampilkan jadwal berdasarkan transaksi asal. Transfer pemilik menonaktifkan jadwal aktif secara atomik, mempertahankan snapshot transaksi, dan memakai kunci kendaraan yang sama dengan penjadwalan. [Keputusan dan urutan kunci](DECISIONS.md#phase-092--penjadwalan-servis)
+- Pengujian terarah lulus pada skema uji, termasuk delapan kombinasi viewport/tema. Audit baca-saja pada pengembangan mencatat dua transaksi servis dan nol jadwal, dengan nol selisih. [Bukti pengujian](TESTING.md#phase-092--penjadwalan-servis)
+- Kontrak baca Phase 10 memeriksa tanggal, kecocokan pemilik, status aktif dan nomor WhatsApp sah. Skema pada migration 001–004 berisi 16 tabel, 130 atribut, 24 FK dan 24 CHECK. Register technical debt Phase 08 tetap berlaku. Kelanjutan pekerjaan menunggu review pengguna. [Uji dan audit](TESTING.md#phase-092--penjadwalan-servis) · [Register Phase 08](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
 
 ## Redesign KPI Card Modern Industrial Pro Compact
 

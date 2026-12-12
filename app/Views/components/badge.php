@@ -8,6 +8,7 @@ use App\Helpers\View;
     'retail' => ['Retail', 'info'],
     'servis' => ['Servis', 'neutral'],
     'nonaktif' => ['Nonaktif', 'neutral'],
+    'digantikan' => ['Digantikan', 'neutral'],
     'proses' => ['Proses', 'warning'],
     'selesai' => ['Selesai', 'success'],
     'batal' => ['Batal', 'danger'],

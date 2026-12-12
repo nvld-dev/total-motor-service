@@ -52,6 +52,14 @@ ob_start();
             <?php endforeach; ?>
         </div>
         <p class="caption" data-stock-loading role="status" hidden>Memuat stok terbaru…</p>
+        <?php if ($completing && !$retail): ?>
+            <div class="field">
+                <label for="transaction-complete-interval">Interval servis berikutnya (bulan)</label>
+                <input class="transaction-number" id="transaction-complete-interval" name="interval_bulan" inputmode="numeric"
+                    maxlength="10" aria-describedby="transaction-complete-schedule-preview" data-schedule-interval>
+                <p class="caption" id="transaction-complete-schedule-preview" data-schedule-preview role="status">Opsional. Kosongkan jika tidak membuat jadwal baru.</p>
+            </div>
+        <?php endif; ?>
         <label class="transaction-check">
             <input type="checkbox" name="confirmed" required>
             <?= $retail ? 'Saya mengonfirmasi seluruh barang di atas benar-benar diserahkan.' : ($completing ? 'Saya mengonfirmasi pekerjaan telah selesai dan jumlah di atas benar-benar dipakai.' : 'Saya mengonfirmasi jumlah di atas benar-benar dipakai.') ?>

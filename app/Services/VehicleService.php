@@ -102,7 +102,7 @@ final class VehicleService
                 throw self::ownerProblem('Pilih pemilik baru yang berbeda dari pemilik saat ini.');
             }
             $this->vehicles->setOwner($id, $owner);
-            $this->vehicles->deactivateSchedules($id);
+            (new ServiceScheduleService($this->pdo))->deactivateForTransfer($id);
         });
     }
 

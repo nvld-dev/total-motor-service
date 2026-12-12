@@ -449,6 +449,15 @@ Untuk review, cari nomor nota, nama pelanggan saat transaksi dibuat, atau nomor 
 
 Pilih **Detail Riwayat Servis** untuk memeriksa jasa, suku cadang, qty tagihan, diskon, total, dan ringkasan pembayaran. **Cetak Nota** membuka preview yang sudah tersedia pada modul Transaksi. Lingkungan pengembangan yang kosong menampilkan empty state. Untuk mengulang skenario dengan data dummy dan memeriksa bukti visual, jalankan `node tests/authentication.mjs --service-history --browser` setelah skema test terverifikasi. [Hasil pengujian](docs/TESTING.md#phase-091--riwayat-servis)
 
+## Penjadwalan Servis Phase 09.2
+
+1. Pada lingkungan review dengan data dummy, buka **Detail Transaksi** untuk servis berstatus Proses. Pilih **Selesaikan Transaksi**, isi sisa pemakaian aktual sesuai rencana, lalu isi **Interval servis berikutnya (bulan)** dengan bilangan bulat positif atau biarkan kosong. Periksa preview WIB, centang konfirmasi, dan pilih **Konfirmasi Selesai**.
+2. Cocokkan tanggal selesai dan kartu **Jadwal Servis Berikutnya** pada Detail Transaksi dan Detail Riwayat Servis. Tanggal target dihitung server dari tanggal selesai WIB. Contohnya, 31 Januari ditambah satu bulan jatuh pada hari terakhir Februari. Servis belum lunas dan servis Rp0 dapat memiliki jadwal.
+3. Selesaikan servis lain untuk kendaraan yang sama tanpa interval. Detail transaksi baru menampilkan bahwa transaksi itu tidak memiliki jadwal, sementara jadwal asal tetap Aktif. Ulangi dengan interval untuk melihat jadwal lama berstatus Digantikan dan jadwal baru berstatus Aktif.
+4. Pindahkan pemilik kendaraan. Detail riwayat menunjukkan jadwal sebelumnya Nonaktif dan tetap menampilkan identitas transaksi asal. Jika sebuah servis masih Proses saat pemilik berubah, coba selesaikan dengan interval, lalu kosongkan interval sesuai pesan validasi dan kirim ulang.
+
+Jalankan `node tests/authentication.mjs --service-scheduling --browser` untuk mengulang uji HTTP, kalender, konkurensi, rollback, dan Chrome dengan profil `total_motor_service_2_test`. Bukti visual dummy tersedia di `storage/ui-testing/phase09-2/`. Audit pengembangan memakai `APP_ENV=local` dan `database/audit-transactions.php` dalam transaksi baca-saja. [Kontrak penjadwalan](docs/DECISIONS.md#phase-092--penjadwalan-servis) · [Bukti pengujian](docs/TESTING.md#phase-092--penjadwalan-servis)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.

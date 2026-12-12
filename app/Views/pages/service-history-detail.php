@@ -35,6 +35,7 @@ View::render('components/page-header', [
             ]); ?>
         </div>
     </section>
+    <?php View::render('pages/service-schedule-detail', ['schedule' => $record['schedule']]); ?>
     <section class="card transaction-panel" aria-labelledby="service-history-items">
         <h2 id="service-history-items">Rincian Item</h2>
         <?php foreach (['jasa' => 'Jasa', 'sparepart' => 'Suku Cadang'] as $type => $label): ?>
