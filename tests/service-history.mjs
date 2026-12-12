@@ -46,6 +46,11 @@ export async function serviceHistoryTests({ base, client, login, php, root, tag,
         return result.body;
     };
     const searchHtml = async (input) => JSON.parse(await expect(search(input))).html;
+    const kpiValues = (html) => [...html.matchAll(/<p class="kpi-value">([\d.]+)<\/p>/g)]
+        .map((match) => Number(match[1].replaceAll('.', '')));
+    const transactionsPage = '/transaksi';
+    const transactionsBefore = kpiValues(await expect(agent.request(transactionsPage)));
+    assert.equal(transactionsBefore.length, 4);
     await expect(search({}, { 'X-CSRF-Token': '' }), 403);
     await expect(search({}, { 'X-CSRF-Token': 'invalid' }), 403);
     await expect(agent.request(path + '/cari', { method: 'POST', headers, body: '{' }), 400);
@@ -58,6 +63,15 @@ export async function serviceHistoryTests({ base, client, login, php, root, tag,
 
     try {
         const data = fixture('setup');
+        const transactionSummary = await expect(agent.request(transactionsPage));
+        const transactionKpis = kpiValues(transactionSummary);
+        assert.deepEqual(transactionKpis, transactionsBefore.map((count, index) => count + [0, 1, 5, 1][index]));
+        assert.match(transactionSummary, /Tanggal transaksi hari ini \(WIB\)/);
+        const transactionsFiltered = JSON.parse(await expect(post(transactionsPage + '/cari', {
+            q: data.prefix, dari: '2025-03-01', sampai: '2025-03-01',
+        }))).html;
+        assert.deepEqual(kpiValues(transactionsFiltered), transactionKpis);
+        console.log('[PASS] KPI Transaksi di halaman dan respons filter mempertahankan periode tanggal transaksi dan status global');
         assert.deepEqual(fixture('plate-format'), ['BM 0 NS', 'BM 12 AB', 'BM 123 AB', 'BM 1234 AB', 'BM 9012 CD',
             'B 1234 XYZ', 'BM 5678', 'CD12-34', '—', '—']);
         const beforeReads = fixture('checksum');
@@ -148,6 +162,9 @@ export async function serviceHistoryTests({ base, client, login, php, root, tag,
         const kpis = fixture('listing', filters).summary;
         assert.deepEqual(kpis, { selesai: initialKpis.selesai + 12, kendaraan: initialKpis.kendaraan + 1, bulan_ini: initialKpis.bulan_ini + 10 });
         assert.deepEqual(fixture('listing', { q: 'TidakAda' }).summary, kpis);
+        const historyKpis = [kpis.selesai, kpis.bulan_ini, kpis.kendaraan];
+        assert.deepEqual(kpiValues(await expect(agent.request(path))), historyKpis);
+        assert.deepEqual(kpiValues(await searchHtml(filters)), historyKpis);
         console.log('[PASS] Paginasi server 10+2, clamp, urutan tie-breaker ID dan KPI global dengan batas bulan WIB');
         if (process.argv.includes('--browser')) {
             const beforeBrowser = fixture('checksum');

@@ -10,14 +10,16 @@ foreach ($categories as $name) {
     $categoryOptions[$name] = $name;
 }
 ?>
-<section class="kpi-grid sparepart-kpis" aria-label="Ringkasan suku cadang" data-list-summary>
+<section class="kpi-grid kpi-grid--four sparepart-kpis" aria-label="Ringkasan suku cadang" data-list-summary>
     <?php foreach ([
         ['Total Suku Cadang', 'total', 'package', 'brand', 'Semua SKU'],
         ['Stok Tersedia', 'tersedia', 'circle-check', 'success', 'SKU aktif · Lebih dari 5 unit'],
         ['Stok Menipis', 'menipis', 'triangle-alert', 'warning', 'SKU aktif · 1–5 unit'],
         ['Stok Habis', 'habis', 'circle-alert', 'danger', 'SKU aktif · 0 unit'],
     ] as [$label, $key, $icon, $tone, $caption]): ?>
-        <?php View::render('components/kpi', compact('label', 'icon', 'tone', 'caption') + ['value' => $format((int) $summary[$key])]); ?>
+        <?php View::render('components/kpi', compact('label', 'icon', 'tone', 'caption') + [
+            'value' => $format((int) $summary[$key]), 'unit' => 'SKU',
+        ]); ?>
     <?php endforeach; ?>
 </section>
 <section class="card sparepart-list" aria-label="Daftar suku cadang">

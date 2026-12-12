@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 return [
     'metrics' => [
-        ['label' => 'Total transaksi', 'value' => '8', 'caption' => 'Catatan demonstrasi', 'icon' => 'receipt-text', 'tone' => 'brand'],
-        ['label' => 'Servis dalam proses', 'value' => '3', 'caption' => 'Status transaksi · Proses', 'icon' => 'wrench', 'tone' => 'warning'],
+        ['label' => 'Total transaksi', 'value' => '8', 'unit' => 'transaksi', 'caption' => 'Catatan demonstrasi', 'icon' => 'receipt-text', 'tone' => 'brand'],
+        ['label' => 'Servis dalam proses', 'value' => '3', 'unit' => 'servis', 'caption' => 'Status transaksi · Proses', 'icon' => 'wrench', 'tone' => 'warning'],
         ['label' => 'Pembayaran lunas', 'value' => 'Rp1.130.000', 'caption' => 'Total dari 4 transaksi contoh', 'icon' => 'wallet', 'tone' => 'success'],
     ],
     'columns' => [

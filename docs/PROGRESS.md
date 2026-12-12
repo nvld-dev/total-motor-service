@@ -32,6 +32,12 @@
 | 08 — Payment, Refund & Receipt | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna. |
 | 09.1 — Riwayat Servis | Implementasi dan pengujian terarah selesai. Siap ditinjau pengguna. |
 
+## Redesign KPI Card Modern Industrial Pro Compact
+
+- Dari checkpoint `6b2ac9e`, terapkan komponen KPI bersama pada Pelanggan, Kendaraan, Suku Cadang, Jasa Servis, Persediaan (Mutasi Stok dan Batch Persediaan), Pengelolaan Harga, Transaksi, Riwayat Servis, dan contoh komponen `/dev/ui`.
+- Seluruh kartu metrik memakai label uppercase, ikon monokrom, nilai tabular, satuan sesuai data, dan indikator pada deskripsi. Definisi, nilai, periode, query, logika bisnis, dan kontrak API tetap mengikuti acuan masing-masing modul. Dashboard operasional dijadwalkan pada Phase 12. Phase 09.2 tetap menunggu review Phase 09.1. [Standar desain](DESIGN.md#kpi-card--modern-industrial-pro-compact)
+- Build, lint, 80 kombinasi halaman/viewport/tema di Chrome, dan regresi delapan modul lulus. Kartu desktop sejajar satu baris dengan sidebar terbuka dan tinggi 111–119 px. Redesign siap ditinjau. [Hasil pengujian](TESTING.md#kpi-card-modern-industrial-pro-compact)
+
 ## Perubahan Phase 09.1
 
 - Mulai dari `bb80ae1`. Cakupan KF-21 meliputi daftar dan detail servis selesai, tiga KPI aktual, pencarian snapshot, filter tanggal selesai dan kendaraan, paginasi 10 hasil, serta akses baca-saja ke transaksi dan preview nota. Filter bar memakai standar halaman Transaksi. [Panduan review](../README.md#riwayat-servis-phase-091)

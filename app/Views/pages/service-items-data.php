@@ -8,11 +8,13 @@ $format = static fn (int $number): string => number_format($number, 0, ',', '.')
 ?>
 <section class="kpi-grid" aria-label="Ringkasan jasa servis" data-list-summary>
     <?php foreach ([
-        ['Total Jasa Servis', 'total', 'wrench', 'brand'],
-        ['Jasa Aktif', 'active', 'circle-check', 'success'],
-        ['Jasa Nonaktif', 'inactive', 'circle-alert', 'neutral'],
-    ] as [$label, $key, $icon, $tone]): ?>
-        <?php View::render('components/kpi', compact('label', 'icon', 'tone') + ['value' => $format((int) $summary[$key])]); ?>
+        ['Total Jasa Servis', 'total', 'wrench', 'brand', 'Semua jasa servis terdaftar'],
+        ['Jasa Aktif', 'active', 'circle-check', 'success', 'Jasa servis berstatus aktif'],
+        ['Jasa Nonaktif', 'inactive', 'circle-alert', 'neutral', 'Jasa servis berstatus nonaktif'],
+    ] as [$label, $key, $icon, $tone, $caption]): ?>
+        <?php View::render('components/kpi', compact('label', 'icon', 'tone', 'caption') + [
+            'value' => $format((int) $summary[$key]), 'unit' => 'jenis jasa',
+        ]); ?>
     <?php endforeach; ?>
 </section>
 <section class="card service-item-list" aria-label="Daftar jasa servis">

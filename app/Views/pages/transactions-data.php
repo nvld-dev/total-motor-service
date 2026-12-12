@@ -8,14 +8,16 @@ use App\Repositories\TransactionRepository;
 $offset = ($halaman - 1) * TransactionRepository::SCREEN_PAGE_SIZE;
 $format = static fn (int $value): string => number_format($value, 0, ',', '.');
 ?>
-<section class="kpi-grid" aria-label="Ringkasan transaksi" data-list-summary>
+<section class="kpi-grid kpi-grid--four" aria-label="Ringkasan transaksi" data-list-summary>
     <?php foreach ([
         ['Total Hari Ini', 'hari_ini', 'receipt-text', 'brand', 'Tanggal transaksi hari ini (WIB)'],
         ['Transaksi Proses', 'proses', 'clock', 'warning', 'Semua tanggal transaksi'],
         ['Transaksi Selesai', 'selesai', 'circle-check', 'success', 'Semua tanggal transaksi'],
         ['Transaksi Batal', 'batal', 'circle-alert', 'danger', 'Semua tanggal transaksi'],
     ] as [$label, $key, $icon, $tone, $caption]): ?>
-        <?php View::render('components/kpi', compact('label', 'icon', 'tone', 'caption') + ['value' => $format((int) $ringkasan[$key])]); ?>
+        <?php View::render('components/kpi', compact('label', 'icon', 'tone', 'caption') + [
+            'value' => $format((int) $ringkasan[$key]), 'unit' => 'transaksi',
+        ]); ?>
     <?php endforeach; ?>
 </section>
 <section class="card transaction-list" aria-label="Daftar transaksi">

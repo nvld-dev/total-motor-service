@@ -89,6 +89,27 @@ Mobile: bottom navigation Beranda, Transaksi, tombol + Transaksi Baru, Pengingat
 - Modal (add/edit/detail/confirmation), overlay, toast, inline validation, alert, skeleton, empty state, error/retry state.
 - Figma Auto Layout, reusable components/instances, variants dan semantic variables untuk theme sejauh akses mendukung. Jangan menduplikasi semua halaman hanya untuk mengganti warna bila dapat memakai modes.
 
+### KPI Card — Modern Industrial Pro Compact
+
+Gunakan standar ini untuk KPI dan kartu ringkasan metrik pada seluruh phase. Setiap kartu menampilkan label di kiri atas dan ikon Lucide monokrom di kanan atas. Tempatkan nilai dan satuan sejajar di bawahnya, lalu deskripsi dengan indikator titik. Deskripsi menyebut periode, cakupan, atau kriteria yang dipakai oleh metrik.
+
+| Elemen | Spesifikasi |
+|---|---|
+| Kartu | Target tinggi 110–120 px untuk konten standar, padding 12–16 px, radius 12 px, border 1 px |
+| Label | Poppins 11 px, bobot 500, uppercase, token `--muted` |
+| Nilai | Poppins 28 px, bobot 500, angka tabular, token `--text`. Nilai panjang dapat mengecil hingga 16 px dan membungkus sesuai lebar kartu |
+| Satuan dan deskripsi | Poppins 11 px, token `--muted` |
+| Ikon | Lucide 16 px, token `--muted`, kotak transparan 30 × 30 px dengan border `--border` dan radius 8 px |
+| Indikator | Titik 6 × 6 px. `brand` oranye untuk KPI utama, `warning` kuning untuk proses/peringatan, `success` hijau untuk selesai/kondisi positif, `danger` merah untuk batal/kondisi negatif, dan `neutral` abu-abu untuk informasi umum |
+| Tema | Gunakan `--surface`, `--border`, dan `--text`. Light memakai #FFFFFF, #E4E4E7, #18181B. Dark memakai #18181B, #3F3F46, #FAFAFA |
+| Grid | Gap 16 px dan lebar seimbang. Pertahankan semua KPI satu baris pada 1440 px dan 1366 px dengan sidebar terbuka. Pertahankan grid responsif modul pada tablet dan ponsel |
+
+Render kartu melalui `View::render('components/kpi', ...)` sebagai anak langsung `.kpi-grid`. Gunakan `.kpi-grid--four` untuk empat metrik pada desktop. Tinggi dan posisi baris nilai serta deskripsi mengikuti konten terpanjang pada baris yang sama. Kartu dengan label atau deskripsi panjang dapat melebihi target tinggi agar teks tetap utuh.
+
+Kirim `label`, `value` yang sudah diformat, `icon` (nama ikon Lucide), `caption` (deskripsi), dan `tone`. `unit` opsional dan mengikuti yang dihitung, seperti pelanggan, kendaraan, SKU, atau transaksi. Nilai Rupiah dan persentase memakai format nilai lengkap dan mengosongkan `unit`. Contoh kartu Transaksi memakai `label` Total Hari Ini, `value` 2, `unit` transaksi, `icon` receipt-text, `caption` Tanggal transaksi hari ini (WIB), dan `tone` brand. `tone` yang kosong atau `info` memakai indikator netral.
+
+Gunakan warna semantik hanya pada titik indikator. Gunakan permukaan datar dan hindari gradien, watermark, glow, bayangan dekoratif, serta latar berwarna pada kotak ikon.
+
 ### Status
 
 | Domain | Label |

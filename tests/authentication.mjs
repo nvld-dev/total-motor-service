@@ -336,6 +336,9 @@ try {
     if (['--service-pos', '--retail-pos', '--payment-ui', '--cancellation-ui'].some((flag) => process.argv.includes(flag))) {
         const { servicePosTests } = await import('./service-pos-browser.mjs');
         await servicePosTests({ base, php, root, tag, username, password });
+    } else if (process.argv.includes('--kpi')) {
+        const { kpiBrowserTests } = await import('./kpi-browser.mjs');
+        await kpiBrowserTests({ base, client, login, server, php, root, tag, username, password });
     } else if (process.argv.includes('--service-history')) {
         const { serviceHistoryTests } = await import('./service-history.mjs');
         await serviceHistoryTests({ base, client, login, php, root, tag, username, password });

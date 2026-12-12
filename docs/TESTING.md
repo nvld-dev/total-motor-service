@@ -1268,6 +1268,19 @@ Pengujian perangkat fisik dan pembaca layar, printer thermal dan scanner fisik, 
 - `node tests/authentication.mjs --service-pos --browser` lulus pada 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 dalam tema terang dan gelap. Pengujian mencakup dua segmen sama lebar dalam satu baris, tinggi kontrol, warna aktif, fokus dan tombol panah, pilihan awal Jasa, reset input dan hasil pencarian, placeholder, keranjang campuran, dan penyimpanan dari Edit Servis. Bukti visual POS berada di `storage/ui-testing/phase08-1/servis/`.
 - `node tests/authentication.mjs --retail-pos --browser` lulus pada matriks yang sama. POS Retail tetap langsung mencari suku cadang dan tidak merender pemilih jenis item.
 
+## KPI Card Modern Industrial Pro Compact
+
+Pengujian 12 Desember 2026 WIB dimulai dari checkpoint `6b2ac9e`. Regresi memakai fixture dummy pada `total_motor_service_2_test`.
+
+| Pemeriksaan | Perintah dan hasil aktual | Status |
+|---|---|---|
+| Build dan lint | `npm run build`, `npm run check:js`, dan `node --check` pada `tests/authentication.mjs`, `tests/kpi-browser.mjs`, dan `tests/service-history.mjs` selesai dengan exit 0. PHP 8.3.37 `-l` pada 10 view PHP selesai tanpa galat sintaks. | PASS |
+| Matriks Chrome | `node tests/authentication.mjs --kpi` lulus 80 kombinasi pada Chrome headless 158.0.8127.108. Viewport 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844 diuji dalam tema terang dan gelap. Cakupan meliputi 10 tampilan dengan KPI, termasuk kedua tab Persediaan dan `/dev/ui`. Dashboard terverifikasi sebagai placeholder. | PASS |
+| Posisi, tinggi, dan keterbacaan | Semua kartu berada dalam satu baris di kedua viewport desktop dengan sidebar terbuka, tinggi 111–119 px. Tinggi dalam setiap baris tetap seragam pada tablet dan ponsel. Fixture `Rp19.999.999.999.998` berada dalam satu baris di desktop dan membungkus pada pemisah ribuan di layar sempit. Kartu Persediaan mencapai 138 px saat nominal dan deskripsi membungkus. Rangka kartu, alignment, ikon, indikator semantik, satuan dan batas viewport lolos pemeriksaan. | PASS |
+| Regresi data | `node tests/authentication.mjs --<modul>` lulus untuk `customers`, `vehicles`, `spareparts`, `service-items`, `inventory`, `prices`, `transactions`, dan `service-history`. Termasuk nilai stok dan harga, cakupan KPI global, tanggal transaksi hari ini WIB, serta batas bulan tanggal selesai WIB pada halaman dan respons filter yang relevan. | PASS |
+
+Screenshot grid dan log pengujian lokal tersimpan di `storage/ui-testing/kpi-compact/`, `storage/ui-testing/kpi-compact-results.log`, dan `storage/ui-testing/kpi-regression-*.log`. Pengujian perangkat fisik berada di luar matriks Chrome ini.
+
 ## Penyelarasan tampilan nomor polisi
 
 - PHP 8.3.37 `-l` pada seluruh PHP yang berubah dan `node --check tests/service-history.mjs` lulus. Aset frontend tidak berubah.
