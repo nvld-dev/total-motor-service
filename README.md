@@ -1,6 +1,6 @@
 # Total Motor Service 2
 
-Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.1 dan spesifikasi desain menjadi acuan pengembangan. Administrator dapat masuk, membuka dashboard sementara, serta mengelola pelanggan dan kendaraan.
+Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.2 dan spesifikasi desain menjadi acuan pengembangan. Administrator dapat mengelola data master, persediaan, harga, transaksi servis, dan penjualan retail.
 
 ## Menjalankan di Laragon
 
@@ -323,6 +323,14 @@ Buka **Transaksi Baru** dari daftar atau tombol **Baru** di navigasi bawah. Pili
 5. Bila koneksi terputus saat menyimpan, mengedit, atau menyerahkan, gunakan **Periksa Hasil** di tab dan akun asal. **Coba Lagi dengan Kunci Sama** mengirim payload semula. Jika tab atau penyimpanannya hilang, periksa daftar dan detail berdasarkan waktu, nota, pelanggan, item dan jumlah. Pastikan hasil operasi sebelum membuat transaksi pengganti.
 
 Jalankan `node tests/authentication.mjs --retail-pos --browser` pada skema uji termigrasi. [Pengujian dan review manual](docs/TESTING.md#phase-073--pos-retail)
+
+## Phase 07.4 — Integrasi dan audit transaksi
+
+Setelah skema uji termigrasi, jalankan `node tests/authentication.mjs --transactions` untuk menguji servis dan retail pada batch yang sama, rekonsiliasi FIFO, pembatasan retail anonim, replay lintas sesi, dan konkurensi. Jalankan `node tests/authentication.mjs --service-pos --browser` dan `node tests/authentication.mjs --retail-pos --browser` secara bergantian untuk matriks Chrome. Runner penulisan memakai fixture di `total_motor_service_2_test`. [Hasil dan perintah regresi](docs/TESTING.md#phase-074--integrasi-dan-audit-transaksi)
+
+Untuk audit pengembangan, jalankan `database/audit-transactions.php` dengan PHP 8.3 dan `APP_ENV=local`. Audit mengambil satu snapshot baca-saja untuk mencocokkan nota, tagihan, status pembayaran, penyelesaian, hubungan transaksi dan persediaan, HPP, serta saldo batch. Keluaran hanya berisi agregat. Kode keluar 1 menandakan selisih. Jalankan `database/migrate.php --verify` untuk memeriksa struktur skema. [Cakupan audit dan kesiapan Phase 08](docs/DECISIONS.md#phase-074--audit-dan-kesiapan-phase-08)
+
+Saat respons operasi terputus, gunakan **Periksa Hasil** atau **Coba Lagi dengan Kunci Sama** di tab asal. Login ulang di tab tersebut memungkinkan pemeriksaan dengan token sesi baru. Jika penyimpanan tab hilang, gunakan **Daftar Transaksi** untuk memeriksa catatan yang sudah tersimpan sebelum membuat transaksi baru. Kunci yang baru diterbitkan mewakili permintaan baru.
 
 ## DocumentRoot dan perlindungan localhost
 

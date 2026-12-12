@@ -1,4 +1,5 @@
 import { messageFor, request, setupListing } from './master-data.js';
+import { openDialog } from './overlays.js';
 import { setupTransactionOperations, transactionDetailUrl } from './transaction-operation.js';
 import { setupTransactionPos } from './transaction-pos.js';
 import { rupiah, validQuantity } from './transaction-money.js';
@@ -30,6 +31,7 @@ if (detail) {
         const operation = form.dataset.stockOperation;
         const completing = operation === 'complete';
         const dialog = form.closest('dialog');
+        const trigger = document.querySelector('[data-open-dialog="' + dialog.id + '"]');
         const submit = dialog.querySelector('[data-stock-submit]');
         const alert = form.querySelector('[data-stock-error]');
         const stale = form.querySelector('[data-stock-stale]');
@@ -54,9 +56,18 @@ if (detail) {
             location.reload();
         });
         operations.register(operation, {
-            reject(error) {
+            reject(error, payload) {
                 needsRefresh = error.status === 409 && !error.fields?.estimasi;
                 stale.hidden = error.status !== 409 && error.status !== 422;
+                if (!dialog.open) {
+                    const quantities = new Map(payload[completing ? 'pemakaian_akhir' : 'pemakaian']
+                        .map(({ id_detail, jumlah }) => [String(id_detail), String(jumlah)]));
+                    for (const input of inputs) {
+                        input.value = quantities.get(input.dataset.detailId) ?? '';
+                    }
+                    form.elements.confirmed.checked = false;
+                    openDialog(dialog, trigger);
+                }
                 showError(error.message + ' ' + Object.values(error.fields ?? {}).filter((value) => typeof value === 'string').join(' '));
             },
             unknown() {
@@ -76,7 +87,7 @@ if (detail) {
             if (dialog.hasAttribute('data-overlay-static')) event.preventDefault();
         });
         dialog.addEventListener('close', () => stockRead?.abort());
-        document.querySelector('[data-open-dialog="' + dialog.id + '"]').addEventListener('click', async () => {
+        trigger.addEventListener('click', async () => {
             if (blocked || needsRefresh || !form.querySelector('[data-stock-balance]')) return;
             stockRead?.abort();
             const controller = new AbortController();

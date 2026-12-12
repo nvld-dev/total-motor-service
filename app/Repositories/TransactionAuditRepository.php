@@ -1,0 +1,118 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Repositories;
+
+use PDO;
+
+final class TransactionAuditRepository
+{
+    public function __construct(private readonly PDO $pdo)
+    {
+    }
+
+    public function summary(): array
+    {
+        return $this->pdo->query("SELECT COUNT(*) AS transactions,
+            COUNT(CASE WHEN jenis = 'servis' THEN 1 END) AS service_transactions,
+            COUNT(CASE WHEN jenis = 'retail' THEN 1 END) AS retail_transactions,
+            (SELECT COUNT(*) FROM transaksi_detail) AS transaction_details,
+            (SELECT COUNT(*) FROM pembayaran) AS payment_rows,
+            (SELECT COUNT(*) FROM jadwal_servis) AS schedule_rows
+            FROM transaksi")->fetch();
+    }
+
+    public function discrepancies(): array
+    {
+        return $this->pdo->query(<<<'SQL'
+            WITH bills AS (
+                SELECT id_transaksi, SUM(subtotal) AS subtotal FROM transaksi_detail GROUP BY id_transaksi
+            ), payments AS (
+                SELECT id_transaksi, COUNT(*) AS entries, SUM(IF(jenis = 'pembayaran', jumlah, -jumlah)) AS net
+                FROM pembayaran GROUP BY id_transaksi
+            ), stock_usage AS (
+                SELECT p.id_detail, SUM(IF(p.jenis = 'keluar', a.jumlah, -a.jumlah)) AS net,
+                    COUNT(*) AS allocations
+                FROM persediaan p JOIN alokasi_stok a USING (id_persediaan)
+                WHERE p.id_detail IS NOT NULL AND p.jenis IN ('keluar', 'pengembalian')
+                GROUP BY p.id_detail
+            )
+            SELECT (
+                SELECT COUNT(*) FROM (
+                    SELECT no_nota FROM transaksi GROUP BY no_nota HAVING COUNT(*) > 1 OR TRIM(no_nota) = ''
+                        OR LEFT(no_nota, 4) = 'TMP-'
+                ) invalid_notes
+            ) AS receipt_number_mismatches, (
+                SELECT COUNT(*) FROM transaksi t
+                WHERE (t.id_pelanggan IS NULL) <> (t.nama_pelanggan IS NULL)
+                    OR (t.id_pelanggan IS NOT NULL AND TRIM(t.nama_pelanggan) = '')
+                    OR (t.jenis = 'servis' AND (t.id_pelanggan IS NULL OR t.id_kendaraan IS NULL
+                        OR COALESCE(TRIM(t.no_polisi), '') = ''))
+                    OR (t.jenis = 'retail' AND (t.id_kendaraan IS NOT NULL OR t.no_polisi IS NOT NULL))
+            ) + (
+                SELECT COUNT(*) FROM transaksi_detail d JOIN transaksi t USING (id_transaksi)
+                WHERE TRIM(d.nama_item) = '' OR (t.jenis = 'retail' AND d.tipe <> 'sparepart')
+            ) AS identity_snapshot_mismatches, (
+                SELECT COUNT(*) FROM transaksi t LEFT JOIN bills b USING (id_transaksi)
+                WHERE b.id_transaksi IS NULL OR t.subtotal <> b.subtotal OR t.total <> t.subtotal - t.diskon
+                    OR t.diskon NOT BETWEEN 0 AND t.subtotal OR t.nilai_diskon < 0
+                    OR (t.tipe_diskon IS NULL AND t.nilai_diskon <> 0)
+                    OR (t.tipe_diskon = 'nominal' AND t.nilai_diskon > t.subtotal)
+                    OR (t.tipe_diskon = 'persen' AND t.nilai_diskon > 100)
+                    OR t.diskon <> CASE t.tipe_diskon WHEN 'nominal' THEN ROUND(t.nilai_diskon, 0)
+                        WHEN 'persen' THEN ROUND(t.subtotal * t.nilai_diskon / 100, 0) ELSE 0 END
+            ) + (
+                SELECT COUNT(*) FROM transaksi_detail WHERE subtotal <> qty * harga
+            ) AS billing_mismatches, (
+                SELECT COUNT(*) FROM transaksi t LEFT JOIN payments p USING (id_transaksi)
+                WHERE t.status_transaksi <> 'batal' AND (
+                    COALESCE(p.net, 0) NOT BETWEEN 0 AND t.total
+                    OR (t.total = 0 AND COALESCE(p.entries, 0) <> 0)
+                    OR t.status_pembayaran <> CASE WHEN COALESCE(p.net, 0) = t.total THEN 'lunas'
+                        WHEN COALESCE(p.net, 0) = 0 THEN 'belum_bayar' ELSE 'sebagian' END)
+            ) AS payment_status_mismatches, (
+                SELECT COUNT(*) FROM transaksi t
+                WHERE (t.status_transaksi = 'selesai' AND (t.tanggal_selesai IS NULL OR t.tanggal_selesai < t.tanggal))
+                    OR (t.status_transaksi <> 'selesai' AND t.tanggal_selesai IS NOT NULL)
+            ) AS completion_date_mismatches, (
+                SELECT COUNT(*) FROM transaksi_detail d JOIN transaksi t USING (id_transaksi)
+                LEFT JOIN stock_usage s USING (id_detail)
+                WHERE t.status_transaksi = 'selesai' AND d.tipe = 'sparepart' AND COALESCE(s.net, 0) <> d.qty
+            ) AS completion_quantity_mismatches, (
+                SELECT COUNT(*) FROM transaksi t LEFT JOIN payments p USING (id_transaksi)
+                WHERE t.jenis = 'retail' AND t.id_pelanggan IS NULL AND t.status_transaksi <> 'batal'
+                    AND (t.status_transaksi = 'selesai' OR EXISTS (
+                        SELECT 1 FROM transaksi_detail d JOIN stock_usage s USING (id_detail)
+                        WHERE d.id_transaksi = t.id_transaksi AND s.allocations > 0))
+                    AND (t.total = 0 OR t.status_pembayaran <> 'lunas' OR COALESCE(p.net, 0) <> t.total)
+            ) AS anonymous_handover_mismatches
+            SQL)->fetch() + $this->orphans();
+    }
+
+    private function orphans(): array
+    {
+        return $this->pdo->query(<<<'SQL'
+            SELECT (
+                SELECT COUNT(*) FROM transaksi t LEFT JOIN users u USING (id_user)
+                LEFT JOIN pelanggan p USING (id_pelanggan) LEFT JOIN kendaraan k USING (id_kendaraan)
+                WHERE u.id_user IS NULL OR (t.id_pelanggan IS NOT NULL AND p.id_pelanggan IS NULL)
+                    OR (t.id_kendaraan IS NOT NULL AND k.id_kendaraan IS NULL)
+            ) + (
+                SELECT COUNT(*) FROM transaksi_detail d LEFT JOIN transaksi t USING (id_transaksi)
+                LEFT JOIN sparepart s USING (id_sparepart) LEFT JOIN jasa j USING (id_jasa)
+                WHERE t.id_transaksi IS NULL OR (d.id_sparepart IS NOT NULL AND s.id_sparepart IS NULL)
+                    OR (d.id_jasa IS NOT NULL AND j.id_jasa IS NULL)
+            ) + (
+                SELECT COUNT(*) FROM pembayaran p LEFT JOIN transaksi t USING (id_transaksi)
+                LEFT JOIN users u ON u.id_user = p.id_user
+                WHERE t.id_transaksi IS NULL OR u.id_user IS NULL
+            ) + (
+                SELECT COUNT(*) FROM jadwal_servis j LEFT JOIN transaksi t USING (id_transaksi) WHERE t.id_transaksi IS NULL
+            ) + (
+                SELECT COUNT(*) FROM idempotency_keys i LEFT JOIN transaksi t USING (id_transaksi)
+                LEFT JOIN users u ON u.id_user = i.id_user
+                WHERE (i.id_transaksi IS NOT NULL AND t.id_transaksi IS NULL) OR u.id_user IS NULL
+            ) AS transaction_orphan_references
+            SQL)->fetch();
+    }
+}

@@ -2,7 +2,9 @@
 declare(strict_types=1);
 
 use App\Helpers\Database;
+use App\Repositories\InventoryAuditRepository;
 use App\Repositories\InventoryRepository;
+use App\Repositories\TransactionAuditRepository;
 use App\Services\InventoryProblem;
 use App\Services\InventoryService;
 use App\Services\PersistentIdempotencyService;
@@ -117,6 +119,48 @@ final class TransactionFixture
             (SELECT COUNT(*) FROM persediaan WHERE id_sparepart = s.id_sparepart AND jenis = 'keluar') AS keluar
             FROM sparepart s LEFT JOIN persediaan p USING (id_sparepart) LEFT JOIN batch_stok b USING (id_persediaan)
             WHERE s.id_sparepart = ? AND s.kode_sparepart LIKE ? GROUP BY s.id_sparepart", [$id, $this->prefix . '%'])->fetch();
+    }
+
+    public function integrationTotals(int $part, int $service, int $retail): array
+    {
+        return $this->query("WITH sales AS (
+                SELECT id_transaksi, total FROM transaksi WHERE id_user = ? AND id_transaksi IN (?, ?)
+                    AND status_transaksi = 'selesai'
+            ), bill AS (
+                SELECT COUNT(*) AS completed, SUM(total) AS sales_total FROM sales
+            ), cost AS (
+                SELECT SUM(total_hpp) AS hpp FROM transaksi_detail JOIN sales USING (id_transaksi)
+            )
+            SELECT bill.*, cost.*, bill.sales_total - cost.hpp AS margin,
+                (SELECT COALESCE(SUM(p.jumlah * p.harga_beli), 0.00) FROM persediaan p JOIN sparepart s USING (id_sparepart)
+                    WHERE p.id_sparepart = ? AND s.kode_sparepart LIKE ? AND p.sumber_mutasi = 'pembelian') AS cash_out,
+                (SELECT COALESCE(SUM(p.jumlah), 0.00) FROM pembayaran p JOIN sales USING (id_transaksi)
+                    WHERE p.jenis = 'pembayaran') AS cash_in,
+                (SELECT COUNT(*) FROM pembayaran JOIN sales USING (id_transaksi)) AS payment_rows,
+                (SELECT COUNT(*) FROM jadwal_servis JOIN sales USING (id_transaksi)) AS schedule_rows
+            FROM bill CROSS JOIN cost", [$this->user, $service, $retail, $part, $this->prefix . '%'])->fetch();
+    }
+
+    public function auditProbe(int $service): array
+    {
+        $transactions = new TransactionAuditRepository($this->pdo);
+        $inventory = new InventoryRepository($this->pdo);
+        $audit = fn (): array => $transactions->discrepancies() + $inventory->allocationDiscrepancies()
+            + (new InventoryAuditRepository($this->pdo))->discrepancies();
+        $this->pdo->beginTransaction();
+        try {
+            $before = $audit();
+            $this->query("UPDATE transaksi SET subtotal = subtotal + 1, total = total + 1, status_pembayaran = 'lunas'
+                WHERE id_transaksi = ? AND id_user = ? AND jenis = 'servis'", [$service, $this->user]);
+            $this->query("UPDATE transaksi_detail d JOIN transaksi t USING (id_transaksi)
+                SET d.total_hpp = d.total_hpp + 1, d.nama_item = '', d.qty = 4, d.subtotal = 4 * d.harga
+                WHERE t.id_transaksi = ? AND t.id_user = ? AND t.jenis = 'servis' AND d.tipe = 'sparepart'",
+                [$service, $this->user]);
+            $altered = $audit();
+        } finally {
+            $this->pdo->rollBack();
+        }
+        return ['before' => $before, 'altered' => $altered, 'after' => $audit()];
     }
 
     public function pay(int $id, string $amount): void
@@ -272,7 +316,12 @@ try {
             WHERE v.id_kendaraan = ? AND p.nama_pelanggan LIKE ?', [$argv[4], (int) $argv[3], 'TRX-' . $tag . '-%'])->rowCount(),
         'cleanup' => $fixture->cleanup(),
         'stock' => $fixture->stock((int) $argv[3]),
+        'integration-part' => $fixture->part('INTEGRATION', 80000),
+        'integration-totals' => $fixture->integrationTotals((int) $argv[3], (int) $argv[4], (int) $argv[5]),
+        'audit-probe' => $fixture->auditProbe((int) $argv[3]),
         'pay' => $fixture->pay((int) $argv[3], $argv[4]),
+        'paid-badge' => $fixture->query("UPDATE transaksi SET status_pembayaran = 'lunas'
+            WHERE id_transaksi = ? AND id_user = ? AND jenis = 'retail' AND id_pelanggan IS NULL", [(int) $argv[3], $fixture->user])->rowCount(),
         'key' => $fixture->keySaved(trim((string) fgets(STDIN))),
         'guard' => $fixture->guard($argv[3], (int) $argv[4]),
         'timeout' => (static function () use ($db, $fixture): int {

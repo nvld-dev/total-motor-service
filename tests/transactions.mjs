@@ -55,10 +55,12 @@ export async function transactionTests({ base, client, login, server, stopServer
         return JSON.parse(response.body);
     }
 
+    const baseline = fixture('pos-counts');
     try {
         process.stdout.write(run('suite'));
     } finally {
         run('cleanup');
+        assert.deepEqual(fixture('pos-counts'), baseline);
     }
 
     const workers = [];
@@ -71,7 +73,6 @@ export async function transactionTests({ base, client, login, server, stopServer
         const data = fixture('setup');
         const a = await session(base);
         const b = await session(await server());
-        const another = await session(base, { username: 'auth-' + tag + '-revoke', password });
         const key = async (operation, browser = a) => (await expect(send(browser, route + '/kunci', { operasi: 'transaksi.' + operation }), 201)).kunci;
         const call = (browser, suffix, data, key, method) => send(browser, route + suffix, data, key, method);
         const get = (row, browser = a) => expect(call(browser, '/rekaman?id_transaksi=' + row.id_transaksi), 200);
@@ -81,6 +82,113 @@ export async function transactionTests({ base, client, login, server, stopServer
         const laborLine = { tipe: 'jasa', id_jasa: data.labor, qty: 1, harga_dilihat: '50000.00' };
         const service = { jenis: 'servis', id_pelanggan: data.customer, id_kendaraan: data.vehicle, items: [laborLine] };
         const retail = (line) => ({ jenis: 'retail', id_pelanggan: data.customer, items: [line] });
+
+        const sharedPart = fixture('integration-part');
+        for (const [source, quantity, cost, day] of [['stok_awal', 2, 50000, '01'], ['pembelian', 5, 60000, '02']]) {
+            const form = await expect(send(a, '/persediaan/formulir', {}), 200);
+            await expect(send(a, '/persediaan', { ...form, id_sparepart: sharedPart, jumlah: quantity, harga_beli: cost,
+                tanggal: '2025-04-' + day + 'T08:00', sumber_mutasi: source, metode_pembayaran: source === 'pembelian' ? 'transfer' : '' }), 201);
+        }
+        const serviceSale = await create({ ...service, items: [saleLine(sharedPart, 3), laborLine],
+            tipe_diskon: 'nominal', nilai_diskon: '10000' });
+        assert.deepEqual([serviceSale.hasil.subtotal, serviceSale.hasil.diskon, serviceSale.hasil.total],
+            ['290000.00', '10000.00', '280000.00']);
+        const draftService = await get(serviceSale);
+        assert.equal(draftService.transaksi.status_transaksi, 'proses');
+        assert.deepEqual(fixture('stock', sharedPart), { stok: 7, nilai: '400000.00', keluar: 0 });
+        const partLine = draftService.items[0].id_detail;
+        const usePayload = payload(serviceSale, draftService.versi, { konfirmasi: true, pemakaian: [{ id_detail: partLine, jumlah: 2 }] });
+        const useKey = await key('pemakaian');
+        const uses = await Promise.all([expect(call(a, '/pemakaian', usePayload, useKey), 200),
+            expect(call(b, '/pemakaian', usePayload, useKey), 200)]);
+        assert.deepEqual(uses.map((entry) => entry.diulang).sort(), [false, true]);
+        assert.deepEqual(uses[0].hasil, uses[1].hasil);
+        await expect(call(b, '/pemakaian', { ...usePayload, pemakaian: [{ id_detail: partLine, jumlah: 1 }] }, useKey), 409);
+        const afterUse = await get(serviceSale);
+        assert.equal(afterUse.items[0].total_hpp, '100000.00');
+        assert.equal(afterUse.edit_terkunci, true);
+        assert.deepEqual(fixture('stock', sharedPart), { stok: 5, nilai: '300000.00', keluar: 1 });
+        const finishService = await expect(call(a, '/selesai', payload(serviceSale, afterUse.versi, { konfirmasi: true,
+            pemakaian_akhir: [{ id_detail: partLine, jumlah: 1 }] }), await key('selesai')), 200);
+        const completedService = await get(serviceSale);
+        assert.deepEqual(completedService.items.map((line) => line.total_hpp), ['160000.00', '0.00']);
+        assert.deepEqual(fixture('stock', sharedPart), { stok: 4, nilai: '240000.00', keluar: 2 });
+        assert.deepEqual(completedService.alokasi.map(({ jumlah, harga_modal }) => [jumlah, harga_modal]), [[2, '50000.00'], [1, '60000.00']]);
+        assert.notEqual(completedService.alokasi[0].id_batch, completedService.alokasi[1].id_batch);
+        console.log('[PASS] Skenario A HTTP: servis Rp290.000 − Rp10.000 = Rp280.000; stok 7 → 5 → 4, HPP Rp100.000 → Rp160.000, sisa Rp240.000');
+
+        const priceForm = await expect(send(a, '/pengelolaan-harga/formulir?id=' + sharedPart, {}), 200);
+        await expect(send(a, '/pengelolaan-harga/rekaman?id=' + sharedPart,
+            { version: priceForm.version, request_key: priceForm.request_key, harga_jual: '90000' }, null, 'PATCH'), 200);
+        assert.equal((await get(serviceSale)).items[0].harga, '80000.00');
+        const retailSale = await create(retail(saleLine(sharedPart, 2, '90000.00')));
+        const draftRetail = await get(retailSale);
+        assert.deepEqual([draftRetail.transaksi.subtotal, draftRetail.transaksi.diskon, draftRetail.transaksi.total],
+            ['180000.00', '0.00', '180000.00']);
+        assert.equal(draftRetail.transaksi.status_transaksi, 'proses');
+        assert.deepEqual(fixture('stock', sharedPart), { stok: 4, nilai: '240000.00', keluar: 2 });
+        const finishRetail = await expect(call(a, '/selesai', payload(retailSale, draftRetail.versi, { konfirmasi: true,
+            pemakaian_akhir: [{ id_detail: draftRetail.items[0].id_detail, jumlah: 2 }] }), await key('selesai')), 200);
+        const completedRetail = await get(retailSale);
+        assert.deepEqual(completedRetail.items.map((line) => [line.harga, line.total_hpp]), [['90000.00', '120000.00']]);
+        assert.deepEqual(completedRetail.alokasi.map(({ id_batch, jumlah }) => [id_batch, jumlah]),
+            [[completedService.alokasi[1].id_batch, 2]]);
+        assert.deepEqual(fixture('stock', sharedPart), { stok: 2, nilai: '120000.00', keluar: 3 });
+        assert.notEqual(completedService.transaksi.no_nota, completedRetail.transaksi.no_nota);
+        for (const [record, receipt] of [[completedService, finishService], [completedRetail, finishRetail]]) {
+            assert.equal(record.transaksi.status_transaksi, 'selesai');
+            assert.equal(record.transaksi.status_pembayaran, 'belum_bayar');
+            assert.match(record.transaksi.tanggal_selesai, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+            assert.equal(record.transaksi.tanggal_selesai, receipt.hasil.tanggal_selesai);
+            assert.ok(record.transaksi.tanggal_selesai >= record.transaksi.tanggal);
+            assert.deepEqual(record.pembayaran, []);
+            assert.equal(record.edit_terkunci, true);
+        }
+        assert.deepEqual(fixture('integration-totals', sharedPart, serviceSale.id_transaksi, retailSale.id_transaksi), {
+            completed: 2, sales_total: '460000.00', hpp: '280000.00', margin: '180000.00',
+            cash_out: '300000.00', cash_in: '0.00', payment_rows: 0, schedule_rows: 0,
+        });
+        console.log('[PASS] Skenario B HTTP: retail Rp180.000, HPP Rp120.000, stok 4 → 2 senilai Rp120.000; agregat Rp460.000/Rp280.000/Rp180.000, kas keluar Rp300.000, kas masuk Rp0');
+
+        const audit = fixture('audit-probe', serviceSale.id_transaksi);
+        assert.ok(Object.values(audit.before).every((count) => count === 0), JSON.stringify(audit.before));
+        assert.deepEqual(audit.altered, { ...audit.before, identity_snapshot_mismatches: 1, billing_mismatches: 1,
+            payment_status_mismatches: 1, completion_quantity_mismatches: 1, detail_mismatches: 1 });
+        assert.deepEqual(audit.after, audit.before);
+        console.log('[PASS] Audit fixture membaca hasil konsisten, mendeteksi lima kategori selisih dummy, dan rollback mengembalikan kondisi awal');
+
+        await expect(call(a, '', retail(laborLine), await key('buat')), 422);
+        await expect(call(a, '', { ...retail(saleLine(sharedPart, 1, '90000.00')), id_kendaraan: data.vehicle }, await key('buat')), 422);
+        const anonInput = { ...retail(saleLine(sharedPart, 1, '90000.00')), id_pelanggan: null };
+        const anonymous = await create(anonInput);
+        const freeAnonymous = await create({ ...anonInput, tipe_diskon: 'persen', nilai_diskon: 100 });
+        const oldStock = fixture('stock', sharedPart);
+        const anonymousDraft = await get(anonymous);
+        assert.deepEqual([anonymousDraft.transaksi.status_transaksi, anonymousDraft.transaksi.status_pembayaran], ['proses', 'belum_bayar']);
+        assert.equal((await get(freeAnonymous)).transaksi.status_pembayaran, 'lunas');
+        assert.deepEqual((await get(freeAnonymous)).pembayaran, []);
+        for (const [sale, fakeBadge] of [[anonymous, false], [anonymous, true], [freeAnonymous, false]]) {
+            if (fakeBadge) assert.equal(fixture('paid-badge', sale.id_transaksi), 1);
+            const record = await get(sale);
+            const line = { id_detail: record.items[0].id_detail, jumlah: 1 };
+            const forged = payload(sale, record.versi, { konfirmasi: true, id_pelanggan: data.customer,
+                status_pembayaran: 'lunas', pembayaran: [{ jumlah: 90000 }] });
+            for (const [operation, field] of [['pemakaian', 'pemakaian'], ['selesai', 'pemakaian_akhir']]) {
+                const attempt = await key(operation);
+                const body = { ...forged, [field]: [line] };
+                await expect(call(a, '/' + operation, body, attempt), 409);
+                await expect(call(b, '/' + operation, body, attempt), 409);
+                assert.equal(saved(attempt), 0);
+            }
+            assert.deepEqual((await get(sale)).alokasi, []);
+        }
+        assert.deepEqual(fixture('stock', sharedPart), oldStock);
+        fixture('pay', anonymous.id_transaksi, '90000.00');
+        const paid = await get(anonymous);
+        await expect(call(a, '/selesai', payload(anonymous, paid.versi, { konfirmasi: true }), await key('selesai')), 200);
+        assert.equal((await get(anonymous)).transaksi.status_transaksi, 'selesai');
+        assert.equal((await get(anonymous)).pembayaran[0].jumlah, '90000.00');
+        console.log('[PASS] API retail menolak jasa/kendaraan dan penyerahan anonim lewat pemakaian, completion, payload palsu serta replay; pembayaran fixture sah mengizinkan serah');
 
         assert.equal((await client(base).request(route, { headers: { Accept: 'application/json' } })).status, 401);
         assert.equal((await send(a, route, service, null, 'POST', { 'X-CSRF-Token': 'invalid' })).status, 403);
@@ -100,6 +208,7 @@ export async function transactionTests({ base, client, login, server, stopServer
         assert.equal(original.id_transaksi, replay.id_transaksi);
         assert.deepEqual(original.hasil, replay.hasil);
         const createOperation = { operasi: 'transaksi.buat' };
+        const another = await session(base, { username: 'auth-' + tag + '-revoke', password });
         const draft = await key('buat');
         assert.equal((await expect(call(a, '/kunci/status', createOperation, draft), 200)).status, 'belum_tercatat');
         await expect(call(another, '/kunci/status', createOperation, draft), 404);
@@ -157,6 +266,11 @@ export async function transactionTests({ base, client, login, server, stopServer
         const edits = await Promise.all([call(a, '/rekaman', editing, editKeys[0], 'PATCH'),
             call(b, '/rekaman', { ...editing, nilai_diskon: 5, tipe_diskon: 'nominal' }, editKeys[1], 'PATCH')]);
         assert.deepEqual(edits.map((row) => row.status).sort(), [200, 409]);
+        const winner = edits.findIndex((row) => row.status === 200);
+        const winningEdit = winner === 0 ? editing : { ...editing, nilai_diskon: 5, tipe_diskon: 'nominal' };
+        const replayedEdit = await expect(call(winner === 0 ? b : a, '/rekaman', winningEdit, editKeys[winner], 'PATCH'), 200);
+        assert.equal(replayedEdit.diulang, true);
+        assert.deepEqual(replayedEdit.hasil, JSON.parse(edits[winner].body).hasil);
         assert.equal((await get(original)).items[0].qty, 2);
         const edited = await get(original);
         const completion = payload(original, edited.versi, { konfirmasi: true });
@@ -269,5 +383,6 @@ export async function transactionTests({ base, client, login, server, stopServer
         }
         await Promise.all(workers.map((work) => work.done));
         run('cleanup');
+        assert.deepEqual(fixture('pos-counts'), baseline);
     }
 }

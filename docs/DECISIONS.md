@@ -246,3 +246,26 @@ Pemanggil Phase 07/08 memegang satu koneksi PDO dan memiliki transaksi penulisan
 - Pencarian barcode mengirim `kode_sparepart` sebagai string ke endpoint pilihan yang sudah terautentikasi. Pencocokan memakai normalisasi master dan memeriksa kemungkinan kode lama ambigu sebelum mengembalikan satu SKU aktif. Antrean per form memproses satu kejadian scan sekali sesuai urutan Enter atau klik. Tombol simpan menunggu seluruh scan selesai. Penggabungan hanya berlaku pada baris keranjang sementara dengan SKU dan harga sama.
 - POS standar retail hanya menawarkan penyerahan seluruh sisa sekaligus. Pemeriksaan kelayakan pada detail dan pemeriksaan di dalam transaksi penulisan memakai aturan yang sama. Jalur engine pemakaian bertahap serta koreksi yang telah tersedia tetap memeriksa kelayakan penyerahan. Stok, HPP, status Selesai dan tanda terima dipublikasikan melalui commit engine.
 - CHECK migration 002 membatasi status pembayaran retail anonim Proses ke Belum Bayar atau Lunas. Pemeriksaan pelunasan juga menghitung pembayaran dikurangi refund. Fixture menguji pembayaran neto sebagian di balik badge Lunas. Untuk Phase 08, penyerahan anonim Rp0 memerlukan keputusan pengguna dan integrasi pembayaran harus menghormati CHECK tersebut.
+
+## Phase 07.4 — Audit dan kesiapan Phase 08
+
+- Baseline mengikuti migration 001–002 dan DBML yang disetujui, dengan 15 tabel bisnis, satu tabel teknis, 130 atribut, dan 24 foreign key. Audit transaksi menggunakan snapshot MySQL `REPEATABLE READ, READ ONLY` dan memakai kembali rekonsiliasi inventori. Audit mengeluarkan penghitung agregat tanpa identitas pelanggan dan tanpa koreksi data.
+- Audit memeriksa kelengkapan snapshot dan konsistensi aritmetika tersimpan. Uji perubahan master membuktikan snapshot tetap saat nama, kendaraan, atau harga master berubah. Audit satu snapshot tidak dapat membuktikan riwayat perubahan beberapa nilai yang sudah diganti bersamaan. Penguncian detail dibuktikan melalui uji operasi. Status pembayaran transaksi Batal ditafsirkan bersama ledger dan kesepakatan refund pada Phase 08.
+- Pemulihan browser memakai kunci dan payload dari penyimpanan tab asal. Saat retry mendapat penolakan definitif atas pemakaian atau penyelesaian, dialog kembali terbuka dengan kuantitas awal dan pesan server. Konfirmasi perlu dicentang lagi sebelum pengajuan baru. Jika penyimpanan tab hilang, Daftar Transaksi dapat dipakai untuk meninjau catatan tersimpan. Setiap kunci yang baru diterbitkan dapat membuat transaksi baru.
+
+| Integrasi Phase 08 | Kontrak yang tersedia |
+|---|---|
+| Tunai, transfer, DP dan pelunasan | Tabel `pembayaran` menyimpan entri positif dengan metode, tanggal WIB dan admin. Untuk tunai, kolom `uang_diterima` dan `kembalian` tersedia. Penulis ledger perlu memakai kunci eksklusif header transaksi sebelum menghitung saldo atau mengubah status agar edit, pemakaian dan completion membaca versi ledger yang konsisten. CHECK retail anonim Proses membatasi badge ke Belum Bayar atau Lunas. |
+| Pembatalan Proses dan retur | Header memiliki status, tanggal, alasan batal, dan nilai refund yang disepakati. `FifoService::returnToOrigin()` mengembalikan qty pada batch dan modal asal serta memperbarui saldo dan HPP dalam transaksi pemanggil. Operasi pembatalan perlu mengoordinasikan keputusan fisik retur dan perubahan header dalam satu commit. |
+| Refund sebagian dan penuh | Ledger menerima jenis `refund` sebagai baris terpisah. Kontrak saldo pembayaran memakai pembayaran dikurangi refund. Phase 08 perlu menguji batas refund terhadap kesepakatan dan dana aktual serta transisi status yang diizinkan. |
+| Idempotensi pembayaran dan refund | `PersistentIdempotencyService::execute()` menyediakan kunci terikat administrator dan operasi, fingerprint payload, replay lintas sesi dan tanda terima atomik. Callback pembayaran atau refund perlu mengambil kunci header dan mengembalikan ID transaksi beserta hasil aman. Nama operasi yang mendukung penutupan harus muat bersama awalan `ditutup.` di kolom 40 karakter. |
+| Nota thermal 58 mm | Detail baca-saja menyediakan nomor nota stabil, snapshot pelanggan, kendaraan, nama dan harga item, diskon, total, status, serta ledger. Phase 08 dapat membentuk nota dari data tersimpan dan memvalidasi lebar, pemenggalan teks, serta hasil cetak. |
+
+Keputusan yang memerlukan persetujuan sebelum implementasi terkait di Phase 08
+
+1. Kapan retail anonim Rp0 boleh diserahkan. Phase 07.4 mempertahankan Lunas otomatis dengan penyerahan tertunda.
+2. Siapa yang memilih alokasi asal saat pengembalian lintas batch dan bagaimana memilihnya di antarmuka. Kontrak FIFO saat ini menerima ID alokasi asal secara eksplisit.
+3. Bagaimana menangani koreksi tagihan setelah pembayaran, termasuk dampaknya pada DP, saldo, dan refund. Edit bebas saat ini terkunci setelah ada pembayaran atau alokasi.
+4. Bagaimana menampilkan pengurangan qty historis hingga nol sambil mempertahankan jejak alokasi. Detail yang menyimpan tagihan tetap mengikuti CHECK qty positif.
+5. Kapan refund sebagian atau penuh diizinkan dan penguncian serta status apa yang berlaku sebelum dan sesudah refund, termasuk saat pembatalan.
+6. Operasi pembayaran dan refund mana yang dapat diulang, cakupan tanda terima, dan bagaimana operator memulihkan hasil ketika kunci asal hilang.

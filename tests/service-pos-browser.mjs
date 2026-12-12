@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const listPath = '/transaksi';
@@ -10,7 +11,7 @@ const detailPath = (id) => '/transaksi/detail?id_transaksi=' + id;
 const editPath = (id) => '/transaksi/servis/edit?id_transaksi=' + id;
 const size = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const retail = process.argv.includes('--retail-pos');
-const evidence = new URL(retail ? '../storage/ui-testing/phase07-3/' : '../storage/ui-testing/phase07-2/', import.meta.url);
+const evidence = new URL('../storage/ui-testing/phase07-4/' + (retail ? 'retail/' : 'servis/'), import.meta.url);
 
 export async function servicePosTests({ base, php, root, tag, username, password }) {
     const fixture = (operation, ...args) => {
@@ -145,6 +146,14 @@ export async function servicePosTests({ base, php, root, tag, username, password
                     assert.equal(await records.count(), 10);
                     assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
                     assert.equal(await page.locator('[data-list-summary] .kpi').count(), 4);
+                    const filters = page.locator('#transaction-filters .filter-bar');
+                    assert.equal(await filters.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').length),
+                        width > 1100 ? 6 : width > 600 ? 3 : 2);
+                    const fields = filters.locator('input, select');
+                    assert.deepEqual(await fields.evaluateAll((nodes) => nodes.map((node) => {
+                        const { fontSize, minHeight, color } = getComputedStyle(node);
+                        return [fontSize, minHeight, color];
+                    })), Array(6).fill(['12px', '40px', theme === 'light' ? 'rgb(82, 82, 91)' : 'rgb(182, 182, 191)']));
                     await noOverflow(page, width);
                     if (width >= 1024) {
                         assert.deepEqual(await records.evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height))),
@@ -162,8 +171,16 @@ export async function servicePosTests({ base, php, root, tag, username, password
                     assert.equal(await trigger.evaluate((node) => node === document.activeElement), true);
                     const q = page.getByRole('searchbox');
                     if (width === 1440 && theme === 'light') {
+                        await page.route('**/transaksi/cari', async (route) => {
+                            await delay(400);
+                            await route.continue();
+                        }, { times: 1 });
                         await q.fill('POS-' + tag.slice(0, 12));
+                        const spinner = page.locator('#transaction-filters .live-filter-spinner');
+                        await spinner.waitFor();
+                        assert.equal(await results.getAttribute('aria-busy'), 'true');
                         await results.getByText('1–10 dari 12 transaksi').waitFor();
+                        await spinner.waitFor({ state: 'hidden' });
                         await page.getByRole('button', { name: 'Halaman berikutnya' }).click();
                         await results.getByText('11–12 dari 12 transaksi').waitFor();
                         await page.locator('#transaction-status').selectOption('batal');
@@ -273,11 +290,14 @@ export async function servicePosTests({ base, php, root, tag, username, password
             const before = fixture('pos-counts');
             let firstRequest;
             let savedId;
+            let note;
             await page.route('**/api/transaksi', async (route) => {
                 firstRequest = route.request();
                 const result = await route.fetch();
                 assert.equal(result.status(), 201);
-                savedId = (await result.json()).id_transaksi;
+                const receipt = await result.json();
+                savedId = receipt.id_transaksi;
+                note = receipt.hasil.no_nota;
                 await route.abort('connectionreset');
             }, { times: 1 });
             await savePos(page).evaluate((button) => { button.click(); button.click(); });
@@ -286,6 +306,15 @@ export async function servicePosTests({ base, php, root, tag, username, password
             assert.equal(fixture('pos-counts').pembayaran, before.pembayaran);
             assert.equal(fixture('stock', data.oil).stok, 7);
             assert.equal(await page.locator('[data-quantity]').count(), 2);
+            const freshTab = await context.newPage();
+            try {
+                await open(freshTab, '/transaksi');
+                await freshTab.getByRole('button', { name: 'Periksa Hasil' }).waitFor({ state: 'hidden' });
+                await freshTab.getByRole('searchbox').fill(note);
+                await freshTab.locator('[data-record]:visible').getByText(note, { exact: true }).waitFor();
+            } finally {
+                await freshTab.close();
+            }
             await page.reload();
             await page.getByText('Hasil operasi belum diketahui').waitFor();
             assert.equal(await page.locator('[data-quantity]').count(), 2);
@@ -296,7 +325,7 @@ export async function servicePosTests({ base, php, root, tag, username, password
             assert.equal(currentId(page), savedId);
             assert.equal((await read(page, savedId)).transaksi.total, '200000.00');
             assert.ok((await firstRequest.allHeaders())['idempotency-key']);
-            console.log('[PASS] Submit ganda, respons putus sesudah commit, reload, periksa hasil dan tidak ada mutasi stok atau pembayaran');
+            console.log('[PASS] Submit ganda, respons putus sesudah commit, tab baru hanya dapat mencari nota, reload dan Periksa Hasil di tab awal');
 
             await open(page, editPath(savedId));
             await page.locator('#pos-discount-type').selectOption('persen');
@@ -439,9 +468,17 @@ export async function servicePosTests({ base, php, root, tag, username, password
             await dialog.locator('[data-stock-loading]').waitFor({ state: 'hidden' });
             await dialog.locator('[data-detail-id]').fill('5');
             await dialog.getByRole('checkbox').check();
+            await page.route('**/api/transaksi/pemakaian', (route) => route.abort('timedout'), { times: 1 });
             await dialog.getByRole('button', { name: 'Simpan Pemakaian' }).click();
+            await page.getByRole('button', { name: 'Coba Lagi dengan Kunci Sama' }).waitFor();
+            await dialog.waitFor({ state: 'hidden' });
+            await page.reload();
+            await page.getByRole('button', { name: 'Periksa Hasil' }).click();
+            await page.getByText(/Server belum mencatat hasil/).waitFor();
+            await page.getByRole('button', { name: 'Coba Lagi dengan Kunci Sama' }).click();
             await dialog.getByText(/Jumlah keluar melebihi stok tersedia/).waitFor();
             assert.equal(await dialog.locator('[data-detail-id]').inputValue(), '5');
+            assert.equal(await dialog.getByRole('checkbox').isChecked(), false);
             assert.equal(fixture('stock', data.oil).stok, 4);
             await dialog.getByRole('button', { name: 'Tutup dialog' }).click();
             fixture('pay', sample.id_transaksi, '1.00');
@@ -449,7 +486,7 @@ export async function servicePosTests({ base, php, root, tag, username, password
             await page.getByText(/Edit terkunci karena sudah ada catatan pembayaran/).waitFor();
             const beta = await open(page, editPath(sample.id_transaksi));
             assert.equal(beta.status(), 409);
-            console.log('[PASS] Suku cadang saja, diskon 100%, jumlah rencana di atas stok, error stok utuh dan lock pembayaran');
+            console.log('[PASS] Setelah timeout dan reload, konflik stok membuka kembali dialog dengan jumlah semula; stok utuh dan pembayaran mengunci edit');
         });
     } finally {
         await browser.close();

@@ -22,12 +22,29 @@
 | 07.1 — Transaction Engine | Engine, migration 002, dan API internal tersedia. Uji service, HTTP, konkurensi, rollback dan regresi Phase 01–06.4 lulus. Siap ditinjau pengguna. |
 | 07.2 — POS Servis | Selesai diimplementasikan. Uji POS, engine, regresi browser, migrasi, smoke HTTP, dan audit baca-saja lulus. Siap ditinjau pengguna. |
 | 07.3 — POS Retail | Implementasi dan pengujian otomatis lulus. Siap ditinjau pengguna. |
+| 07.4 — Integrasi dan pengujian akhir transaksi | Selesai. Integrasi, audit, rollback, konkurensi, regresi dan Chrome kedua POS lulus. |
+| 07 — Transaction & POS | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna sebelum Phase 08. |
+
+## Perubahan Phase 07.4
+
+- Checkpoint awal `87fc485`. Satu fixture HTTP mengalir dari stok awal dan pembelian melalui pemakaian serta penyelesaian servis, perubahan harga, lalu penyerahan retail pada batch yang sama. Kedua transaksi selesai dengan status Belum Bayar. Total transaksi Rp460.000, HPP FIFO Rp280.000 dan persediaan akhir 2 unit senilai Rp120.000. Pembelian mencatat kas keluar Rp300.000. Fixture menghasilkan nol kas masuk, baris pembayaran, dan jadwal servis.
+- Audit lokal dijalankan baca-saja. Skema berisi 15 tabel bisnis dan satu tabel teknis, 130 atribut dan 24 FK. Database pengembangan belum memiliki transaksi pada saat audit. Persediaan 25 unit senilai Rp650.000 cocok dengan batch. Penyimpangan yang disengaja pada fixture terdeteksi dan di-rollback.
+- Perbaikan pemulihan stok menampilkan penolakan pada dialog yang sebelumnya tertutup karena respons terputus. Operator melihat kembali jumlah semula dan perlu mencentang konfirmasi untuk pengajuan baru. Browser menguji `Periksa Hasil`, reload, login ulang, retry dengan kunci sama dan pemeriksaan nota lewat tab baru saat kunci asal tidak tersedia.
+- Regresi Phase 01–07.3 lulus. Chrome memeriksa POS Servis dan Retail pada empat viewport dengan dua tema untuk masing-masing POS. Scanner fisik, perangkat fisik dan pembaca layar belum diuji.
+- Kontrak pembayaran, pembatalan, pengembalian, refund, dan nota 58 mm ditinjau untuk Phase 08. Keputusan yang menunggu persetujuan dicatat di [DECISIONS](DECISIONS.md#phase-074--audit-dan-kesiapan-phase-08). Angka rekonsiliasi berasal dari fixture uji. [Hasil dan batas pengujian](TESTING.md#phase-074--integrasi-dan-audit-transaksi)
+
+| Bagian | File baru | File diubah |
+|---|---|---|
+| Audit | `app/Repositories/TransactionAuditRepository.php`, `database/audit-transactions.php` | — |
+| Pemulihan UI | — | `public/assets/js/transactions.js` |
+| Uji | — | `tests/transaction-fixture.php`, `tests/transactions.mjs`, `tests/service-pos-browser.mjs` |
+| Dokumentasi | — | `README.md`, `docs/PROGRESS.md`, `docs/TESTING.md`, `docs/DECISIONS.md` |
 
 ## Perubahan Phase 07.3
 
 Checkpoint awal `5852f87`. Tombol Transaksi Baru pada daftar, hasil kosong dan navigasi bawah membuka pilihan Servis atau Retail. POS Retail menggunakan form, selector, keranjang, perhitungan uang, pemulihan operasi dan detail bersama POS Servis. Scanner HID dan input manual menggunakan kode SKU exact. Daftar serta detail retail menampilkan pelanggan opsional, snapshot harga, status pembayaran dan kuantitas yang diserahkan.
 
-Penyimpanan Proses mempertahankan persediaan. Konfirmasi penyerahan membukukan sisa barang, HPP FIFO dan penyelesaian secara atomik. Persiapan review 07.4 mencakup kontrak API, fixture dan bukti pengujian kedua jenis POS. Cakupan 07.4 menunggu arahan pengguna. Keputusan penyerahan anonim Rp0 dan integrasi pembayaran mengikuti Phase 08. [Panduan POS](../README.md#pos-retail-phase-073) · [Keputusan](DECISIONS.md#phase-073--pos-retail) · [Pengujian](TESTING.md#phase-073--pos-retail)
+Penyimpanan Proses mempertahankan persediaan. Konfirmasi penyerahan membukukan sisa barang, HPP FIFO dan penyelesaian secara atomik. Persiapan review 07.4 mencakup kontrak API, fixture dan bukti pengujian kedua jenis POS. Keputusan penyerahan anonim Rp0 dan integrasi pembayaran mengikuti Phase 08. [Panduan POS](../README.md#pos-retail-phase-073) · [Keputusan](DECISIONS.md#phase-073--pos-retail) · [Pengujian](TESTING.md#phase-073--pos-retail)
 
 | Bagian | File baru | File diubah |
 |---|---|---|

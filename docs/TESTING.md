@@ -980,6 +980,59 @@ Validasi HID memakai simulasi keyboard Enter dan input manual. Verifikasi scanne
 
 Bukti Chrome memakai data dummy di `storage/ui-testing/phase07-3/`. Log verifikasi akhir tersimpan di `storage/ui-testing/final07-3--retail-pos.log` dan `storage/ui-testing/final07-3--transactions.log`.
 
+## Phase 07.4 — Integrasi dan audit transaksi
+
+Verifikasi 12 Desember 2026 WIB pada Windows/Laragon, PHP 8.3.37 NTS, MySQL 8.0.30, Tailwind CSS 4.3.2 dan Chrome 158.0.8127.108. Checkpoint awal `87fc485`. Runner yang menulis data memakai profil `test` dan dijalankan bergantian agar pemeriksaan jumlah baris fixture akurat.
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Integrasi HTTP pada satu SKU | PASS. Stok awal 2 × Rp50.000 dan pembelian 5 × Rp60.000 membentuk dua batch. Servis dengan harga snapshot Rp80.000 menyimpan subtotal Rp290.000, diskon Rp10.000, dan total Rp280.000. Stok tetap 7 saat Proses. Setelah pemakaian dua unit, stok 5 dan HPP Rp100.000. Saat selesai, stok 4 senilai Rp240.000 dan HPP Rp160.000. Retail memakai harga baru Rp90.000 tanpa mengubah snapshot servis. Stok tetap 4 saat Proses dan menjadi 2 senilai Rp120.000 saat barang diserahkan. Retail tercatat Rp180.000 dengan HPP Rp120.000. |
+| Rekonsiliasi fixture | PASS. Kedua transaksi Selesai dan Belum Bayar, masing-masing memiliki nomor nota unik dan tanggal selesai. Jumlah transaksi selesai Rp460.000, HPP neto Rp280.000, dan selisih penjualan–HPP Rp180.000. Kas keluar pembelian Rp300.000, kas masuk Rp0, nol baris pembayaran dan nol jadwal servis. Audit fixture yang sengaja dibuat tidak konsisten menemukan selisih pada snapshot, tagihan, status pembayaran, qty penyelesaian, dan HPP. Rollback memulihkan seluruh penghitung. |
+| Engine dan pembatasan retail | PASS. Dua puluh sembilan kelompok service dan 13 kelompok HTTP. Retail menolak jasa dan kendaraan. Retail anonim Proses bernilai positif memerlukan pelunasan aktual. Badge Lunas tanpa ledger atau dengan pembayaran sebagian gagal. Payload yang memalsukan pembayaran atau pelanggan dan pengiriman ulang di sesi kedua gagal pada pemakaian maupun completion. Pembayaran penuh fixture memungkinkan penyerahan. Retail anonim Rp0 tetap Lunas tanpa baris pembayaran, dengan penyerahan tertunda. Snapshot identitas dan harga, diskon, tanggal selesai, serta edit terkunci teruji. |
+| Idempotensi dan konkurensi | PASS. Replay lintas sesi/proses, konflik payload dan versi, hasil commit setelah soket terputus, edit dan completion paralel, serta perebutan stok servis/retail/pengeluaran manual. Pemakaian paralel dengan kunci sama membukukan satu mutasi. Rollback pada SKU kedua mempertahankan saldo/ledger SKU pertama serta kunci belum terpakai. InnoDB deadlock dan lock timeout teruji. Jumlah baris semua tabel uji kembali ke kondisi awal fixture. |
+| Chrome POS Servis dan Retail | PASS untuk masing-masing 8 kombinasi. Viewport 1440×1024, 1366×768, 768×1024 dan 390×844 dalam tema terang dan gelap. Cakupan daftar, pilihan jenis, dua POS, edit, detail, barcode, pemakaian dan penyerahan, penyelesaian, selector keyboard, filter 12 px, kotak 40 px, warna teks, dropdown, spinner, dan navigasi bawah. |
+| Pemulihan browser | PASS. Respons putus setelah commit, `Periksa Hasil`, reload, login ulang, retry dengan kunci sama, dan penolakan stok setelah timeout. Setelah perbaikan, dialog menampilkan kesalahan dengan kuantitas semula dan meminta konfirmasi baru. Tab baru dapat menemukan nota tersimpan melalui daftar, dengan pemulihan kunci tersedia dari penyimpanan tab asal. |
+| Regresi Phase 01–06.4 | PASS untuk autentikasi/CSRF, pelanggan, kendaraan, suku cadang, jasa servis, persediaan/FIFO, harga, dan integrasi persediaan dalam delapan runner HTTP/Chrome. |
+| Desain dan lint | PASS untuk showcase, kontras, spinner, alignment shell dan fokus. PHP lint 165/165, `npm.cmd run check:js`, sintaks runner JS 22/22, dan build Tailwind lulus. |
+| Fondasi dan skema | Environment 9/9, migrasi DDL 5/5, dan uji database 49/49. `migrate.php --verify` lulus pada skema lokal dan test. Metadata lokal mengonfirmasi 16 tabel, 130 atribut dan 24 FK. |
+| Smoke Laragon | Dua belas URL memberi hasil yang diharapkan. Root dan halaman internal tanpa sesi memberi 302, login/aset/showcase 200, API daftar/detail 401. Seluruh 36 permintaan berkas privat mendapat 403 atau 404 di vhost dan prefiks proyek pada `localhost` HTTP port 80/443. |
+| Audit pengembangan baca-saja | `audit-transactions.php` keluar dengan kode 0. Nol transaksi, detail, baris pembayaran dan jadwal. Persediaan berisi 2 SKU, 25 unit, dan nilai Rp650.000. Seluruh penghitung selisih transaksi dan inventori bernilai nol. Audit nomor polisi dry-run menunjukkan satu format lama tanpa konflik atau format invalid. |
+| Audit skema uji setelah regresi | `APP_ENV=test` dengan `audit-transactions.php` keluar dengan kode 0. Nol transaksi, detail, pembayaran, jadwal, SKU dan selisih setelah pembersihan fixture. |
+
+### Menjalankan ulang
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+& $tmsPhp tests/environment.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/migrations.php
+& $tmsPhp tests/database.php
+node tests/authentication.mjs --transactions
+node tests/authentication.mjs --service-pos --browser
+node tests/authentication.mjs --retail-pos --browser
+node tests/authentication.mjs --browser
+foreach ($tmsSuite in @('customers', 'vehicles', 'spareparts', 'service-items', 'inventory', 'prices', 'inventory-integration')) {
+    node tests/authentication.mjs "--$tmsSuite" --browser
+}
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-license-plates.php --dry-run
+Remove-Item Env:APP_ENV
+
+rg --files app config database public routes tests -g '*.php' | ForEach-Object { & $tmsPhp -l $_ }
+rg --files tests -g '*.mjs' | ForEach-Object { node --check $_ }
+npm.cmd run check:js
+npm.cmd run build
+```
+
+Uji showcase, kontras, spinner dan alignment menjalankan `node storage/ui-testing/phase03.mjs` dan skrip `contrast.mjs`, `spinner.mjs` serta `shell-alignment.mjs` dalam direktori yang sama. Uji fokus memakai `node tests/field-focus-browser.mjs --standalone`. Smoke `curl.exe --noproxy '*' -I` memakai vhost Laragon serta jalur berprefiks proyek pada `localhost` port 80 dan 443. Cara menjalankan smoke tersedia di [README](../README.md#documentroot-dan-perlindungan-localhost).
+
+### Batas verifikasi
+
+Audit basis data lokal mengembalikan jumlah dan selisih agregat. Audit historis pada hasil nyata menunggu sampai tersedia transaksi lokal untuk diperiksa. Penjagaan snapshot, edit terkunci dan integritas ledger dibuktikan lewat fixture. Matriks Chrome memakai viewport emulasi dan scanner HID berupa input keyboard dengan Enter. Scanner fisik, perangkat fisik, dan pembaca layar belum diuji. Bukti dummy terdiri dari 41 tangkapan layar servis dan 17 tangkapan layar retail di `storage/ui-testing/phase07-4/`. Keputusan pembayaran, pembatalan, refund, dan nota untuk tahap berikutnya tercatat di [DECISIONS](DECISIONS.md#phase-074--audit-dan-kesiapan-phase-08).
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.
