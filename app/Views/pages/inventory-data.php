@@ -15,12 +15,12 @@ $noun = $batches ? 'batch' : 'mutasi';
     <h2 id="inventory-summary-title">Ringkasan Stok</h2>
     <div class="kpi-grid kpi-grid--four sparepart-kpis">
         <?php foreach ([
-            ['Total SKU', $number((int) $summary['skus']), 'SKU', 'package', 'brand', 'Seluruh SKU terdaftar'],
-            ['Total Unit Persediaan', $number((int) $summary['units']), 'unit', 'warehouse', 'brand', 'Jumlah unit tersisa di semua batch'],
-            ['Nilai Persediaan', $money($summary['inventory_value']), null, 'wallet', 'neutral', 'Sisa unit × modal per batch, termasuk SKU nonaktif'],
-            ['SKU Menipis atau Habis', $number((int) $summary['low']), 'SKU', 'triangle-alert', 'warning', 'SKU aktif dengan saldo 0–5 unit'],
-        ] as [$label, $value, $unit, $icon, $tone, $caption]): ?>
-            <?php View::render('components/kpi', compact('label', 'value', 'unit', 'icon', 'tone', 'caption')); ?>
+            ['Total SKU', $number((int) $summary['skus']), 'package', 'brand', 'Seluruh SKU terdaftar'],
+            ['Total Unit Persediaan', $number((int) $summary['units']), 'warehouse', 'brand', 'Jumlah unit tersisa di semua batch'],
+            ['Nilai Persediaan', $money($summary['inventory_value']), 'wallet', 'neutral', 'Sisa unit × modal per batch, termasuk SKU nonaktif'],
+            ['SKU Menipis atau Habis', $number((int) $summary['low']), 'triangle-alert', 'warning', 'SKU aktif dengan saldo 0–5 unit'],
+        ] as [$label, $value, $icon, $tone, $caption]): ?>
+            <?php View::render('components/kpi', compact('label', 'value', 'icon', 'tone', 'caption')); ?>
         <?php endforeach; ?>
     </div>
     <?php if ((int) $summary['mismatches'] > 0): ?>

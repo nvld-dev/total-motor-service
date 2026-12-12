@@ -12,7 +12,7 @@ $format = static fn (int $number): string => number_format($number, 0, ',', '.')
         ['Kendaraan Nonaktif', 'inactive', 'car-front', 'neutral', 'Kendaraan berstatus nonaktif'],
     ] as [$label, $key, $icon, $tone, $caption]): ?>
         <?php View::render('components/kpi', compact('label', 'icon', 'tone', 'caption') + [
-            'value' => $format((int) $summary[$key]), 'unit' => 'kendaraan',
+            'value' => $format((int) $summary[$key]),
         ]); ?>
     <?php endforeach; ?>
 </section>

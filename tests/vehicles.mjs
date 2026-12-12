@@ -211,7 +211,7 @@ export async function vehicleTests({ base, client, login, server, php, root, tag
         await expect(send(status(id), 'PATCH', { active: false, version: current.version }), 200);
         const inactiveListing = await list({ status: 'nonaktif' });
         for (const [label, value] of [['Total Kendaraan', 3], ['Kendaraan Aktif', 2], ['Kendaraan Nonaktif', 1]]) {
-            assert.match(inactiveListing, new RegExp(label + '</h3>[\\s\\S]*?<p class="kpi-value">' + value + '</p>'));
+            assert.match(inactiveListing, new RegExp(label + '</span></h3>[\\s\\S]*?<p class="kpi-value">' + value + '</p>'));
         }
         assert.match(inactiveListing, /1–1 dari 1 kendaraan/);
         assert.deepEqual(fixture('snapshot', id).schedules, history.schedules);

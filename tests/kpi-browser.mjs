@@ -3,20 +3,19 @@ import { spawnSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const inventoryUnits = ['SKU', 'unit', null, 'SKU'];
 const routes = [
-    ['/pelanggan', ['pelanggan', 'pelanggan', 'pelanggan'], 3, 1],
-    ['/kendaraan', ['kendaraan', 'kendaraan', 'kendaraan'], 3, 1],
-    ['/suku-cadang', ['SKU', 'SKU', 'SKU', 'SKU'], 4, 2],
-    ['/jasa-servis', ['jenis jasa', 'jenis jasa', 'jenis jasa'], 3, 1],
-    ['/persediaan', inventoryUnits, 4, 2],
-    ['/persediaan?tab=batch', inventoryUnits, 4, 2],
-    ['/pengelolaan-harga', ['SKU', 'SKU', 'SKU', 'perubahan'], 3, 1],
-    ['/transaksi', ['transaksi', 'transaksi', 'transaksi', 'transaksi'], 2, 2],
-    ['/riwayat-servis', ['servis', 'servis', 'kendaraan'], 3, 1],
-    ['/dev/ui', ['transaksi', 'servis', null], 3, 1],
+    ['/pelanggan', 3, 3, 1],
+    ['/kendaraan', 3, 3, 1],
+    ['/suku-cadang', 4, 4, 2],
+    ['/jasa-servis', 3, 3, 1],
+    ['/persediaan', 4, 4, 2],
+    ['/persediaan?tab=batch', 4, 4, 2],
+    ['/pengelolaan-harga', 4, 3, 1],
+    ['/transaksi', 4, 2, 2],
+    ['/riwayat-servis', 3, 3, 1],
+    ['/dev/ui', 3, 3, 1],
 ];
-const screenshots = new URL('../storage/ui-testing/kpi-compact/', import.meta.url);
+const screenshots = new URL('../storage/ui-testing/kpi-clean-compact/', import.meta.url);
 
 export async function kpiBrowserTests({ base, client, login, server, php, root, tag, username, password }) {
     const agent = client(base);
@@ -80,11 +79,20 @@ async function runMatrix({ base, showcase, username, password }) {
                     await page.locator('#password').fill(password);
                     await Promise.all([page.waitForURL('**/dashboard'), page.getByRole('button', { name: 'Masuk', exact: true }).click()]);
                     assert.equal(await page.locator('.kpi-grid').count(), 0);
-                    for (const [route, units, tablet, mobile] of routes) {
-                        const columns = width >= 1024 ? units.length : width === 768 ? tablet : mobile;
+                    for (const [route, count, tablet, mobile] of routes) {
+                        const columns = width >= 1024 ? count : width === 768 ? tablet : mobile;
                         const response = await page.goto((route === '/dev/ui' ? showcase : base) + route);
                         assert.equal(response.status(), 200, route);
-                        const sizes = await inspect(page, { route, columns, theme, width, units });
+                        const sizes = await inspect(page, { route, columns, theme, width, count, sidebar: 'expanded' });
+                        await checkTooltip(page, width);
+                        if (width >= 1024) {
+                            const toggle = page.locator('#sidebar-toggle');
+                            await toggle.click();
+                            await page.waitForFunction(() => document.documentElement.dataset.sidebar === 'collapsed');
+                            await inspect(page, { route, columns, theme, width, count, sidebar: 'collapsed' });
+                            await toggle.click();
+                            await page.waitForFunction(() => document.documentElement.dataset.sidebar === 'expanded');
+                        }
                         const name = route.slice(1).replace('?tab=', '-') + '-' + width + '-' + theme;
                         await page.locator('.kpi-grid').screenshot({ path: fileURLToPath(new URL(name + '.png', screenshots)) });
                         console.log('[PASS] ' + route + ' ' + width + '×' + height + ' ' + theme + ' ' + columns + ' kolom, tinggi ' + sizes + ' px');
@@ -99,7 +107,7 @@ async function runMatrix({ base, showcase, username, password }) {
     }
 }
 
-async function inspect(page, { route, columns, theme, width, units }) {
+async function inspect(page, { route, columns, theme, width, count, sidebar }) {
     const layout = await page.locator('.kpi-grid').evaluate(async (grid) => {
         await document.fonts.ready;
         const rect = (element) => element.getBoundingClientRect().toJSON();
@@ -110,15 +118,14 @@ async function inspect(page, { route, columns, theme, width, units }) {
         };
         const root = document.documentElement;
         const cards = [...grid.querySelectorAll('.kpi')].map((card) => {
-            const label = card.querySelector('h3');
+            const label = card.querySelector('h3 span:last-child');
             const value = card.querySelector('.kpi-value');
             const unit = card.querySelector('.kpi-unit');
             const icon = card.querySelector('.kpi-icon');
-            const caption = card.querySelector('.kpi-caption span:last-child');
+            const tooltip = card.querySelector('.kpi-tooltip');
             const indicator = card.querySelector('.kpi-indicator');
             return {
-                rect: rect(card), label: textRect(label), value: textRect(value), caption: textRect(caption),
-                valueTop: rect(value.parentElement).top, captionTop: rect(caption).top,
+                rect: rect(card), label: textRect(label), value: textRect(value), tooltip: tooltip.textContent, tooltipHidden: tooltip.hidden, caption: card.querySelector('.kpi-caption') !== null,
                 unit: unit?.textContent ?? null, amount: value.textContent, icon: rect(icon), svg: rect(icon.firstElementChild),
                 iconRef: icon.querySelector('use').getAttribute('href'),
                 iconFill: getComputedStyle(icon).backgroundColor, dot: rect(indicator),
@@ -133,23 +140,24 @@ async function inspect(page, { route, columns, theme, width, units }) {
     });
 
     assert.equal(layout.theme, theme);
-    assert.equal(layout.sidebar, 'expanded');
+    assert.equal(layout.sidebar, sidebar);
     assert.equal(layout.width, width, route + ' overflow halaman');
-    assert.deepEqual(layout.cards.map((card) => card.unit), units);
+    assert.equal(layout.cards.length, count);
+    assert.ok(layout.cards.every((card) => card.unit === null && !card.caption && card.tooltipHidden && card.tooltip.length > 0));
     const close = (first, second) => Math.abs(first - second) <= 1;
+    const tallestContent = layout.cards.some((card) => card.label.height > 30 || card.value.height > 36);
     const colors = { brand: 'rgb(234, 88, 12)', success: 'rgb(22, 163, 74)', warning: 'rgb(234, 179, 8)', danger: 'rgb(220, 38, 38)' };
     for (const [index, card] of layout.cards.entries()) {
         const row = layout.cards[index - index % columns];
         const previous = layout.cards[index - 1];
-        assert.ok(close(card.rect.top, row.rect.top) && close(card.rect.height, row.rect.height), route + ' tinggi dalam baris');
-        assert.ok(close(card.valueTop, row.valueTop) && close(card.captionTop, row.captionTop),
-            route + ' alignment antarkartu ' + JSON.stringify([card.valueTop, row.valueTop, card.captionTop, row.captionTop]));
+        assert.ok(close(card.rect.top, row.rect.top) && close(card.rect.height, layout.cards[0].rect.height), route + ' tinggi dalam kelompok');
         assert.ok(close(card.rect.width, row.rect.width));
         if (index % columns !== 0) assert.ok(close(card.rect.left - previous.rect.right, 16), route + ' gap kolom');
         else if (previous) assert.ok(close(card.rect.top - previous.rect.bottom, 16), route + ' gap baris');
-        assert.ok(card.rect.height >= 110, route + ' tinggi ' + card.rect.height);
-        assert.ok(card.label.right <= card.icon.left);
-        for (const box of [card.label, card.value, card.caption, card.icon, card.dot]) {
+        assert.ok(card.rect.height >= 80 && (card.rect.height <= 90 || tallestContent), route + ' tinggi ' + card.rect.height);
+        assert.ok(card.label.right <= card.icon.left && close(card.label.left - card.dot.right, 7)
+            && Math.abs(card.label.top - card.dot.top) <= 6);
+        for (const box of [card.label, card.value, card.icon, card.dot]) {
             assert.ok(box.left >= card.rect.left && box.right <= card.rect.right && box.bottom <= card.rect.bottom, route + ' konten di luar kartu');
         }
         assert.deepEqual([card.icon.width, card.icon.height, card.svg.width, card.svg.height, card.dot.width, card.dot.height], [30, 30, 16, 16, 6, 6]);
@@ -170,4 +178,27 @@ async function inspect(page, { route, columns, theme, width, units }) {
         if (width >= 1024) assert.ok(layout.cards[2].value.height < 40, 'Nominal Rupiah panjang tetap satu baris di desktop');
     }
     return [...new Set(layout.cards.map((card) => Math.round(card.rect.height)))].join('/');
+}
+
+async function checkTooltip(page, width) {
+    const trigger = page.locator('button.kpi-icon').first();
+    const info = page.locator('[data-kpi-info]').first();
+    const tooltip = info.locator('.kpi-tooltip');
+    assert.equal(await trigger.getAttribute('aria-describedby'), await tooltip.getAttribute('id'));
+    if (width >= 1024) {
+        await trigger.hover();
+        await tooltip.waitFor();
+        await page.mouse.move(0, 0);
+        await tooltip.waitFor({ state: 'hidden' });
+        await trigger.focus();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Shift+Tab');
+        await tooltip.waitFor();
+        await page.keyboard.press('Escape');
+    } else {
+        await trigger.tap();
+        await tooltip.waitFor();
+        await trigger.tap();
+    }
+    await tooltip.waitFor({ state: 'hidden' });
 }

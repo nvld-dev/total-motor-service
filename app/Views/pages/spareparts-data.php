@@ -18,7 +18,7 @@ foreach ($categories as $name) {
         ['Stok Habis', 'habis', 'circle-alert', 'danger', 'SKU aktif · 0 unit'],
     ] as [$label, $key, $icon, $tone, $caption]): ?>
         <?php View::render('components/kpi', compact('label', 'icon', 'tone', 'caption') + [
-            'value' => $format((int) $summary[$key]), 'unit' => 'SKU',
+            'value' => $format((int) $summary[$key]),
         ]); ?>
     <?php endforeach; ?>
 </section>

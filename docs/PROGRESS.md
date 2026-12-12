@@ -40,6 +40,11 @@
 - Pengujian terarah lulus pada skema uji, termasuk delapan kombinasi viewport/tema. Audit baca-saja pada pengembangan mencatat dua transaksi servis dan nol jadwal, dengan nol selisih. [Bukti pengujian](TESTING.md#phase-092--penjadwalan-servis)
 - Kontrak baca Phase 10 memeriksa tanggal, kecocokan pemilik, status aktif dan nomor WhatsApp sah. Skema pada migration 001–004 berisi 16 tabel, 130 atribut, 24 FK dan 24 CHECK. Register technical debt Phase 08 tetap berlaku. Kelanjutan pekerjaan menunggu review pengguna. [Uji dan audit](TESTING.md#phase-092--penjadwalan-servis) · [Register Phase 08](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
 
+## Penyempurnaan KPI Card Modern Industrial Pro — Clean Compact
+
+- Dari checkpoint `1c3426e`, komponen KPI bersama menempatkan titik semantik di samping judul, menampilkan angka utama, dan menggunakan ikon Lucide sebagai pemicu tooltip informasi. Semua pemanggil memakai tampilan baru dengan definisi metrik yang sama. [Standar desain](DESIGN.md#kpi-card--modern-industrial-pro--clean-compact)
+- Cakupan meliputi Pelanggan, Kendaraan, Suku Cadang, Jasa Servis, Mutasi Stok dan Batch Persediaan, Pengelolaan Harga, Transaksi, Riwayat Servis, dan `/dev/ui`. Penyempurnaan ini merupakan checkpoint UI setelah Phase 09.2. [Hasil pengujian](TESTING.md#kpi-card-modern-industrial-pro--clean-compact)
+
 ## Redesign KPI Card Modern Industrial Pro Compact
 
 - Dari checkpoint `6b2ac9e`, terapkan komponen KPI bersama pada Pelanggan, Kendaraan, Suku Cadang, Jasa Servis, Persediaan (Mutasi Stok dan Batch Persediaan), Pengelolaan Harga, Transaksi, Riwayat Servis, dan contoh komponen `/dev/ui`.

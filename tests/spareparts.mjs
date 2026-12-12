@@ -9,7 +9,7 @@ const record = (id) => `${path}/rekaman?id=${id}`;
 const status = (id) => `${path}/status?id=${id}`;
 const key = () => randomBytes(16).toString('hex');
 const pass = (message) => console.log('[PASS] ' + message);
-const total = (html, label, value) => assert.match(html, new RegExp(`${label}</h3>[\\s\\S]*?<p class="kpi-value">${value}</p>`));
+const total = (html, label, value) => assert.match(html, new RegExp(`${label}</span></h3>[\\s\\S]*?<p class="kpi-value">${value}</p>`));
 
 export async function sparepartTests({ base, client, login, server, php, root, tag, username, password }) {
     const prefix = 'SP-' + tag.toUpperCase() + '-';

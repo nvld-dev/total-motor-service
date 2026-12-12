@@ -1335,3 +1335,18 @@ $env:APP_ENV = 'local'
 Pada putaran browser awal, satu permintaan menerima 500 saat dua file PHP terkait diperbarui. Putaran dengan versi file yang konsisten lulus. Review visual menemukan pesan validasi yang masih tampil setelah input dikoreksi. Perbaikan diuji pada matriks final.
 
 Review perangkat fisik dan pembaca layar masih terbuka. Langkah review tersedia di README. [Panduan review manual](../README.md#penjadwalan-servis-phase-092) · [Register keterbatasan](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
+
+## KPI Card Modern Industrial Pro — Clean Compact
+
+Verifikasi 12 Desember 2026 (WIB) dimulai dari checkpoint `1c3426e`. Chrome headless 158.0.8127.108 menjalankan 80 kombinasi pada 10 tampilan, empat viewport, dan dua tema. Empat puluh pemeriksaan desktop tambahan mencakup sidebar ringkas.
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Desktop 1440 × 1024 dan 1366 × 768 | PASS. Kartu standar 89 px dan seluruh kelompok tetap satu baris dengan sidebar terbuka maupun ringkas. |
+| Tablet 768 × 1024 dan ponsel 390 × 844 | PASS. Grid modul bertahan. Tinggi standar 89 px, Persediaan dan Batch 93 px dengan nominal uji, serta Harga 102 px pada tablet saat judul panjang membungkus. Tinggi seragam dalam masing-masing kelompok. |
+| Tampilan dan nominal | PASS. Titik 6 px sejajar dengan judul dan berjarak 7 px. Ikon 16 px di kotak netral 30 × 30 px. Deskripsi dan satuan redundan hilang dari kartu. Fixture Rp19.999.999.999.998 tetap utuh dan satu baris pada desktop. |
+| Tooltip | PASS. Hover dan fokus keyboard membuka penjelasan, Escape menutupnya, dan ketuk membuka atau menutupnya pada viewport sentuh emulasi. Tooltip terhubung melalui `aria-describedby`. |
+| Build dan lint | PASS. `npm.cmd run build`, `npm.cmd run check:js`, lint runner JavaScript, dan PHP 8.3.37 `-l` pada 10 view yang berubah. |
+| Regresi nilai dan definisi | PASS. Varian `tests/authentication.mjs` untuk `--customers`, `--vehicles`, `--spareparts`, `--service-items`, `--inventory`, `--prices`, `--transactions`, dan `--service-history` lulus. Dua pemeriksaan HTML Kendaraan dan Suku Cadang awalnya mencocokkan struktur judul lama. Keduanya lulus setelah assertion disesuaikan, dengan angka harapan yang sama. |
+
+Perintah matriks adalah `node tests/authentication.mjs --kpi`. Bukti visual dummy tersimpan di `storage/ui-testing/kpi-clean-compact/`. Interaksi sentuh diuji melalui emulasi Chrome. Perangkat fisik dan pembaca layar belum diuji.

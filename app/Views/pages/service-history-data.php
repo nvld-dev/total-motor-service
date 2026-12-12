@@ -9,11 +9,11 @@ $vehicleId = $filter['id_kendaraan'] ?? '';
 ?>
 <section class="kpi-grid" aria-label="Ringkasan riwayat servis" data-list-summary>
     <?php foreach ([
-        ['Total Servis Selesai', 'selesai', 'servis', 'circle-check', 'success', 'Semua periode'],
-        ['Servis Bulan Ini', 'bulan_ini', 'servis', 'clock', 'brand', 'Bulan berjalan (WIB)'],
-        ['Jumlah Kendaraan Pernah Diservis', 'kendaraan', 'kendaraan', 'car-front', 'neutral', 'Kendaraan unik, semua periode'],
-    ] as [$label, $key, $unit, $icon, $tone, $caption]): ?>
-        <?php View::render('components/kpi', compact('label', 'unit', 'icon', 'tone', 'caption') + [
+        ['Total Servis Selesai', 'selesai', 'circle-check', 'success', 'Semua periode'],
+        ['Servis Bulan Ini', 'bulan_ini', 'clock', 'brand', 'Bulan berjalan (WIB)'],
+        ['Jumlah Kendaraan Pernah Diservis', 'kendaraan', 'car-front', 'neutral', 'Kendaraan unik, semua periode'],
+    ] as [$label, $key, $icon, $tone, $caption]): ?>
+        <?php View::render('components/kpi', compact('label', 'icon', 'tone', 'caption') + [
             'value' => $format((int) $summary[$key]),
         ]); ?>
     <?php endforeach; ?>

@@ -36,12 +36,12 @@ if ($history) {
 <?php else: ?>
     <section class="kpi-grid kpi-grid--four price-kpis" aria-label="Ringkasan harga" data-list-summary>
         <?php foreach ([
-            ['Total Suku Cadang Aktif', 'aktif', 'SKU', 'package', 'brand', 'SKU berstatus aktif'],
-            ['SKU dengan Harga Beli Tersedia', 'tersedia', 'SKU', 'circle-check', 'success', 'Memiliki penerimaan stok'],
-            ['SKU dengan Harga Jual di Bawah Harga Beli Terbaru', 'di_bawah', 'SKU', 'triangle-alert', 'warning', 'SKU dengan harga beli tersedia'],
-            ['Perubahan Harga Bulan Ini', 'bulan_ini', 'perubahan', 'history', 'neutral', 'Riwayat beli dan jual · WIB'],
-        ] as [$label, $key, $unit, $icon, $tone, $caption]): ?>
-            <?php View::render('components/kpi', compact('label', 'unit', 'icon', 'tone', 'caption') + [
+            ['Total Suku Cadang Aktif', 'aktif', 'package', 'brand', 'SKU berstatus aktif'],
+            ['SKU dengan Harga Beli Tersedia', 'tersedia', 'circle-check', 'success', 'Memiliki penerimaan stok'],
+            ['SKU dengan Harga Jual di Bawah Harga Beli Terbaru', 'di_bawah', 'triangle-alert', 'warning', 'SKU dengan harga beli tersedia'],
+            ['Perubahan Harga Bulan Ini', 'bulan_ini', 'history', 'neutral', 'Riwayat beli dan jual · WIB'],
+        ] as [$label, $key, $icon, $tone, $caption]): ?>
+            <?php View::render('components/kpi', compact('label', 'icon', 'tone', 'caption') + [
                 'value' => $number((int) $summary[$key]),
             ]); ?>
         <?php endforeach; ?>

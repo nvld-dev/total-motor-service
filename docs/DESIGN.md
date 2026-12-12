@@ -89,26 +89,22 @@ Mobile: bottom navigation Beranda, Transaksi, tombol + Transaksi Baru, Pengingat
 - Modal (add/edit/detail/confirmation), overlay, toast, inline validation, alert, skeleton, empty state, error/retry state.
 - Figma Auto Layout, reusable components/instances, variants dan semantic variables untuk theme sejauh akses mendukung. Jangan menduplikasi semua halaman hanya untuk mengganti warna bila dapat memakai modes.
 
-### KPI Card — Modern Industrial Pro Compact
+<a id="kpi-card--modern-industrial-pro-compact"></a>
 
-Gunakan standar ini untuk KPI dan kartu ringkasan metrik pada seluruh phase. Setiap kartu menampilkan label di kiri atas dan ikon Lucide monokrom di kanan atas. Tempatkan nilai dan satuan sejajar di bawahnya, lalu deskripsi dengan indikator titik. Deskripsi menyebut periode, cakupan, atau kriteria yang dipakai oleh metrik.
+### KPI Card — Modern Industrial Pro — Clean Compact
+
+Gunakan `app/Views/components/kpi.php` untuk seluruh metrik, termasuk Pengingat Servis, Pengeluaran, Laporan Keuangan, dan Dashboard saat dikembangkan. Letakkan indikator semantik di kiri judul, ikon monokrom di kanan atas, dan nilai utama di bawah judul.
 
 | Elemen | Spesifikasi |
 |---|---|
-| Kartu | Target tinggi 110–120 px untuk konten standar, padding 12–16 px, radius 12 px, border 1 px |
-| Label | Poppins 11 px, bobot 500, uppercase, token `--muted` |
-| Nilai | Poppins 28 px, bobot 500, angka tabular, token `--text`. Nilai panjang dapat mengecil hingga 16 px dan membungkus sesuai lebar kartu |
-| Satuan dan deskripsi | Poppins 11 px, token `--muted` |
-| Ikon | Lucide 16 px, token `--muted`, kotak transparan 30 × 30 px dengan border `--border` dan radius 8 px |
-| Indikator | Titik 6 × 6 px. `brand` oranye untuk KPI utama, `warning` kuning untuk proses/peringatan, `success` hijau untuk selesai/kondisi positif, `danger` merah untuk batal/kondisi negatif, dan `neutral` abu-abu untuk informasi umum |
-| Tema | Gunakan `--surface`, `--border`, dan `--text`. Light memakai #FFFFFF, #E4E4E7, #18181B. Dark memakai #18181B, #3F3F46, #FAFAFA |
-| Grid | Gap 16 px dan lebar seimbang. Pertahankan semua KPI satu baris pada 1440 px dan 1366 px dengan sidebar terbuka. Pertahankan grid responsif modul pada tablet dan ponsel |
+| Kartu | Target 80–90 px untuk konten standar, padding 12–16 px, radius 12 px dan border netral. Tinggi mengikuti konten terpanjang dalam kelompok. |
+| Judul | Poppins 11 px, bobot 500, uppercase, dengan token `--muted`. Judul panjang dapat membungkus sebelum ikon. |
+| Indikator | Titik 6 px sejajar dengan baris pertama judul, berjarak 7 px. Gunakan warna semantik `brand`, `success`, `warning`, `danger`, atau netral. |
+| Nilai | Poppins 28 px, bobot 500, angka tabular, dengan token `--text`. Nilai panjang dapat mengecil hingga 16 px dan membungkus agar tetap terbaca. Sertakan Rp atau simbol persen pada nilai yang relevan. |
+| Ikon dan tooltip | Lucide 16 px, kotak 30 × 30 px transparan dengan border netral dan radius 8 px. Kotak ikon menampilkan tooltip saat diarahkan, difokuskan lewat keyboard, atau diketuk. Escape menutup tooltip. |
+| Tema dan grid | Gunakan token `--surface`, `--border`, dan `--text` serta gap 16 px. Pertahankan satu baris pada desktop 1440 dan 1366 px saat sidebar terbuka atau ringkas. Ikuti jumlah kolom modul pada tablet dan ponsel. |
 
-Render kartu melalui `View::render('components/kpi', ...)` sebagai anak langsung `.kpi-grid`. Gunakan `.kpi-grid--four` untuk empat metrik pada desktop. Tinggi dan posisi baris nilai serta deskripsi mengikuti konten terpanjang pada baris yang sama. Kartu dengan label atau deskripsi panjang dapat melebihi target tinggi agar teks tetap utuh.
-
-Kirim `label`, `value` yang sudah diformat, `icon` (nama ikon Lucide), `caption` (deskripsi), dan `tone`. `unit` opsional dan mengikuti yang dihitung, seperti pelanggan, kendaraan, SKU, atau transaksi. Nilai Rupiah dan persentase memakai format nilai lengkap dan mengosongkan `unit`. Contoh kartu Transaksi memakai `label` Total Hari Ini, `value` 2, `unit` transaksi, `icon` receipt-text, `caption` Tanggal transaksi hari ini (WIB), dan `tone` brand. `tone` yang kosong atau `info` memakai indikator netral.
-
-Gunakan warna semantik hanya pada titik indikator. Gunakan permukaan datar dan hindari gradien, watermark, glow, bayangan dekoratif, serta latar berwarna pada kotak ikon.
+Kirim `label`, `value` yang sudah diformat, `icon`, `tone`, dan `caption` jika definisi, periode, rumus, ambang stok, cakupan status, atau ketentuan harga perlu dijelaskan. `caption` ditampilkan dalam tooltip. Gunakan `unit` hanya jika judul dan format nilai belum menjelaskan satuannya.
 
 ### Status
 

@@ -72,3 +72,50 @@ if (sidebar) {
 }
 
 initShowcase(showToast);
+
+function setKpiTooltip(info, open) {
+    info.querySelector('button').setAttribute('aria-expanded', String(open));
+    info.querySelector('.kpi-tooltip').hidden = !open;
+    if (!open) delete info.dataset.pinned;
+}
+
+document.addEventListener('pointerover', (event) => {
+    const info = event.target.closest('[data-kpi-info]');
+    if (event.pointerType === 'mouse' && info && !info.contains(event.relatedTarget)) setKpiTooltip(info, true);
+});
+
+document.addEventListener('pointerout', (event) => {
+    const info = event.target.closest('[data-kpi-info]');
+    if (info && !info.contains(event.relatedTarget) && !info.dataset.pinned
+        && !info.querySelector(':focus-visible')) setKpiTooltip(info, false);
+});
+
+document.addEventListener('focusin', (event) => {
+    const info = event.target.closest('[data-kpi-info]');
+    if (info && event.target.matches(':focus-visible')) setKpiTooltip(info, true);
+});
+
+document.addEventListener('focusout', (event) => {
+    const info = event.target.closest('[data-kpi-info]');
+    if (info) setKpiTooltip(info, false);
+});
+
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('button.kpi-icon');
+    const info = event.target.closest('[data-kpi-info]');
+    for (const other of document.querySelectorAll('[data-kpi-info]:has(button[aria-expanded="true"])')) {
+        if (other !== info) setKpiTooltip(other, false);
+    }
+    if (button && info) {
+        const open = !info.dataset.pinned;
+        setKpiTooltip(info, open);
+        if (open) info.dataset.pinned = 'true';
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    for (const info of document.querySelectorAll('[data-kpi-info]:has(button[aria-expanded="true"])')) {
+        setKpiTooltip(info, false);
+    }
+});

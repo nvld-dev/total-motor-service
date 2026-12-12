@@ -16,7 +16,7 @@ $format = static fn (int $value): string => number_format($value, 0, ',', '.');
         ['Transaksi Batal', 'batal', 'circle-alert', 'danger', 'Semua tanggal transaksi'],
     ] as [$label, $key, $icon, $tone, $caption]): ?>
         <?php View::render('components/kpi', compact('label', 'icon', 'tone', 'caption') + [
-            'value' => $format((int) $ringkasan[$key]), 'unit' => 'transaksi',
+            'value' => $format((int) $ringkasan[$key]),
         ]); ?>
     <?php endforeach; ?>
 </section>
