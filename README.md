@@ -427,7 +427,13 @@ Preview tersedia untuk administrator di `/transaksi/nota?id_transaksi=ID`. Buka 
 
 `ReceiptController` memvalidasi ID melalui konvensi transaksi. `ReceiptService` membaca header, detail, administrator dan ringkasan ledger pada satu snapshot baca-saja. `public/assets/css/receipt.css` memakai media print untuk menampilkan lembar nota saja. Klik tombol memanggil dialog browser, sedangkan hasil cetak fisik dikonfirmasi oleh operator. Identitas yang tampil adalah Total Motor Service 2 dan Pekanbaru. Validasi alamat resmi, WhatsApp, hasil fisik printer 58 mm dan pemulihan backup database dijadwalkan sebelum deployment.
 
-Ulangi pengujian otomatis dengan `node tests/authentication.mjs --receipts` pada `total_motor_service_2_test`. Bukti dummy tersimpan di `storage/ui-testing/phase08-4/`. [Hasil pengujian Phase 08.4](docs/TESTING.md#phase-084--receipt-dan-thermal-printing)
+Ulangi pengujian otomatis dengan `node tests/authentication.mjs --receipts` pada `total_motor_service_2_test`. Bukti dummy terbaru tersimpan di `storage/ui-testing/phase08-5/`. [Hasil pengujian Phase 08.4](docs/TESTING.md#phase-084--receipt-dan-thermal-printing)
+
+### Integrasi pembayaran dan audit Phase 08.5
+
+Runner `--receipts` mencakup servis dengan DP, penyelesaian FIFO, pelunasan dan kembalian, serta pembatalan dengan retur ke batch asal dan dua realisasi refund. Runner `--payments` mencakup retail anonim Rp240.000 hingga penyerahan dan preview nota. Jalankan runner secara bergantian karena masing-masing memeriksa pembersihan fixture di skema uji.
+
+Untuk memeriksa data pengembangan, gunakan `database/audit-transactions.php` dengan `APP_ENV=local`. Perintah membuka snapshot MySQL baca-saja dan mengembalikan kode 1 bila ada selisih. Tinjau hasil secara manual. [Regresi dan verifikasi database](docs/TESTING.md#phase-085--integrasi-pembayaran-dan-pengujian-akhir) · [Kontrak Phase 09 dan Phase 11 serta keterbatasan](docs/DECISIONS.md#phase-085--integrasi-pembayaran-dan-pengujian-akhir)
 
 ## DocumentRoot dan perlindungan localhost
 

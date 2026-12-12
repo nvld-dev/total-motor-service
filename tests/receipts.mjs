@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const api = '/api/transaksi';
 const preview = (id) => '/transaksi/nota?id_transaksi=' + id;
 const detail = (id) => '/transaksi/detail?id_transaksi=' + id;
-const evidence = new URL('../storage/ui-testing/phase08-4/', import.meta.url);
+const evidence = new URL('../storage/ui-testing/phase08-5/', import.meta.url);
 
 export async function receiptTests({ base, client, login, php, root, tag, username, password }) {
     const fixture = (operation, ...args) => {
@@ -25,11 +25,11 @@ export async function receiptTests({ base, client, login, php, root, tag, userna
         const dashboard = await agent.request('/dashboard');
         const csrf = dashboard.body.match(/name="csrf-token" content="([a-f0-9]{64})"/)?.[1];
         assert.ok(csrf);
-        async function request(path, status, input, key) {
+        async function request(path, status, input, key, method = input === undefined ? 'GET' : 'POST') {
             const headers = { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf };
             if (key) headers['Idempotency-Key'] = key;
             const response = await agent.request(api + path, {
-                method: input === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(input),
+                method, headers, body: JSON.stringify(input),
             });
             assert.equal(response.status, status, response.body);
             return JSON.parse(response.body);
@@ -40,6 +40,7 @@ export async function receiptTests({ base, client, login, php, root, tag, userna
             return { id_transaksi: result.id_transaksi, ...result.hasil };
         }
         const record = (id) => request('/rekaman?tampilan=1&id_transaksi=' + id, 200);
+        const stock = (part) => fixture('stock', part);
         const mutate = async (id, operation, fields = {}) => write('/' + operation, operation, {
             id_transaksi: id, versi: (await record(id)).versi, konfirmasi: true, ...fields,
         }, 200);
@@ -98,23 +99,54 @@ export async function receiptTests({ base, client, login, php, root, tag, userna
         assert.equal(head.status, 200);
         assert.equal(head.body, '');
 
-        const spareOnly = await finish(service([oil]));
-        const spare = await read(spareOnly, 'Suku cadang · 1 ×', 'OIL', 'Sisa tagihan</dt><dd>Rp80.000');
-        assert.doesNotMatch(spare, /Jasa ·|Rp50\.000/);
-
-        const mixed = await finish(service([labor(), oil], { tipe_diskon: 'nominal', nilai_diskon: 10000 }));
+        const mixed = await service([{ ...oil, qty: 3 }, labor()], { tipe_diskon: 'nominal', nilai_diskon: 10000 });
         const mixedId = mixed.id_transaksi;
-        await read(mixed, 'Ganti Oli', 'OIL', 'Diskon</dt><dd>Rp10.000', 'Sisa tagihan</dt><dd>Rp120.000');
-        await payment(mixedId, '20000', '25000');
-        const partial = await read(mixed, 'Sebagian', 'Sisa tagihan</dt><dd>Rp100.000', 'Tunai',
-            'Total dibayar</dt>', '<dd>Rp20.000</dd>', 'Uang diterima</dt><dd>Rp25.000', 'Kembalian</dt><dd>Rp5.000');
-        assert.doesNotMatch(partial, /Transfer/);
+        const beforeServiceStock = stock(data.oil);
+        const serviceDraft = await record(mixedId);
+        const servicePart = serviceDraft.items.find((item) => item.tipe === 'sparepart');
+        assert.deepEqual([serviceDraft.transaksi.status_transaksi, serviceDraft.transaksi.subtotal,
+            serviceDraft.transaksi.diskon, serviceDraft.transaksi.total], ['proses', '290000.00', '10000.00', '280000.00']);
+        assert.deepEqual(beforeServiceStock, { stok: 7, nilai: '400000.00', keluar: 0 });
         await payment(mixedId, '100000');
-        const paid = await read(mixed, 'Lunas', 'Sisa tagihan</dt><dd>Rp0', 'Tunai', 'Transfer', '<dd>Rp120.000</dd>');
+        const deposit = await record(mixedId);
+        assert.equal(deposit.transaksi.status_pembayaran, 'sebagian');
+        assert.equal(deposit.informasi_pembayaran.ringkasan.sisa_tagihan, '180000.00');
+        assert.deepEqual(stock(data.oil), beforeServiceStock);
+        const edit = { id_transaksi: mixedId, versi: deposit.versi, items: [{ id_detail: servicePart.id_detail, qty: 2 }] };
+        const { kunci: editKey } = await request('/kunci', 201, { operasi: 'transaksi.ubah' });
+        await request('/rekaman', 409, edit, editKey, 'PATCH');
+        await mutate(mixedId, 'pemakaian', { pemakaian: [{ id_detail: servicePart.id_detail, jumlah: 3 }] });
+        await mutate(mixedId, 'selesai');
+        const serviceStock = { stok: 4, nilai: '240000.00', keluar: 1 };
+        assert.deepEqual(stock(data.oil), serviceStock);
+        const beforePartial = fixture('receipt-checksum');
+        const partial = await read(mixed, 'Ganti Oli', 'OIL', 'Diskon</dt><dd>Rp10.000', 'Sebagian',
+            'Sisa tagihan</dt><dd>Rp180.000', 'Transfer', '<dd>Rp100.000</dd>');
+        assert.doesNotMatch(partial, /Kembalian/);
+        assert.deepEqual(fixture('receipt-checksum'), beforePartial);
+        const settlement = await payment(mixedId, '180000', '200000');
+        assert.deepEqual([settlement.uang_diterima, settlement.kembalian], ['200000.00', '20000.00']);
+        const completed = await record(mixedId);
+        assert.deepEqual([completed.transaksi.status_transaksi, completed.transaksi.status_pembayaran,
+            completed.informasi_pembayaran.ringkasan.total_pembayaran, completed.informasi_pembayaran.ringkasan.sisa_tagihan],
+            ['selesai', 'lunas', '280000.00', '0.00']);
+        const serviceCost = completed.items.reduce((sum, line) => sum + Number(line.total_hpp), 0);
+        assert.equal(serviceCost, 160000);
+        assert.equal(Number(completed.transaksi.total) - serviceCost, 120000);
+        assert.equal(completed.pembayaran.reduce((sum, entry) => sum
+            + (entry.metode === 'tunai' ? Number(entry.uang_diterima) - Number(entry.kembalian) : Number(entry.jumlah)), 0), 280000);
+        assert.deepEqual(stock(data.oil), serviceStock);
+        const paid = await read(mixed, 'Lunas', 'Sisa tagihan</dt><dd>Rp0', 'Tunai', 'Transfer', '<dd>Rp280.000</dd>',
+            'Uang diterima</dt><dd>Rp200.000', 'Kembalian</dt><dd>Rp20.000');
         assert.equal((paid.match(/Kembalian<\/dt>/g) ?? []).length, 1);
         assert.equal(fixture('pos-price', data.oil, '99000.00'), 1);
         await read(mixed, 'thermal-receipt__amount">Rp80.000</span>');
         assert.equal(fixture('pos-price', data.oil, '80000.00'), 1);
+        console.log('[PASS] Servis Rp280.000 dengan DP Rp100.000, HPP Rp160.000, pelunasan tunai dan kembalian Rp20.000. Nota memakai saldo terbaru.');
+
+        const spareOnly = await finish(service([oil]));
+        const spare = await read(spareOnly, 'Suku cadang · 1 ×', 'OIL', 'Sisa tagihan</dt><dd>Rp80.000');
+        assert.doesNotMatch(spare, /Jasa ·|Rp50\.000/);
 
         const named = await finish(retail(data.customer, { tipe_diskon: 'persen', nilai_diskon: 25 }));
         const namedPaper = await read(named, 'Retail', 'Pelanggan</dt>', 'Diskon</dt><dd>Rp20.000', 'Sisa tagihan</dt><dd>Rp60.000');
@@ -125,16 +157,66 @@ export async function receiptTests({ base, client, login, php, root, tag, userna
         assert.doesNotMatch(zero, /Pelanggan|No\. polisi|Tunai|Transfer|Kembalian/);
         assert.equal((await record(anonymous.id_transaksi)).pembayaran.length, 0);
 
-        const canceled = await service([labor(data.odd, '105.51')]);
+        const cancelPart = fixture('cancellation-part', 'full');
+        const canceled = await service([{ ...oil, id_sparepart: cancelPart, qty: 3 }]);
         const canceledId = canceled.id_transaksi;
-        fixture('pay', canceledId, '105.51');
-        await mutate(canceledId, 'batal', { alasan: 'Alasan internal fixture', refund_disepakati: '105.51' });
-        const agreed = await read(canceled, 'BATAL', 'Dibayar sebelum batal', 'Status bayar saat batal', 'Lunas',
+        await payment(canceledId, '200000');
+        const cancelLine = (await record(canceledId)).items[0];
+        await mutate(canceledId, 'pemakaian', { pemakaian: [{ id_detail: cancelLine.id_detail, jumlah: 3 }] });
+        const used = await record(canceledId);
+        const origin = used.asal_retur.find((allocation) => allocation.harga_modal === '50000.00');
+        assert.ok(origin);
+        assert.equal(used.items[0].total_hpp, '160000.00');
+        await mutate(canceledId, 'batal', { alasan: 'Alasan internal fixture', refund_disepakati: '150000',
+            alokasi_asal: [{ id_alokasi_asal: origin.id_alokasi, jumlah: 1 }] });
+        const canceledStock = { stok: 5, nilai: '290000.00', keluar: 1 };
+        assert.deepEqual(stock(cancelPart), canceledStock);
+        const agreed = await read(canceled, 'BATAL', 'Dibayar sebelum batal', 'Status bayar saat batal', 'Sebagian',
+            'Disepakati</dt><dd>Rp150.000', 'Sudah direalisasikan</dt><dd>Rp0', 'Sisa kewajiban refund</dt><dd>Rp150.000');
+        assert.doesNotMatch(agreed, /Sisa tagihan|Refund ·/);
+        const refund = (id, amount, method) => write('/refund', 'refund', {
+            id_transaksi: id, metode: method, jumlah: amount, konfirmasi: true,
+        });
+        await refund(canceledId, '100000', 'tunai');
+        assert.equal((await record(canceledId)).ringkasan_refund.sisa_refund, '50000.00');
+        await read(canceled, 'Refund · Tunai', 'Sudah direalisasikan</dt><dd>Rp100.000', 'Sisa kewajiban refund</dt><dd>Rp50.000');
+        await refund(canceledId, '50000', 'transfer');
+        const finalCancel = await record(canceledId);
+        const refundSummary = finalCancel.ringkasan_refund;
+        assert.equal(finalCancel.transaksi.status_transaksi, 'batal');
+        assert.equal(finalCancel.informasi_pembayaran.ringkasan.sisa_tagihan, null);
+        assert.deepEqual([refundSummary.refund_aktual, refundSummary.sisa_refund, refundSummary.dana_ditahan, refundSummary.kas_bersih],
+            ['150000.00', '0.00', '50000.00', '50000.00']);
+        const cancelCost = Number(finalCancel.items[0].total_hpp);
+        assert.equal(cancelCost, 110000);
+        assert.equal(Number(refundSummary.dana_ditahan) - cancelCost, -60000);
+        assert.deepEqual(fixture('integration-totals', data.oil, mixedId, canceledId), {
+            completed: 1, sales_total: '280000.00', hpp: '160000.00', margin: '120000.00',
+            cash_out: '300000.00', cash_in: '280000.00', payment_rows: 2, schedule_rows: 0,
+        });
+        assert.deepEqual(stock(cancelPart), canceledStock);
+        assert.equal(finalCancel.alokasi.at(-1).id_alokasi_asal, origin.id_alokasi);
+        const reissued = await read(canceled, 'Refund · Tunai', 'Refund · Transfer', 'Disepakati</dt><dd>Rp150.000',
+            'Sudah direalisasikan</dt><dd>Rp150.000', 'Sisa kewajiban refund</dt><dd>Rp0');
+        assert.doesNotMatch(reissued, /Sisa tagihan|Kembalian/);
+        const audit = fixture('payment-audit-probe', mixedId, canceledId);
+        assert.ok(Object.values(audit.before).every((count) => count === 0), JSON.stringify(audit.before));
+        assert.deepEqual(audit.altered, { ...audit.before, payment_status_mismatches: 1, refund_without_cancellation: 1,
+            payment_tender_mismatches: 1, payment_before_transaction: 1, cancellation_ledger_mismatches: 1 });
+        assert.deepEqual(audit.after, audit.before);
+        console.log('[PASS] Pembatalan dengan retur FIFO asal: HPP Rp110.000, dana ditahan Rp50.000, refund Rp150.000 tuntas, selisih −Rp60.000.');
+        console.log('[PASS] Audit mendeteksi selisih bruto, refund di luar pembatalan, data tunai, tanggal dan ledger pembatalan. Rollback memulihkan fixture.');
+
+        const historicalCancel = await service([labor(data.odd, '105.51')]);
+        const historicalId = historicalCancel.id_transaksi;
+        fixture('pay', historicalId, '105.51');
+        await mutate(historicalId, 'batal', { alasan: 'Alasan internal fixture', refund_disepakati: '105.51' });
+        const historicalAgreed = await read(historicalCancel, 'BATAL', 'Dibayar sebelum batal', 'Status bayar saat batal', 'Lunas',
             'Disepakati</dt><dd>Rp105,51', 'Sudah direalisasikan</dt><dd>Rp0', 'Sisa kewajiban refund</dt><dd>Rp105,51',
             'Belum dibayarkan');
-        assert.doesNotMatch(agreed, /Sisa tagihan|Refund ·/);
-        await write('/refund', 'refund', { id_transaksi: canceledId, metode: 'tunai', jumlah: '105', konfirmasi: true });
-        const refunded = await read(canceled, 'Refund · Tunai', 'Sudah direalisasikan</dt><dd>Rp105',
+        assert.doesNotMatch(historicalAgreed, /Sisa tagihan|Refund ·/);
+        await refund(historicalId, '105', 'tunai');
+        const refunded = await read(historicalCancel, 'Refund · Tunai', 'Sudah direalisasikan</dt><dd>Rp105',
             'Sisa kewajiban refund</dt><dd>Rp0,51', 'Dibayar sebagian');
         assert.doesNotMatch(refunded, /Sisa tagihan|Kembalian/);
         const fractional = await finish(service([labor(data.odd, '105.51')]));
@@ -154,6 +236,7 @@ export async function receiptTests({ base, client, login, php, root, tag, userna
         const before = fixture('receipt-checksum');
         await browserTests({ base, username, password, mixed, canceled, stress });
         await read(mixed, mixed.no_nota, 'Sisa tagihan</dt><dd>Rp0');
+        await read(canceled, canceled.no_nota, 'Sisa kewajiban refund</dt><dd>Rp0');
         assert.deepEqual(fixture('receipt-checksum'), before);
         console.log('[PASS] Checksum semua tabel uji identik setelah preview, pembatalan cetak simulasi, render PDF dan cetak ulang.');
     } finally {
@@ -222,6 +305,18 @@ async function browserTests({ base, username, password, mixed, canceled, stress 
                     await page.waitForURL(base + preview(mixed.id_transaksi));
                     assert.equal(await page.evaluate(() => window.printCalls), 0);
                     assert.equal(await page.locator('#receipt-number').textContent(), mixed.no_nota);
+
+                    await page.goto(base + detail(canceled.id_transaksi));
+                    await page.getByRole('link', { name: 'Cetak Nota', exact: true }).click();
+                    await page.waitForURL(base + preview(canceled.id_transaksi));
+                    const canceledPaper = page.locator('.thermal-receipt');
+                    await canceledPaper.getByText('BATAL', { exact: true }).waitFor();
+                    assert.equal(await page.locator('#receipt-number').textContent(), canceled.no_nota);
+                    assert.equal(await canceledPaper.getByText('Sisa tagihan', { exact: true }).count(), 0);
+                    await print.click();
+                    await print.click();
+                    assert.equal(await page.evaluate(() => window.printCalls), 2);
+                    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
                     await page.goto(base + preview(stress.id_transaksi));
                     const paper = page.locator('.thermal-receipt');

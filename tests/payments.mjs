@@ -310,7 +310,9 @@ export async function paymentTests({ base, client, login, server, stopServer, ph
         const retail = (discount = {}) => create({ jenis: 'retail', items: [oil(3, retailPart)], ...discount });
         const anon = await retail();
         assert.deepEqual(stock(retailPart), { stok: 7, nilai: '400000.00', keluar: 0 });
-        assert.equal((await detail(anon)).transaksi.status_transaksi, 'proses');
+        const anonDraft = await detail(anon);
+        assert.equal(anonDraft.transaksi.status_transaksi, 'proses');
+        assert.equal(anonDraft.transaksi.total, '240000.00');
         await mutate(anon, 'selesai', { konfirmasi: true }, 409);
         await pay(input(anon, 100000));
         assert.equal((await detail(anon)).transaksi.status_pembayaran, 'sebagian');
@@ -329,9 +331,21 @@ export async function paymentTests({ base, client, login, server, stopServer, ph
         assert.equal((await expect(send(b, transactions + '/selesai', delivery, deliveryKey), 200)).diulang, true);
         assert.equal((await expect(send(b, payments, input(anon, 140000), anonKey), 200)).diulang, true);
         assert.deepEqual(stock(retailPart), { stok: 4, nilai: '240000.00', keluar: 1 });
-        assert.equal((await detail(anon)).items[0].total_hpp, '160000.00');
-        assert.equal((await detail(anon)).transaksi.status_transaksi, 'selesai');
+        const delivered = await detail(anon);
+        assert.equal(delivered.items[0].total_hpp, '160000.00');
+        assert.equal(delivered.transaksi.status_transaksi, 'selesai');
+        assert.equal(delivered.transaksi.status_pembayaran, 'lunas');
+        assert.equal(delivered.transaksi.no_nota, anonDraft.transaksi.no_nota);
         assert.deepEqual(cash(anon), { baris: 2, kas: '240000.00', jadwal: 0 });
+        const preview = await b.agent.request('/transaksi/nota?id_transaksi=' + anon);
+        assert.equal(preview.status, 200);
+        const paper = preview.body.match(/<article class="thermal-receipt"[\s\S]*?<\/article>/)?.[0];
+        assert.ok(paper);
+        for (const phrase of [anonDraft.transaksi.no_nota, 'Retail', 'Lunas', 'Rp240.000', 'Sisa tagihan</dt><dd>Rp0']) {
+            assert.ok(paper.includes(phrase), phrase);
+        }
+        assert.doesNotMatch(paper, /HPP|FIFO|No\. polisi|Pelanggan/);
+        assert.deepEqual(await detail(anon), delivered);
 
         const free = await retail({ tipe_diskon: 'persen', nilai_diskon: 100 });
         assert.equal((await bill(free)).ringkasan.status_pembayaran, 'lunas');
@@ -363,7 +377,8 @@ export async function paymentTests({ base, client, login, server, stopServer, ph
         assert.match(historyPage.body, /−Rp1,25/);
         assert.doesNotMatch(historyPage.body, /data-payment-open/);
         await expect(send(a, payments, input(historical, 1), await key()), 409);
-        console.log('[PASS] Retail anonim Rp240.000: DP Rp100.000, pelunasan Rp140.000, stok 7 → 4 saat serah, HPP Rp160.000 dan replay aman');
+        assert.deepEqual(paymentFixture('audit'), { ...audit, refund_without_cancellation: 1 });
+        console.log('[PASS] Retail anonim Rp240.000: DP Rp100.000, pelunasan Rp140.000, stok 7 → 4 saat serah, HPP Rp160.000, replay dan nota');
         console.log('[PASS] Retail Rp0 dengan konfirmasi dan FIFO tanpa kas, badge palsu ditolak, retail berpelanggan belum lunas dan audit fixture konsisten');
     } finally {
         for (const worker of workers) {

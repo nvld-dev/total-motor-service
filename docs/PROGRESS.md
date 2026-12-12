@@ -28,6 +28,15 @@
 | 08.2 — Payment UI | Implementasi, Chrome, regresi terarah dan audit baca-saja lulus. Siap ditinjau pengguna. |
 | 08.3 — Cancellation & Refund | Implementasi dan regresi terarah lulus. Migration 001–004 terverifikasi pada skema uji dan pengembangan. Finalisasi lokal selesai dan siap ditinjau sebelum Phase 08.4. |
 | 08.4 — Receipt & Thermal Printing | Preview, cetak, dan cetak ulang nota 58 mm lulus pengujian terarah, verifikasi skema, dan audit lokal. Siap ditinjau pengguna. |
+| 08.5 — Integrasi pembayaran dan pengujian akhir | Integrasi A/B/C, audit, konkurensi, rollback, nota dan regresi Phase 01–08.4 lulus. |
+| 08 — Payment, Refund & Receipt | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna. |
+
+## Perubahan Phase 08.5
+
+- Checkpoint awal `61a58d9`. Cakupan meliputi integrasi servis, retail, pembatalan, refund dan nota, serta regresi Phase 01–08.4. Perubahan kode aplikasi terbatas pada pemeriksaan audit ledger baca-saja. Skema terverifikasi terhadap migration 001–004 dengan 16 tabel, 130 atribut, 24 FK dan 24 CHECK.
+- Audit kini mendeteksi pembayaran reguler di atas total meski refund menurunkan nilai neto, refund pada transaksi selain Batal, data uang tunai/kembalian yang tidak konsisten, tanggal ledger sebelum transaksi, dan status pembayaran Batal yang tidak sesuai dana sebelum pembatalan. [Perintah dan bukti uji](TESTING.md#phase-085--integrasi-pembayaran-dan-pengujian-akhir)
+- Verifikasi mencakup tiga skenario fixture, pemulihan lintas sesi, enam pasangan race, rollback, matriks browser 4×2 dan enam PDF nota 58 mm. Audit pengembangan baca-saja menemukan nol selisih, dengan 25 unit stok senilai Rp650.000. Audit akhir skema uji mengonfirmasi pembersihan fixture.
+- Fitur riwayat servis dan penjadwalan Phase 09 serta laporan Phase 11 mengikuti kontrak yang dicatat untuk review. Batas koreksi tagihan dan saldo pecahan, verifikasi alat dan aksesibilitas, identitas bengkel, serta pemulihan backup tetap tercatat. [Kontrak dan keterbatasan](DECISIONS.md#phase-085--integrasi-pembayaran-dan-pengujian-akhir)
 
 ## Perubahan Phase 08.4
 

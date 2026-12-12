@@ -68,16 +68,32 @@ final class TransactionAuditRepository
                 SELECT COUNT(*) FROM transaksi t LEFT JOIN payments p USING (id_transaksi)
                 WHERE t.status_transaksi <> 'batal' AND (
                     COALESCE(p.net, 0) NOT BETWEEN 0 AND t.total
+                    OR COALESCE(p.paid, 0) > t.total
                     OR (t.total = 0 AND COALESCE(p.entries, 0) <> 0)
                     OR t.status_pembayaran <> CASE WHEN COALESCE(p.net, 0) = t.total THEN 'lunas'
                         WHEN COALESCE(p.net, 0) = 0 THEN 'belum_bayar' ELSE 'sebagian' END)
             ) AS payment_status_mismatches, (
+                SELECT COUNT(*) FROM pembayaran p JOIN transaksi t USING (id_transaksi)
+                WHERE p.jenis = 'refund' AND t.status_transaksi <> 'batal'
+            ) AS refund_without_cancellation, (
+                SELECT COUNT(*) FROM pembayaran
+                WHERE jumlah <= 0 OR kembalian < 0
+                    OR CASE WHEN jenis = 'pembayaran' AND metode = 'tunai'
+                        THEN uang_diterima IS NULL OR uang_diterima <> jumlah + kembalian
+                        ELSE uang_diterima IS NOT NULL OR kembalian <> 0 END
+            ) AS payment_tender_mismatches, (
+                SELECT COUNT(*) FROM pembayaran p JOIN transaksi t USING (id_transaksi)
+                WHERE p.tanggal < t.tanggal
+            ) AS payment_before_transaction, (
                 SELECT COUNT(*) FROM transaksi t LEFT JOIN payments p USING (id_transaksi)
                 WHERE t.status_transaksi = 'batal' AND (COALESCE(p.paid, 0) > t.total
                     OR COALESCE(p.refunded, 0) > t.refund_disepakati OR t.refund_disepakati > COALESCE(p.paid, 0)
+                    OR (t.total = 0 AND COALESCE(p.entries, 0) <> 0)
+                    OR t.status_pembayaran <> CASE WHEN COALESCE(p.paid, 0) = t.total THEN 'lunas'
+                        WHEN COALESCE(p.paid, 0) = 0 THEN 'belum_bayar' ELSE 'sebagian' END
                     OR EXISTS (SELECT 1 FROM pembayaran r WHERE r.id_transaksi = t.id_transaksi AND (
                         (r.jenis = 'pembayaran' AND r.tanggal > t.tanggal_batal)
-                        OR (r.jenis = 'refund' AND (r.tanggal < t.tanggal_batal OR r.uang_diterima IS NOT NULL OR r.kembalian <> 0)))))
+                        OR (r.jenis = 'refund' AND r.tanggal < t.tanggal_batal))))
             ) AS cancellation_ledger_mismatches, (
                 SELECT COUNT(*) FROM transaksi t
                 WHERE (t.status_transaksi = 'selesai' AND (t.tanggal_selesai IS NULL OR t.tanggal_selesai < t.tanggal))

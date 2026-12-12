@@ -1131,6 +1131,90 @@ Pengujian 12 Desember 2026 WIB memakai PHP 8.3.37 NTS, MySQL 8.0.30, Node.js 24.
 
 Bukti dummy tersimpan di `storage/ui-testing/phase08-4/`. Runner receipt diulang untuk memverifikasi perubahan terakhir pada layout pasangan label dan nilai serta PDF pembayaran. Regresi modul lain memakai hasil rangkaian pengujian sebelumnya. Dialog native Chrome dan pembatalannya disimulasikan pada pengujian browser. Sebelum deployment, uji dialog dan cetak pada printer thermal fisik, konfirmasi identitas resmi bengkel (D10), serta uji pemulihan backup pada lingkungan terisolasi. [Panduan review](../README.md#preview-dan-cetak-nota-phase-084)
 
+## Phase 08.5 — Integrasi pembayaran dan pengujian akhir
+
+Regresi 12 Desember 2026 WIB berangkat dari checkpoint `61a58d9`. Lingkungan uji memakai PHP 8.3.37 NTS, MySQL 8.0.30, Node.js 24.18.0, npm 12.0.2, Tailwind CSS 4.3.2 dan Chrome 158.0.8127.108 headless. Runner yang menulis fixture dijalankan bergantian pada `total_motor_service_2_test`. Semua nominal skenario berasal dari fixture dummy.
+
+### Fondasi, skema dan audit pengembangan
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| `tests/environment.php`, `tests/database.php` dan `tests/migrations.php` | PASS 9/9 environment, 49/49 database dan 11/11 migration. Instalasi bersih, upgrade 001–004, validasi ulang CHECK, deteksi drift, integritas historis dan rollback lulus. Skema memuat 15 tabel bisnis dan satu tabel teknis, 130 atribut, 24 foreign key serta 24 CHECK. |
+| `database/migrate.php --verify` pada profil `local` dan `test` | PASS. Masing-masing 16 tabel cocok dengan baseline dan nol perubahan. |
+| Lint PHP, `node --check`, `npm.cmd run check:js` dan `npm.cmd run build` | PASS. Lint 177 file PHP dan 27 file runner JS, sintaks aset aplikasi serta build Tailwind lulus. |
+| Smoke HEAD Apache Laragon | PASS 12/12 rute dan aset. Root, halaman terlindungi dan nota HTML tanpa sesi memberi 302. Login, showcase dan aset memberi 200. API dengan `Accept: application/json` memberi 401 tanpa sesi. Jalur privat diblokir 36/36 pada vhost dan jalur proyek di `localhost` HTTP port 80/443. |
+| `APP_ENV=local` · `database/audit-transactions.php` dan `database/audit-inventory.php` | PASS dengan kode keluar 0. Snapshot baca-saja mencatat 2 SKU dengan 25 unit senilai Rp650.000. Jumlah transaksi, detail, pembayaran, jadwal dan seluruh penghitung selisih bernilai nol. Ledger aktif dibuktikan di skema uji. |
+| `APP_ENV=local` · `database/audit-license-plates.php --dry-run` | PASS. Satu nomor polisi berformat lama, nol konflik dan nol format invalid. Pemeriksaan memakai dry-run. |
+| Fondasi browser | PASS untuk showcase, kontras, spinner, alignment shell dan indikator fokus. |
+
+### Regresi HTTP dan browser
+
+| Runner | Hasil aktual |
+|---|---|
+| Autentikasi `--browser` | PASS. Login dan logout, penjagaan sesi, CSRF, pembatasan percobaan login, kedaluwarsa dan perilaku mode production. |
+| `--customers`, `--vehicles`, `--spareparts`, `--service-items` | PASS. Validasi, pengelolaan CRUD yang aman dan snapshot histori pada modul data master. |
+| `--inventory`, `--prices`, `--inventory-integration` | PASS. Mutasi masuk/keluar, retur asal, FIFO, perubahan harga, harga snapshot, saldo, valuasi, rollback dan integrasi data. |
+| `--service-pos`, `--retail-pos` | PASS. Daftar, selector, keranjang, penggunaan/penyerahan, konfirmasi, konflik harga dan versi, reload serta pemulihan setelah respons putus. Retail Rp0 menyerahkan barang dengan FIFO dan ledger kosong. |
+| `--payment-ui`, `--cancellation-ui` | PASS. Modal pembayaran dan refund, konflik saldo dan versi, retensi isian, pemulihan setelah timeout dan respons putus, replay dan pembaruan saldo server. |
+| `--receipts` | PASS. Preview Selesai dan Batal memakai nomor dan snapshot yang sama serta saldo terkini. Nota Batal memisahkan kesepakatan, realisasi dan kewajiban refund. Saldo historis Rp0,51 ditampilkan dengan presisi aktual. HPP dan alokasi FIFO tetap internal. Chrome memvalidasi area 48 mm, kertas PDF 58 mm dan respons keyboard. Enam PDF mencakup nota pembayaran, refund dan nota panjang pada kedua tema. Preview, simulasi pembatalan cetak, PDF dan cetak ulang menghasilkan checksum 16 tabel yang identik. |
+
+Matriks Chrome mencakup 1440×1024, 1366×768, 768×1024 dan 390×844 dalam tema terang dan gelap. Log semua runner regresi tersedia di `storage/ui-testing/phase08-5/`.
+
+### Hasil integrasi keuangan pada fixture
+
+| Skenario | Hasil aktual |
+|---|---|
+| A · Servis Selesai | PASS. Subtotal Rp290.000, diskon Rp10.000, total Rp280.000. Stok 7 unit saat Proses dan setelah DP Rp100.000. Status Sebagian, sisa Rp180.000 dan edit bebas ditolak. Pemakaian dan penyelesaian membukukan HPP FIFO Rp160.000 dan menyisakan 4 unit senilai Rp240.000. Pelunasan Rp180.000 dengan uang diterima Rp200.000 menghasilkan kembalian Rp20.000 dan saldo tagihan Rp0. Penjualan selesai dan kas masuk bersih masing-masing Rp280.000, dengan selisih penjualan dan HPP Rp120.000. |
+| B · Pembatalan dan refund | PASS. Fixture terpisah menerima pembayaran Rp200.000 dan pemakaian tiga unit ber-HPP Rp160.000. Satu unit kembali ke alokasi dan batch asal Rp50.000, sehingga stok menjadi 5 unit senilai Rp290.000 dan HPP neto Rp110.000. Refund yang disepakati Rp150.000 direalisasikan Rp100.000 lalu Rp50.000. Kewajiban Rp150.000 → Rp50.000 → Rp0. Penjualan normal Rp0, dana ditahan dan kas bersih pelanggan masing-masing Rp50.000, dengan hasil pembatalan sebelum biaya operasional −Rp60.000. |
+| C · Retail anonim | PASS. Stok tetap 7 unit saat Proses. Penyerahan ditolak sesudah DP Rp100.000. Setelah pelunasan Rp140.000, konfirmasi penyerahan membukukan FIFO satu kali, HPP Rp160.000 dan stok 4 unit senilai Rp240.000. Status Selesai dan Lunas, kas masuk Rp240.000, preview nota serta replay pembayaran dan penyerahan lintas sesi lulus. Pembatalan retail anonim Belum Bayar dan Sebagian mempertahankan stok. Retail anonim Rp0 dapat diserahkan dengan konfirmasi dan ledger kosong. |
+| Audit fixture | PASS. Probe menambah pasangan pembayaran dan refund yang membuat neto tetap sama, menyisakan informasi tunai kosong dan memberi tanggal sebelum transaksi. Probe juga menurunkan kesepakatan salah satu refund Batal di bawah realisasi. Audit menemukan kelebihan pembayaran bruto, refund tanpa pembatalan, ketidaksesuaian data tunai, tanggal dan ledger pembatalan. Rollback mengembalikan setiap penghitung ke kondisi semula. Rekonsiliasi transaksi dan inventori pada fixture konsisten. |
+| Ledger dan koreksi | PASS. Pembayaran di atas tagihan, pembayaran sesudah batal dan refund berlebih ditolak. Nominal kas masuk tunai mengikuti uang diterima dikurangi kembalian. Transfer mencatat kembalian Rp0. Qty fisik neto nol dapat dicatat dengan tagihan historis tetap tersimpan. Koreksi tagihan ke nol atau yang memicu lebih bayar ditolak. Sisa tagihan dan kewajiban refund historis di bawah Rp1 dipertahankan. |
+
+### Idempotensi, konkurensi dan rollback
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| `--transactions`, `--payments`, `--cancellations` | PASS. Replay identik lintas sesi/proses dan konflik payload teruji pada pembuatan, edit, pemakaian, penyelesaian, pembayaran, pembatalan, refund, koreksi tambah dan koreksi retur. Uji juga mencakup konflik versi dan saldo pada operasi terkait. Respons yang putus sesudah commit dapat dipulihkan dengan kunci asal. Regresi browser memeriksa reload, login ulang dan pemeriksaan hasil. |
+| Race dua proses PHP | PASS. Pembayaran lawan pembayaran, pembatalan dan penyelesaian. Refund lawan refund. Pembatalan lawan pemakaian. Alokasi transaksi lawan pengeluaran persediaan manual. Penghitung ledger, mutasi, saldo, versi dan tanda terima mengonfirmasi satu hasil untuk operasi yang saling meniadakan. |
+| Injeksi kegagalan, lock timeout dan deadlock | PASS. Kegagalan pada detail, alokasi SKU, retur, header, INSERT pembayaran/refund dan penyimpanan tanda terima membatalkan transaksi terkait. Retry dengan kunci asal hanya menyimpan hasil yang sah. |
+| Audit akhir skema uji | PASS dengan kode keluar 0. Setelah fixture dibersihkan, audit baca-saja mencatat nol transaksi, pembayaran, jadwal, SKU dan selisih. |
+
+### Menjalankan ulang
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+& $tmsPhp tests/environment.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/migrations.php
+& $tmsPhp tests/database.php
+node tests/authentication.mjs --browser
+foreach ($tmsSuite in @('customers', 'vehicles', 'spareparts', 'service-items', 'inventory', 'prices', 'inventory-integration', 'service-pos', 'retail-pos', 'payment-ui', 'cancellation-ui')) {
+    node tests/authentication.mjs "--$tmsSuite" --browser
+}
+foreach ($tmsSuite in @('receipts', 'payments', 'cancellations', 'transactions')) {
+    node tests/authentication.mjs "--$tmsSuite"
+}
+& $tmsPhp database/audit-transactions.php
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+& $tmsPhp database/audit-license-plates.php --dry-run
+Remove-Item Env:APP_ENV
+
+rg --files app config database public routes tests -g '*.php' | ForEach-Object { & $tmsPhp -l $_ }
+rg --files tests -g '*.mjs' | ForEach-Object { node --check $_ }
+npm.cmd run check:js
+npm.cmd run build
+```
+
+Regresi fondasi browser memakai `phase03.mjs`, `contrast.mjs`, `spinner.mjs` dan `shell-alignment.mjs` di `storage/ui-testing/`, serta `node tests/field-focus-browser.mjs --standalone`. Untuk smoke, gunakan `curl.exe --noproxy '*' -I`. Kirim header `Accept: application/json` saat memeriksa API. [Daftar alamat smoke](../README.md#documentroot-dan-perlindungan-localhost)
+
+### Pemeriksaan yang belum dijalankan
+
+Pengujian browser memakai emulasi viewport, tema dan scanner HID. Barcode scanner fisik, printer thermal fisik, perangkat fisik dan pembaca layar masih perlu diuji. Alamat dan WhatsApp resmi bengkel serta pemulihan backup database pada lingkungan terisolasi masih menjadi pemeriksaan sebelum deployment. [Register keterbatasan](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

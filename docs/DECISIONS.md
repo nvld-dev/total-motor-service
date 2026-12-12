@@ -313,3 +313,33 @@ Pengguna menyetujui D14–D19 yang dicatat dalam PRD v1.3 pada 12 Desember 2026 
 - Preview membaca satu snapshot MySQL dengan `REPEATABLE READ, READ ONLY`. `TransactionRepository` menyediakan header, item dan administrator transaksi. `PaymentService` dan `RefundService` menyediakan saldo dari ledger, termasuk nominal historis pecahan. Pada Batal, nota mencantumkan pembayaran sebelum batal, kesepakatan, realisasi, dan sisa kewajiban refund. Jika saldo historis perlu diperiksa, nota menampilkan status pemeriksaan dan saldo yang diketahui tanpa menebak nilai.
 - Nota menggunakan qty yang ditagihkan, harga dan identitas snapshot, serta subtotal, diskon dan total tersimpan. Riwayat pembayaran menampilkan setiap metode dan nominal bersih. Uang diterima dan kembalian terikat pada baris tunai yang memilikinya. HPP, alokasi, laba, alasan internal pembatalan dan keterangan pembayaran berada di luar lembar pelanggan.
 - Identitas pada tahap ini memakai nama di `config/app.php` dan kota Pekanbaru. Verifikasi D10 untuk alamat lengkap, WhatsApp, dan identitas resmi nota masih terbuka. Print stylesheet memakai lebar isi 48 mm pada target gulungan 58 mm. Pemilihan profil kertas, skala, dan panjang potong mengikuti Chrome dan driver. Uji printer thermal fisik dan pemulihan backup diperlukan sebelum deployment. [Panduan review manual](../README.md#preview-dan-cetak-nota-phase-084)
+
+## Phase 08.5 — Integrasi pembayaran dan pengujian akhir
+
+- Audit baca-saja memeriksa jumlah pembayaran reguler terhadap total dan mendeteksi refund tanpa pembatalan untuk peninjauan ledger historis. Audit juga memeriksa uang diterima dan kembalian, urutan tanggal ledger, batas kesepakatan dan realisasi refund, serta status pembayaran yang dibekukan saat batal. Kolom waktu ledger menyimpan presisi detik. Uji operasi paralel memeriksa bahwa penguncian transaksi mencegah pembayaran setelah pembatalan. Audit memakai snapshot konsisten dan mengeluarkan jumlah temuan agregat.
+- PRD v1.3, baseline migration 001–004 dan hasil perhitungan Phase 08.1–08.4 menjadi acuan integrasi. Angka rekonsiliasi di runner berasal dari fixture uji.
+
+### Kontrak untuk Phase 09
+
+Riwayat servis mengambil transaksi berjenis `servis` berstatus `selesai`. Retail berada di luar riwayat kendaraan dan transaksi Batal tidak membuat jadwal. Identitas pelanggan dan kendaraan pada riwayat memakai snapshot transaksi. Penyelesaian servis dan status pembayaran tetap independen, sehingga servis selesai dengan tagihan tersisa tetap masuk riwayat.
+
+Pembuatan jadwal mengikuti PRD §5.6 pada Phase 09. Jadwal bersifat opsional dan berawal dari tanggal selesai ditambah interval bulan dalam WIB. Gunakan hari terakhir bulan tujuan bila tanggal asal tidak tersedia. Maksimal satu jadwal aktif per kendaraan. Jadwal baru menggantikan jadwal aktif sebelumnya, servis tanpa interval mempertahankannya, dan transfer pemilik menonaktifkan jadwal lama.
+
+### Kontrak untuk Phase 11
+
+| Peristiwa | Dasar rekonsiliasi |
+|---|---|
+| Penjualan normal dan HPP | Total setelah diskon dan HPP FIFO neto transaksi Selesai memakai tanggal selesai. Transaksi Batal berada di luar penjualan normal. |
+| Pembayaran aktual | Jumlah ledger reguler memakai tanggal pembayaran, termasuk DP selama Proses. DP menjadi kas masuk saat diterima. Pengakuan penjualan mengikuti tanggal selesai. |
+| Tunai | Kas masuk sebesar bagian yang dialokasikan ke tagihan. Kembalian mengurangi uang yang diterima di loket dan tidak dicatat sebagai pendapatan atau refund. |
+| Refund dan kewajiban | Kas keluar memakai tanggal realisasi tiap refund. Kewajiban berlaku sejak tanggal batal dan dihitung dari kesepakatan dikurangi realisasi hingga cutoff. Sajikan kewajiban terpisah dari piutang pelanggan. |
+| Pembatalan | Dana ditahan, yaitu pembayaran sebelum batal dikurangi kesepakatan, dan HPP neto barang yang tidak kembali memakai tanggal batal. |
+| Persediaan | Pembelian stok mengikuti tanggal pembelian sebagai kas keluar sesuai baseline. Stok awal menambah nilai persediaan dengan kas keluar Rp0. Saldo historis direkonstruksi dari mutasi hingga cutoff WIB. |
+
+### Keterbatasan dan verifikasi perangkat
+
+| Jenis | Item yang tetap terbuka |
+|---|---|
+| Batas yang disetujui | Koreksi qty tagihan historis hingga nol, koreksi yang menyebabkan kelebihan pembayaran, serta penyelesaian saldo tagihan atau refund historis di bawah Rp1. Nilai pecahan tetap tersimpan dan ditampilkan pada presisi aktual. |
+| Verifikasi fisik dan aksesibilitas | Barcode scanner fisik, printer thermal fisik, perangkat fisik, dan pembaca layar. Chrome headless mencakup simulasi HID, viewport/tema emulasi, keyboard dan PDF. |
+| Pemeriksaan sebelum deployment | Verifikasi alamat dan WhatsApp resmi bengkel (D10) serta pemulihan backup database pada lingkungan terisolasi. |

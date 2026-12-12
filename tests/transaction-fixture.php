@@ -143,24 +143,20 @@ final class TransactionFixture
 
     public function auditProbe(int $service): array
     {
-        $transactions = new TransactionAuditRepository($this->pdo);
-        $inventory = new InventoryRepository($this->pdo);
-        $audit = fn (): array => $transactions->discrepancies() + $inventory->allocationDiscrepancies()
-            + (new InventoryAuditRepository($this->pdo))->discrepancies();
         $this->pdo->beginTransaction();
         try {
-            $before = $audit();
+            $before = $this->auditDiscrepancies();
             $this->query("UPDATE transaksi SET subtotal = subtotal + 1, total = total + 1, status_pembayaran = 'lunas'
                 WHERE id_transaksi = ? AND id_user = ? AND jenis = 'servis'", [$service, $this->user]);
             $this->query("UPDATE transaksi_detail d JOIN transaksi t USING (id_transaksi)
                 SET d.total_hpp = d.total_hpp + 1, d.nama_item = '', d.qty = 4, d.subtotal = 4 * d.harga
                 WHERE t.id_transaksi = ? AND t.id_user = ? AND t.jenis = 'servis' AND d.tipe = 'sparepart'",
                 [$service, $this->user]);
-            $altered = $audit();
+            $altered = $this->auditDiscrepancies();
         } finally {
             $this->pdo->rollBack();
         }
-        return ['before' => $before, 'altered' => $altered, 'after' => $audit()];
+        return ['before' => $before, 'altered' => $altered, 'after' => $this->auditDiscrepancies()];
     }
 
     public function pay(int $id, string $amount): void
@@ -170,6 +166,35 @@ final class TransactionFixture
             [$amount, $id, $this->user]);
         $this->query("UPDATE transaksi SET status_pembayaran = IF(total = ?, 'lunas', 'sebagian') WHERE id_transaksi = ? AND id_user = ?",
             [$amount, $id, $this->user]);
+    }
+
+    public function paymentAuditProbe(int $completed, int $canceled): array
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $before = $this->auditDiscrepancies();
+            // Equal extra payment and refund leave the net amount and Lunas badge unchanged.
+            $this->query("INSERT INTO pembayaran (id_transaksi, id_user, jenis, tanggal, metode, jumlah)
+                SELECT id_transaksi, id_user, 'pembayaran', DATE_SUB(tanggal, INTERVAL 1 SECOND), 'tunai', 1
+                FROM transaksi WHERE id_transaksi = ? AND id_user = ? AND status_transaksi = 'selesai'
+                UNION ALL
+                SELECT id_transaksi, id_user, 'refund', tanggal_selesai, 'transfer', 1
+                FROM transaksi WHERE id_transaksi = ? AND id_user = ? AND status_transaksi = 'selesai'",
+                [$completed, $this->user, $completed, $this->user]);
+            $this->query("UPDATE transaksi SET refund_disepakati = refund_disepakati - 1
+                WHERE id_transaksi = ? AND id_user = ? AND status_transaksi = 'batal'", [$canceled, $this->user]);
+            $altered = $this->auditDiscrepancies();
+        } finally {
+            $this->pdo->rollBack();
+        }
+        return ['before' => $before, 'altered' => $altered, 'after' => $this->auditDiscrepancies()];
+    }
+
+    private function auditDiscrepancies(): array
+    {
+        return (new TransactionAuditRepository($this->pdo))->discrepancies()
+            + (new InventoryRepository($this->pdo))->allocationDiscrepancies()
+            + (new InventoryAuditRepository($this->pdo))->discrepancies();
     }
 
     public function posList(): int
@@ -352,6 +377,7 @@ try {
             ? $fixture->part('CANCEL-' . strtoupper($argv[3]), 80000, [2 => 50000, 5 => 60000]) : throw new RuntimeException('SKU fixture tidak valid.'),
         'integration-totals' => $fixture->integrationTotals((int) $argv[3], (int) $argv[4], (int) $argv[5]),
         'audit-probe' => $fixture->auditProbe((int) $argv[3]),
+        'payment-audit-probe' => $fixture->paymentAuditProbe((int) $argv[3], (int) $argv[4]),
         'pay' => $fixture->pay((int) $argv[3], $argv[4]),
         'paid-badge' => $fixture->query("UPDATE transaksi SET status_pembayaran = 'lunas'
             WHERE id_transaksi = ? AND id_user = ? AND jenis = 'retail' AND id_pelanggan IS NULL", [(int) $argv[3], $fixture->user])->rowCount(),

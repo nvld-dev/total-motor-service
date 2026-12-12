@@ -275,6 +275,8 @@ export async function transactionTests({ base, client, login, server, stopServer
         const replayedEdit = await expect(call(winner === 0 ? b : a, '/rekaman', winningEdit, editKeys[winner], 'PATCH'), 200);
         assert.equal(replayedEdit.diulang, true);
         assert.deepEqual(replayedEdit.hasil, JSON.parse(edits[winner].body).hasil);
+        await expect(call(b, '/rekaman', { ...winningEdit, items: [{ ...winningEdit.items[0], qty: 3 }] },
+            editKeys[winner], 'PATCH'), 409);
         assert.equal((await get(original)).items[0].qty, 2);
         const edited = await get(original);
         const completion = payload(original, edited.versi, { konfirmasi: true });
@@ -316,6 +318,7 @@ export async function transactionTests({ base, client, login, server, stopServer
             expect(call(b, '/selesai', handover, handoverKey), 200)]);
         assert.deepEqual(handovers.map((row) => row.diulang).sort(), [false, true]);
         assert.deepEqual(handovers[0].hasil, handovers[1].hasil);
+        await expect(call(b, '/selesai', { ...handover, pemakaian_akhir: [] }, handoverKey), 409);
         assert.equal(fixture('stock', data.oil).keluar, 2);
         console.log('[PASS] Pengeluaran manual melawan transaksi dan dua transaksi melawan SKU sama tanpa overselling');
 

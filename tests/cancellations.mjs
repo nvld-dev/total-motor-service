@@ -163,15 +163,20 @@ export async function cancellationTests({ base, client, login, server, php, root
         console.log('[PASS] Pembayaran Rp200.000, kesepakatan Rp150.000, realisasi Rp100.000 + Rp50.000, dana ditahan Rp50.000, ledger dan replay terpisah');
 
         for (const paidAmount of [0, 20000]) {
+            const beforeAnonymousStock = stock(data.oil);
             const anon = await create({ part: data.oil, kind: 'retail' });
             if (paidAmount) await pay(anon, paidAmount);
             const saved = await detail(anon);
             await mutate('cancel', cancelInput(saved, { refund_disepakati: paidAmount }));
             if (paidAmount) await mutate('refund', refund(anon, paidAmount), 201);
             const after = await detail(anon);
+            assert.equal(after.transaksi.status_transaksi, 'batal');
             assert.equal(after.transaksi.status_pembayaran, paidAmount ? 'sebagian' : 'belum_bayar');
             assert.equal(after.ringkasan_refund.sisa_refund, '0.00');
             assert.equal(after.transaksi.nama_pelanggan, null);
+            assert.equal(after.alokasi.length, 0);
+            assert.equal(after.pembayaran.length, paidAmount ? 2 : 0);
+            assert.deepEqual(stock(data.oil), beforeAnonymousStock);
         }
         const odd = await create({ labor: data.odd, price: '105.51', qty: 1 });
         fixture('pay', [odd, '105.51']);
@@ -192,11 +197,16 @@ export async function cancellationTests({ base, client, login, server, php, root
         const increase = correction(current, { jumlah: 1, sesuaikan_tagihan: true });
         await expect(a('/koreksi/tambah', increase, correctionKey), 200);
         assert.equal((await expect(b('/koreksi/tambah', increase, correctionKey), 200)).diulang, true);
+        await expect(b('/koreksi/tambah', { ...increase, jumlah: 2 }, correctionKey), 409);
         current = await detail(correctionId);
         assert.equal(current.items[0].total_hpp, '160000.00');
         assert.equal(current.transaksi.total, '240000.00');
         const fromSecondBatch = current.asal_retur.at(-1);
-        await mutate('return', correction(current, { alokasi_asal: [origin(fromSecondBatch, 1)], sesuaikan_tagihan: true }));
+        const correctionReturn = correction(current, { alokasi_asal: [origin(fromSecondBatch, 1)], sesuaikan_tagihan: true });
+        const returnKey = await issue('koreksi_kembali');
+        const returned = await expect(a('/koreksi/kembali', correctionReturn, returnKey), 200);
+        assert.deepEqual(await expect(b('/koreksi/kembali', correctionReturn, returnKey), 200), { ...returned, diulang: true });
+        await expect(b('/koreksi/kembali', { ...correctionReturn, alasan: 'Alasan berbeda' }, returnKey), 409);
         current = await detail(correctionId);
         assert.equal(current.items[0].harga, '80000.00');
         assert.equal(current.items[0].total_hpp, '100000.00');
