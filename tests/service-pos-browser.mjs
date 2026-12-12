@@ -303,7 +303,36 @@ export async function servicePosTests({ base, php, root, tag, username, password
                     await open(page, detailPath(sample.id_transaksi));
                     await page.locator('[data-transaction-detail]').getByText('Belum Bayar', { exact: true }).waitFor();
                     await noOverflow(page, width);
+                    const checkCardHeaders = async () => {
+                        for (const [id, labels] of [
+                            ['transaction-info', ['Catat Pemakaian', 'Selesaikan Transaksi', 'Batalkan Transaksi']],
+                            ['transaction-payment-summary', ['Catat Pembayaran']],
+                        ]) {
+                            const header = page.locator(`#${id}`).locator('..');
+                            assert.deepEqual((await header.getByRole('button').allTextContents()).map((label) => label.trim()), labels);
+                            const fits = await header.evaluate((element, desktop) => {
+                                const bounds = element.getBoundingClientRect();
+                                const title = element.querySelector('h2').getBoundingClientRect();
+                                const buttons = [...element.querySelectorAll('button')].map((button) => button.getBoundingClientRect());
+                                return buttons.every((button, index) => button.left >= bounds.left && button.right <= bounds.right
+                                    && (!desktop || (Math.abs(button.top + button.height / 2 - title.top - title.height / 2) < 1
+                                        && button.left >= (index === 0 ? title.right : buttons[index - 1].right))));
+                            }, width >= 1366);
+                            assert.ok(fits, `Header ${id} pada ${width} px`);
+                        }
+                        assert.ok(await page.getByRole('button', { name: 'Batalkan Transaksi', exact: true }).evaluate(
+                            (button) => button.classList.contains('button--danger'),
+                        ));
+                    };
+                    await checkCardHeaders();
                     await screenshot(page, 'detail-' + width + '-' + theme);
+                    if (width >= 1366) {
+                        await page.locator('#sidebar-toggle').click();
+                        await checkCardHeaders();
+                        await noOverflow(page, width);
+                        await screenshot(page, 'detail-sidebar-ringkas-' + width + '-' + theme);
+                        await page.locator('#sidebar-toggle').click();
+                    }
                     for (const [label, id, name] of [
                         ['Catat Pemakaian', 'usage', 'pemakaian'], ['Selesaikan Transaksi', 'complete', 'selesai'],
                     ]) {
@@ -315,6 +344,13 @@ export async function servicePosTests({ base, php, root, tag, username, password
                         const bounds = await dialog.boundingBox();
                         assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width && bounds.y + bounds.height <= height);
                         await screenshot(page, name + '-' + width + '-' + theme);
+                        await page.keyboard.press('Escape');
+                        await dialog.waitFor({ state: 'hidden' });
+                    }
+                    for (const [label, id] of [['Batalkan Transaksi', 'cancel'], ['Catat Pembayaran', 'payment']]) {
+                        await page.getByRole('button', { name: label, exact: true }).click();
+                        const dialog = page.locator('#transaction-' + id + '-dialog');
+                        await dialog.waitFor();
                         await page.keyboard.press('Escape');
                         await dialog.waitFor({ state: 'hidden' });
                     }

@@ -37,7 +37,29 @@ View::render('components/transaction-recovery', compact('accountId'));
         <button class="button button--secondary" type="button" data-server-review-confirm>Sudah Ditinjau</button>
     </section>
     <section class="card transaction-panel" aria-labelledby="transaction-info">
-        <h2 id="transaction-info">Informasi Transaksi</h2>
+        <div class="transaction-panel-header">
+            <h2 id="transaction-info">Informasi Transaksi</h2>
+            <?php if ($mayComplete || $mayCancel): ?>
+                <div class="transaction-actions"<?= $mayCancel ? ' id="batal"' : '' ?>>
+                    <?php if ($mayComplete): ?>
+                        <?php if (!$retail && $remaining !== []): ?>
+                            <?php View::render('components/button', [
+                                'label' => 'Catat Pemakaian', 'icon' => 'package', 'variant' => 'secondary',
+                                'controls' => ['open-dialog' => 'transaction-usage-dialog'],
+                            ]); ?>
+                        <?php endif; ?>
+                        <?php View::render('components/button', [
+                            'label' => $retail ? 'Serahkan Barang' : 'Selesaikan Transaksi', 'icon' => 'circle-check',
+                            'controls' => ['open-dialog' => 'transaction-complete-dialog'],
+                        ]); ?>
+                    <?php endif; ?>
+                    <?php if ($mayCancel): ?>
+                        <?php View::render('components/button', ['label' => 'Batalkan Transaksi', 'icon' => 'x', 'variant' => 'danger',
+                            'controls' => ['adjustment-open' => 'cancel']]); ?>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+        </div>
         <dl class="transaction-facts">
             <div><dt>Tanggal transaksi</dt><dd><?= View::e($date($header['tanggal'])) ?></dd></div>
             <div><dt>Administrator</dt><dd><?= View::e($record['administrator']) ?></dd></div>
@@ -65,26 +87,7 @@ View::render('components/transaction-recovery', compact('accountId'));
         <?php if ($inProgress && $record['alasan_penyerahan'] !== null): ?>
             <p id="selesai" class="transaction-notice"><?= View::e($record['alasan_penyerahan']) ?></p>
         <?php endif; ?>
-        <?php if ($mayComplete): ?>
-            <div class="transaction-actions">
-                <?php if (!$retail && $remaining !== []): ?>
-                    <?php View::render('components/button', [
-                        'label' => 'Catat Pemakaian', 'icon' => 'package', 'variant' => 'secondary',
-                        'controls' => ['open-dialog' => 'transaction-usage-dialog'],
-                    ]); ?>
-                <?php endif; ?>
-                <?php View::render('components/button', [
-                    'label' => $retail ? 'Serahkan Barang' : 'Selesaikan Transaksi', 'icon' => 'circle-check',
-                    'controls' => ['open-dialog' => 'transaction-complete-dialog'],
-                ]); ?>
-            </div>
-        <?php endif; ?>
-        <?php if ($mayCancel): ?>
-            <div class="transaction-actions" id="batal">
-                <?php View::render('components/button', ['label' => 'Batalkan Transaksi', 'icon' => 'x', 'variant' => 'danger',
-                    'controls' => ['adjustment-open' => 'cancel']]); ?>
-            </div>
-        <?php elseif ($inProgress): ?>
+        <?php if (!$mayCancel && $inProgress): ?>
             <p class="transaction-notice"><?= View::e($record['alasan_tidak_bisa_batal']) ?></p>
         <?php endif; ?>
     </section>

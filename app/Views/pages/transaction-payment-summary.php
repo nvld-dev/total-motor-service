@@ -5,9 +5,20 @@ use App\Helpers\Rupiah;
 use App\Helpers\View;
 
 $money = static fn (?string $value): string => $value === null ? '—' : Rupiah::formatDecimal($value);
+$showPaymentAction = $refund === null && empty($readOnly) && $balance['boleh_bayar'];
 ?>
 <section class="card transaction-panel" id="pembayaran" aria-labelledby="transaction-payment-summary">
-    <h2 id="transaction-payment-summary"><?= $refund === null ? 'Ringkasan Pembayaran' : 'Ringkasan Refund' ?></h2>
+    <div class="transaction-panel-header">
+        <h2 id="transaction-payment-summary"><?= $refund === null ? 'Ringkasan Pembayaran' : 'Ringkasan Refund' ?></h2>
+        <?php if ($showPaymentAction): ?>
+            <div class="transaction-actions">
+                <?php View::render('components/button', [
+                    'label' => 'Catat Pembayaran', 'icon' => 'wallet',
+                    'controls' => ['payment-open' => ''],
+                ]); ?>
+            </div>
+        <?php endif; ?>
+    </div>
     <?php if ($refund !== null): ?>
         <dl class="transaction-facts">
             <?php foreach (['total_pembayaran' => 'Total pembayaran sebelumnya', 'refund_disepakati' => 'Refund disepakati',
@@ -35,14 +46,7 @@ $money = static fn (?string $value): string => $value === null ? '—' : Rupiah:
             <?php else: ?><?php View::render('components/badge', ['status' => $balance['status_pembayaran']]); ?><?php endif; ?>
         </dd></div>
     </dl>
-    <?php if (empty($readOnly) && $balance['boleh_bayar']): ?>
-        <div class="transaction-actions">
-            <?php View::render('components/button', [
-                'label' => 'Catat Pembayaran', 'icon' => 'wallet',
-                'controls' => ['payment-open' => ''],
-            ]); ?>
-        </div>
-    <?php elseif ($balance['sisa_tagihan'] !== '0.00' && $balance['alasan'] !== null): ?>
+    <?php if (!$showPaymentAction && $balance['sisa_tagihan'] !== '0.00' && $balance['alasan'] !== null): ?>
         <p class="transaction-notice"><?= View::e($balance['alasan']) ?></p>
     <?php endif; ?>
     <?php endif; ?>

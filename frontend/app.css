@@ -677,6 +677,8 @@
 .transaction-recovery { margin-bottom: 16px; border-color: var(--brand); }
 .transaction-actions,
 .transaction-master-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.transaction-panel-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.transaction-panel-header > .transaction-actions { justify-content: flex-end; margin-inline-start: auto; }
 .transaction-master-links,
 [data-pos-stale],
 [data-stock-stale] { color: var(--brand-text); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }

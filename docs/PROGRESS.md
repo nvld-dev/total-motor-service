@@ -38,6 +38,10 @@
 - Histori tetap terhubung ke ID kendaraan setelah perubahan nomor polisi, transfer dan penonaktifan. Pembayaran terkini mengikuti ledger. Skema MySQL tetap pada migration 001–004 dengan 16 tabel, 130 atribut, 24 FK dan 24 CHECK. [Arsitektur dan kontrak Phase 09.2](DECISIONS.md#phase-091--riwayat-servis)
 - Pengujian HTTP, MySQL, Chrome dan regresi terarah dicatat bersama audit database pengembangan baca-saja. Penjadwalan dan pengingat tetap pada scope phase berikutnya. Register technical debt Phase 08 tetap berlaku. [Bukti pengujian](TESTING.md#phase-091--riwayat-servis) · [Register Phase 08](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
 
+## Penyelarasan tombol Detail Transaksi
+
+- Dari checkpoint `5e94fd1`, pindahkan tombol pemakaian, penyelesaian, dan pembatalan ke kanan header Informasi Transaksi serta tombol pencatatan pembayaran ke kanan header Ringkasan Pembayaran. Informasi dan riwayat pembayaran mengikuti header. [Hasil pengujian](TESTING.md#penyelarasan-tombol-detail-transaksi)
+
 ## Perbaikan filter daftar Transaksi
 
 - Pada viewport di atas 1.100 px, tempatkan enam kontrol `/transaksi` dan Reset Filter dalam satu baris, dengan label sejajar dan jarak antarkolom 6 px. Tablet memakai tiga kolom. Pada mobile, pencarian dan status pembayaran memakai lebar penuh. [Hasil pengujian](TESTING.md#perbaikan-filter-daftar-transaksi)
