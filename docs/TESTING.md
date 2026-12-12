@@ -1350,3 +1350,83 @@ Verifikasi 12 Desember 2026 (WIB) dimulai dari checkpoint `1c3426e`. Chrome head
 | Regresi nilai dan definisi | PASS. Varian `tests/authentication.mjs` untuk `--customers`, `--vehicles`, `--spareparts`, `--service-items`, `--inventory`, `--prices`, `--transactions`, dan `--service-history` lulus. Dua pemeriksaan HTML Kendaraan dan Suku Cadang awalnya mencocokkan struktur judul lama. Keduanya lulus setelah assertion disesuaikan, dengan angka harapan yang sama. |
 
 Perintah matriks adalah `node tests/authentication.mjs --kpi`. Bukti visual dummy tersimpan di `storage/ui-testing/kpi-clean-compact/`. Interaksi sentuh diuji melalui emulasi Chrome. Perangkat fisik dan pembaca layar belum diuji.
+
+## Phase 09.3 — Integrasi dan pengujian
+
+Checkpoint awal `5aba896`, verifikasi 12 Desember 2026 WIB. PHP 8.3.37 NTS, Node.js 24.18.0/npm 12.0.2, MySQL 8.0.30, Tailwind 4.3.2 dan Chrome headless 158.0.8127.108. Mutasi HTTP, probe integritas dan fixture hanya memakai `total_motor_service_2_test`. Pemeriksaan metadata dan audit pengembangan membaca agregat. Patch penyesuaian KPI lokal disimpan di `storage/kpi-local-before-phase09-3.patch` sesuai arahan pengguna dan perintah `git apply --check` mengonfirmasi patch dapat dipakai kembali pada baseline.
+
+### Skenario lintas modul
+
+| Skenario `--phase09` | Hasil aktual |
+|---|---|
+| A — Siklus servis | PASS. Master dan penerimaan stok dibuat melalui HTTP. Servis gabungan menerima DP Rp80.000 dan memakai tiga unit dari dua batch, dengan HPP Rp160.000. Detail riwayat menampilkan saldo Rp210.000 dan jadwal Aktif. Pelunasan memperbarui daftar, detail dan ledger tanpa mengubah snapshot atau jadwal. |
+| B — Penggantian | PASS. Servis tanpa interval mempertahankan jadwal asal. Servis ketiga berinterval menyebabkan jadwal sebelumnya Digantikan. Detail transaksi dan riwayat masing-masing menampilkan jadwal yang terkait dengan transaksi tersebut. |
+| C — Perpindahan pemilik | PASS. Kegagalan UPDATE jadwal membatalkan transfer. Transfer yang berhasil membuat jadwal lama Nonaktif dan histori tetap utuh. Completion berinterval milik pelanggan sebelumnya ditolak 422 dengan checksum identik, kemudian selesai tanpa interval dengan kunci yang sama. Transfer kembali mengizinkan jadwal baru dan jadwal lama tetap Nonaktif. |
+| D — Pembatalan dan retail | PASS. Transaksi Proses, Batal dan Retail dikecualikan. Pembatalan dan realisasi refund Rp20.000 menjaga jadwal servis lain. Servis Rp0 tercatat Lunas tanpa baris pembayaran dan menghasilkan jadwal. |
+| E — Integritas historis | PASS. Nama, nomor polisi mentah, identitas historis, item, harga dan pembayaran dipertahankan setelah edit master, transfer dan penonaktifan. Pencarian dan detail menampilkan format nopol yang konsisten dengan checksum identik. |
+| Kontrak `eligibleReminders()` | PASS. Batas H-8/H-7 diuji satu milidetik sebelum dan tepat tengah malam WIB. H-1, hari H dan lewat jatuh tempo eligible. Digantikan, Nonaktif, Selesai, master nonaktif, pemilik berbeda dan nomor WhatsApp invalid dikecualikan. Panggilan membaca kondisi terbaru setelah transfer atau perubahan status. Nilai ID, interval, tanggal target, tanggal servis asal dan terakhir, identitas pelanggan historis dan pemilik, serta hasil normalisasi WhatsApp cocok. Checksum sebelum dan sesudah pembacaan identik. |
+| Audit fixture | PASS. MySQL menolak jadwal ganda per transaksi, referensi yatim dan interval nol. Probe terisolasi mendeteksi jadwal yatim, tiga sumber tidak layak, target salah, interval melampaui rentang `DATE`, dua jadwal aktif, pemilik tidak cocok, tanda terima berubah dan status kunci tidak konsisten. Clamp 31 Januari ke 29 Februari pada tahun kabisat dan jadwal Aktif dengan master nonaktif lolos audit. Probe ledger pembayaran/refund dan alokasi/HPP dari runner transaksi dan nota lulus. Rollback dan pembersihan mengembalikan checksum. |
+
+### Temuan regresi
+
+- Judul daftar Persediaan tertimpa oleh label KPI terakhir sejak perubahan komponen Clean Compact. Perbaikan memakai variabel terpisah untuk judul daftar. Runner tetap menuntut judul **Mutasi Stok** dan **Batch Persediaan** saat tab terkait dipilih.
+- Fixture dropdown awal mengasumsikan daftar sepuluh baris selalu dapat digulir di tablet. Setelah KPI dipadatkan, daftar Pelanggan dan Kendaraan bisa muat penuh. Runner kini menyediakan ruang gulir sementara bila diperlukan dan tetap memeriksa perubahan koordinat serta preservasi fokus, scroll dan dimensi shell.
+- Runner integrasi baru sempat mengharapkan properti ringkasan pemilik dalam JSON detail master. Endpoint mengembalikan ringkasan tersebut dalam fragmen `html`. Pemeriksaan diubah untuk membaca render endpoint dan tetap membandingkan jumlah histori serta status jadwal sebelum dan sesudah transfer.
+
+### Penjadwalan, mesin transaksi, dan browser
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| `--service-scheduling --browser` | PASS. Sembilan contoh kalender mencakup Februari biasa/kabisat, lintas tahun dan tengah malam WIB. Replay lintas sesi membuat satu jadwal dan satu alokasi FIFO. Payload interval berbeda dengan kunci yang sama ditolak 409. Replay lama mempertahankan jadwal pengganti. Dua completion paralel meninggalkan satu jadwal aktif. Kedua urutan persaingan completion dan transfer menghasilkan kepemilikan jadwal yang sah. Injeksi kegagalan INSERT dan UPDATE mengembalikan detail, status, HPP, stok, jadwal serta hasil idempotensi. |
+| `--transactions` | PASS. Lock timeout menghasilkan 409 tanpa tanda terima, lalu retry berhasil. Deadlock InnoDB memicu pengulangan callback satu kali. Perubahan harga, status master dan pengeluaran stok yang bersaing direkonsiliasi. Urutan kunci Phase 09.2 tetap kompatibel dengan FIFO. |
+| `--service-history --browser` dan browser `--service-scheduling --browser` | PASS pada masing-masing matriks Chrome 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844, tema terang dan gelap. Riwayat, detail, filter 40 px/12 px, nopol, navigasi, dialog, interval opsional, preview, validasi dan status teruji. Kasus mobile tambahan memeriksa respons 422 setelah transfer, fokus interval, kirim ulang tanpa interval dan jadwal lama Nonaktif. |
+| `--receipts` | PASS. Preview, pembayaran, refund, nilai pecahan, layar dan media cetak lulus. Enam PDF thermal 58 mm dirender dan checksum tabel tetap sama setelah pencetakan simulasi. |
+| `--kpi` | PASS 80 kombinasi halaman, viewport dan tema termasuk Riwayat Servis; 40 pemeriksaan desktop tambahan dengan sidebar ringkas. Kartu desktop satu baris, 89 px. Titik semantik, ikon monokrom kanan atas, tooltip keyboard/sentuh dan nominal panjang lulus. |
+| Regresi modul lain | PASS. Autentikasi/CSRF, Pelanggan, Kendaraan, Suku Cadang, Jasa Servis, Persediaan, Batch/FIFO, Harga, POS Servis, POS Retail, Payment Engine/UI, Cancellation dan Refund/UI lulus. POS Servis juga memeriksa Segmented Control serta posisi aksi pada header kartu Detail Transaksi. Putaran ulang Pelanggan, Kendaraan dan Persediaan lulus setelah perbaikan terarah. |
+
+### Skema, audit pengembangan, dan smoke
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| `database/migrate.php --verify`, metadata dan `tests/migrations.php` | PASS. Kedua skema cocok dengan migration 001–004, masing-masing 16 tabel InnoDB, 130 atribut, 24 FK dan 24 CHECK aktif. Instalasi baru, upgrade, deteksi drift dan kompatibilitas retail anonim lulus pada skema temporer. |
+| `tests/database.php` | PASS. Constraint, histori, FIFO, saldo dan HPP, pembayaran/refund, lock timeout InnoDB, dan rollback fixture lulus. |
+| Audit akhir skema uji | PASS. Nol transaksi, detail, pembayaran, jadwal, kunci idempotensi, SKU dan selisih setelah fixture dibersihkan. |
+| Audit pengembangan | PASS. `database/audit-transactions.php` dan `database/audit-inventory.php` menghasilkan nol selisih. Terdapat 2 transaksi servis, 4 detail, 1 pembayaran, 0 jadwal, 5 baris idempotensi, serta 2 SKU dengan 22 unit bernilai Rp500.000. Audit nopol dry-run menemukan satu format lama yang masih diterima, tanpa konflik atau format invalid. |
+| Smoke HTTP Laragon | PASS. Root `302` ke login. Login, CSS dan JS Riwayat Servis `200`. Riwayat, detail dan API tanpa sesi dengan `Accept: application/json` memberi `401`. Bootstrap melalui vhost `404`. Jalur proyek melalui `localhost` pada port 80 dan 443 memberi `403`. |
+| Lingkungan, lint dan build | PASS. `tests/environment.php`, PHP lint 190 file, `npm.cmd run check:js`, lint Node 58 file proyek dan Tailwind build selesai. |
+
+### Perintah reproduksi
+
+Jalankan suite bergantian pada skema uji. Runner menghapus fixture yang dibuatnya dan memeriksa kembali kondisi tabel.
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+npm.cmd run build
+npm.cmd run check:js
+node tests/authentication.mjs --browser
+foreach ($tmsSuite in @('customers', 'vehicles', 'spareparts', 'service-items', 'inventory', 'inventory-integration', 'prices')) {
+    node tests/authentication.mjs "--$tmsSuite" --browser
+}
+foreach ($tmsSuite in @('transactions', 'service-pos', 'retail-pos', 'payments', 'payment-ui', 'cancellations', 'cancellation-ui', 'receipts', 'service-history', 'service-scheduling')) {
+    node tests/authentication.mjs "--$tmsSuite" --browser
+}
+node tests/authentication.mjs --kpi
+node tests/authentication.mjs --phase09
+& $tmsPhp tests/environment.php
+rg --files app tests database public config routes -g '*.php' | ForEach-Object { & $tmsPhp -l $_ }
+rg --files tests public/assets/js frontend -g '*.mjs' -g '*.js' -g '!**/vendor/**' | ForEach-Object { node --check $_ }
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/migrations.php
+& $tmsPhp tests/database.php
+& $tmsPhp database/audit-transactions.php
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+& $tmsPhp database/audit-license-plates.php --dry-run
+```
+
+Untuk smoke Laragon, gunakan `curl.exe --noproxy '*' -I` pada rute root, login, CSS, JS Riwayat Servis, detail, API dan jalur internal. Pakai `Accept: application/json` saat memeriksa respons autentikasi rute internal. [Daftar alamat smoke](../README.md#documentroot-dan-perlindungan-localhost)
+
+Log putaran regresi, uji ulang, skenario akhir dan audit JSON tersedia di `storage/ui-testing/phase09-3/`. Screenshot Riwayat Servis ada di `storage/ui-testing/phase09-1/`, penjadwalan di `storage/ui-testing/phase09-2/`, KPI di `storage/ui-testing/kpi-clean-compact/`, dan PDF nota di `storage/ui-testing/phase08-5/`. Cakupan fisik dan aksesibilitas perangkat menunggu verifikasi sesuai register. [Panduan review manual](../README.md#review-integrasi-phase-093) · [Register keterbatasan](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)

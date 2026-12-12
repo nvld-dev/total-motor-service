@@ -18,7 +18,8 @@ final class TransactionAuditRepository
             COUNT(CASE WHEN jenis = 'retail' THEN 1 END) AS retail_transactions,
             (SELECT COUNT(*) FROM transaksi_detail) AS transaction_details,
             (SELECT COUNT(*) FROM pembayaran) AS payment_rows,
-            (SELECT COUNT(*) FROM jadwal_servis) AS schedule_rows
+            (SELECT COUNT(*) FROM jadwal_servis) AS schedule_rows,
+            (SELECT COUNT(*) FROM idempotency_keys) AS idempotency_rows
             FROM transaksi")->fetch();
     }
 
@@ -114,8 +115,19 @@ final class TransactionAuditRepository
                 SELECT COUNT(*) FROM jadwal_servis j JOIN transaksi t USING (id_transaksi)
                 WHERE t.jenis <> 'servis' OR t.status_transaksi <> 'selesai' OR t.tanggal_selesai IS NULL
             ) AS invalid_schedule_sources, (
+                SELECT COUNT(*) FROM (
+                    SELECT id_transaksi FROM jadwal_servis GROUP BY id_transaksi HAVING COUNT(*) > 1
+                ) duplicates
+            ) AS transactions_with_multiple_schedules, (
+                SELECT COUNT(*) FROM jadwal_servis j LEFT JOIN transaksi t USING (id_transaksi)
+                WHERE j.interval_bulan <= 0
+                    OR j.interval_bulan > (9999 - YEAR(t.tanggal_selesai)) * 12 + 12 - MONTH(t.tanggal_selesai)
+            ) AS invalid_schedule_intervals, (
                 SELECT COUNT(*) FROM jadwal_servis j JOIN transaksi t USING (id_transaksi)
-                WHERE NOT (j.tanggal_servis_berikutnya <=> DATE_ADD(DATE(t.tanggal_selesai), INTERVAL j.interval_bulan MONTH))
+                WHERE CASE WHEN t.tanggal_selesai IS NOT NULL AND j.interval_bulan
+                    BETWEEN 1 AND (9999 - YEAR(t.tanggal_selesai)) * 12 + 12 - MONTH(t.tanggal_selesai)
+                    THEN j.tanggal_servis_berikutnya <> DATE_ADD(DATE(t.tanggal_selesai), INTERVAL j.interval_bulan MONTH)
+                    ELSE FALSE END
             ) AS schedule_target_mismatches, (
                 SELECT COUNT(*) FROM (
                     SELECT t.id_kendaraan FROM jadwal_servis j JOIN transaksi t USING (id_transaksi)
@@ -125,7 +137,23 @@ final class TransactionAuditRepository
                 SELECT COUNT(*) FROM jadwal_servis j JOIN transaksi t USING (id_transaksi)
                 LEFT JOIN kendaraan v USING (id_kendaraan)
                 WHERE j.status = 'aktif' AND (v.id_kendaraan IS NULL OR NOT (v.id_pelanggan <=> t.id_pelanggan))
-            ) AS active_schedule_owner_mismatches
+            ) AS active_schedule_owner_mismatches, (
+                SELECT COUNT(*) FROM idempotency_keys i
+                WHERE (i.fingerprint IS NULL) <> (i.id_transaksi IS NULL)
+                    OR (i.fingerprint IS NULL) <> (i.result IS NULL)
+                    OR (i.operation LIKE 'ditutup.%' AND i.fingerprint IS NOT NULL)
+            ) AS idempotency_state_mismatches, (
+                SELECT COUNT(*) FROM idempotency_keys i LEFT JOIN jadwal_servis j USING (id_transaksi)
+                WHERE i.operation = 'transaksi.selesai' AND i.fingerprint IS NOT NULL
+                    AND (j.id_jadwal IS NOT NULL OR JSON_CONTAINS_PATH(i.result, 'one', '$.jadwal'))
+                    AND (j.id_jadwal IS NULL OR NOT (
+                        (JSON_EXTRACT(i.result, '$.jadwal.id_jadwal') <=> CAST(j.id_jadwal AS JSON))
+                        AND (JSON_EXTRACT(i.result, '$.jadwal.id_transaksi') <=> CAST(j.id_transaksi AS JSON))
+                        AND (JSON_EXTRACT(i.result, '$.jadwal.interval_bulan') <=> CAST(j.interval_bulan AS JSON))
+                        AND (i.result->>'$.jadwal.tanggal_servis_berikutnya' <=> CAST(j.tanggal_servis_berikutnya AS CHAR))
+                        AND (i.result->>'$.jadwal.status' <=> 'aktif')
+                    ))
+            ) AS idempotency_schedule_receipt_mismatches
             SQL)->fetch() + $this->orphans();
     }
 

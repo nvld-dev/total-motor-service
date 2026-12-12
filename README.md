@@ -458,6 +458,17 @@ Pilih **Detail Riwayat Servis** untuk memeriksa jasa, suku cadang, qty tagihan, 
 
 Jalankan `node tests/authentication.mjs --service-scheduling --browser` untuk mengulang uji HTTP, kalender, konkurensi, rollback, dan Chrome dengan profil `total_motor_service_2_test`. Bukti visual dummy tersedia di `storage/ui-testing/phase09-2/`. Audit pengembangan memakai `APP_ENV=local` dan `database/audit-transactions.php` dalam transaksi baca-saja. [Kontrak penjadwalan](docs/DECISIONS.md#phase-092--penjadwalan-servis) · [Bukti pengujian](docs/TESTING.md#phase-092--penjadwalan-servis)
 
+### Review integrasi Phase 09.3
+
+Gunakan `APP_ENV=test` pada seeder administrator dummy dan saat menjalankan server bawaan PHP dari root proyek dengan `-S 127.0.0.1:8000 -t public`. Jalankan `node tests/authentication.mjs --phase09` untuk membuat, menguji, dan membersihkan fixture pada `total_motor_service_2_test`. Jalankan runner yang memakai skema uji secara bergantian agar pemeriksaan jumlah baris dan checksum dapat dibandingkan. [Penyiapan skema uji](#database-lokal-dan-pengujian) · [Seeder administrator](#membuat-administrator-awal)
+
+1. Pada POS Servis, pilih pelanggan dan kendaraan dummy, lalu tambahkan satu jasa dan tiga unit suku cadang dari dua batch. Catat DP dan satu unit pemakaian aktual. Buka **Selesaikan Transaksi**, periksa preview interval satu bulan, lalu konfirmasi dua unit tersisa. Cocokkan FIFO, HPP, saldo dan jadwal Aktif dengan Detail Transaksi dan Riwayat Servis.
+2. Lunasi transaksi dari detail. Muat ulang daftar dan Detail Riwayat Servis. Periksa bahwa status menjadi **Lunas**, nilai sisa tagihan Rp0, dan kedua pembayaran tercatat. Cocokkan tanggal, barang, harga, pelanggan, pelat historis dan jadwal dengan nilai sebelumnya.
+3. Selesaikan servis berikutnya tanpa interval, lalu selesaikan servis lain dengan interval berbeda. Bandingkan bagian **Jadwal Servis Berikutnya** di setiap detail. Transfer kendaraan dan periksa bahwa jadwal terbaru menjadi **Nonaktif**. Pada transaksi Proses dari pemilik sebelumnya, coba isi interval, periksa pesan validasi, lalu kosongkan interval dan kirim ulang.
+4. Ulangi pembacaan daftar, detail dan modal dalam mode terang dan gelap. Di desktop, periksa filter 40 px dalam satu baris, KPI, tooltip, dan posisi tombol di header kartu. Di tablet dan ponsel, periksa navigasi, pelat yang terformat, dan formulir tanpa luapan horizontal.
+
+Untuk audit, jalankan `database/migrate.php --verify` dan `database/audit-transactions.php` menggunakan PHP 8.3 dengan `APP_ENV=local`. Audit mencetak penghitung agregat jadwal, snapshot, stok, HPP, pembayaran, refund dan idempotensi. Kode keluar `0` menandakan seluruh pemeriksaan konsisten. Gunakan `APP_ENV=test` untuk memeriksa skema uji. [Perintah dan bukti Phase 09.3](docs/TESTING.md#phase-093--integrasi-dan-pengujian)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.

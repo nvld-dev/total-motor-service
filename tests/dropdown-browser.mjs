@@ -19,6 +19,26 @@ function snapshot() {
 }
 
 export async function verifyFloatingActions(page, listing) {
+    // The compact KPI row can leave the ten-row tablet fixture shorter than the viewport.
+    // Supply scroll room for this interaction test without changing the application layout.
+    const spacer = await page.evaluateHandle(() => {
+        const scroll = document.scrollingElement;
+        if (scroll.scrollHeight - scroll.clientHeight >= 24) return null;
+        const element = document.createElement('div');
+        element.style.height = '25vh';
+        element.setAttribute('aria-hidden', 'true');
+        document.body.append(element);
+        return element;
+    });
+    try {
+        await checkFloatingActions(page, listing);
+    } finally {
+        await spacer.evaluate((element) => element?.remove());
+        await spacer.dispose();
+    }
+}
+
+async function checkFloatingActions(page, listing) {
     const submitters = listing.locator('[data-record]:visible [data-dropdown] > summary');
     const last = await submitters.count() - 1;
     assert.equal(last, 9);

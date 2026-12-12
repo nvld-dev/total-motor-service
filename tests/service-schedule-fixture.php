@@ -55,20 +55,25 @@ return match ($argv[3]) {
     'audit' => array_intersect_key((new TransactionAuditRepository($db))->discrepancies(), array_flip([
         'invalid_schedule_sources', 'schedule_target_mismatches', 'vehicles_with_multiple_active_schedules', 'active_schedule_owner_mismatches',
     ])),
-    'fault', 'pause-completion', 'pause-transfer' => (static function () use ($argv, $db, $fixture): array {
+    'fault', 'fault-transfer', 'pause-completion', 'pause-transfer' => (static function () use ($argv, $db, $fixture): array {
         $input = json_decode((string) fgets(STDIN), true, 32, JSON_THROW_ON_ERROR);
         $sql = $argv[4] === 'insert' ? 'INSERT INTO jadwal_servis' : 'UPDATE jadwal_servis SET status';
-        $db->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ScheduleProbeStatement::class, [$sql, $argv[3] !== 'fault']]);
+        $pause = str_starts_with($argv[3], 'pause-');
+        $transfer = str_ends_with($argv[3], '-transfer');
+        $db->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ScheduleProbeStatement::class, [$sql, $pause]]);
         try {
-            if ($argv[3] === 'pause-transfer') {
+            if ($transfer) {
                 $vehicles = new VehicleService($db, new VehicleRepository($db), new CustomerRepository($db));
                 $vehicles->transfer($input['id'], $input['payload']);
                 return ['transferred' => true];
             }
             return (new TransactionService($db))->complete($fixture->user, $input['key'], $input['payload']);
         } catch (PDOException $error) {
-            if ($argv[3] !== 'fault' || $error->getMessage() !== 'Kegagalan jadwal fixture.') {
+            if ($pause || $error->getMessage() !== 'Kegagalan jadwal fixture.') {
                 throw $error;
+            }
+            if ($transfer) {
+                return ['rolledBack' => !$db->inTransaction()];
             }
             return ['rolledBack' => !$db->inTransaction(), 'keySaved' => $fixture->keySaved($input['key'])];
         }

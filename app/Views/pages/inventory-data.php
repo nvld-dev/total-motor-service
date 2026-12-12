@@ -8,7 +8,7 @@ use App\Models\Inventory;
 $number = static fn (int $value): string => number_format($value, 0, ',', '.');
 $money = static fn (?string $value): string => $value === null ? '—' : Rupiah::formatDecimal($value);
 $form = 'inventory-filters';
-$label = $batches ? 'Batch Persediaan' : 'Mutasi Stok';
+$listTitle = $batches ? 'Batch Persediaan' : 'Mutasi Stok';
 $noun = $batches ? 'batch' : 'mutasi';
 ?>
 <section id="ringkasan-stok" class="inventory-summary" aria-labelledby="inventory-summary-title" data-list-summary>
@@ -28,7 +28,7 @@ $noun = $batches ? 'batch' : 'mutasi';
     <?php endif; ?>
 </section>
 <section id="daftar-persediaan" class="card inventory-list" aria-labelledby="inventory-list-title">
-    <h2 id="inventory-list-title"><?= View::e($label) ?></h2>
+    <h2 id="inventory-list-title"><?= View::e($listTitle) ?></h2>
     <?php
     $fields = [
         ['id' => 'inventory-search', 'name' => 'q', 'label' => 'Cari suku cadang', 'type' => 'search',

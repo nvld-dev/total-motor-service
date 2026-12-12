@@ -32,6 +32,16 @@
 | 08 — Payment, Refund & Receipt | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna. |
 | 09.1 — Riwayat Servis | Implementasi dan pengujian terarah selesai. Siap ditinjau pengguna. |
 | 09.2 — Penjadwalan Servis | Kriteria teknis terpenuhi. Uji kalender, siklus jadwal, konkurensi, rollback, Chrome, regresi terarah, dan audit baca-saja lulus. Siap ditinjau pengguna. |
+| 09.3 — Integrasi dan pengujian | Selesai. Skenario A–E, kontrak baca Phase 10, audit fixture, audit pengembangan, matriks Chrome dan regresi menyeluruh lulus. |
+| 09 — Riwayat Servis dan Penjadwalan | Definition of Done teknis terpenuhi. Siap ditinjau pengguna pada checkpoint Git lokal. |
+| 10 — Pengingat WhatsApp | Belum dimulai. Kontrak eligibility baca-saja terverifikasi. |
+
+## Penutupan Phase 09.3
+
+- Mulai dari `5aba896`. Integrasi mencakup siklus servis, pelunasan, penggantian jadwal, transfer pemilik, pembatalan, retail, servis Rp0 dan preservasi snapshot. Replay, konflik interval, konkurensi dan rollback completion maupun transfer terverifikasi.
+- Audit baca-saja memeriksa sumber, interval, tanggal jadwal dan tanda terima completion. Probe dummy mendeteksi anomali yang ditanam dan skema uji kembali bersih. Audit pengembangan menemukan nol selisih pada migration 001–004 dengan 16 tabel, 130 atribut, 24 FK dan 24 CHECK. [Keputusan integritas](DECISIONS.md#phase-093--integrasi-dan-pengujian)
+- Judul daftar Persediaan diperbaiki setelah label KPI ditemukan menimpanya. Fixture browser dropdown menyediakan ruang gulir untuk layout ringkas. Putaran ulang Pelanggan, Kendaraan dan Persediaan serta regresi modul lain lulus. [Bukti pengujian](TESTING.md#phase-093--integrasi-dan-pengujian)
+- Phase 09 siap direview tanpa blocker kritis. Verifikasi scanner, printer thermal, perangkat mobile dan pembaca layar, kebijakan kasus nominal pecahan dan koreksi khusus, identitas D10, backup/restore serta kesiapan deployment tetap tercatat. [Review manual](../README.md#review-integrasi-phase-093) · [Register keterbatasan](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
 
 ## Perubahan Phase 09.2
 
