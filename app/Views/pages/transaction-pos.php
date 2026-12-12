@@ -60,10 +60,19 @@ $initial = $record === null ? null : [
                         <ul class="field-error" aria-live="polite" data-scan-errors></ul>
                     </div>
                 <?php else: ?>
-                    <?php View::render('components/field', [
-                        'type' => 'select', 'id' => 'pos-item-type', 'name' => 'item_type', 'label' => 'Jenis item',
-                        'options' => ['jasa' => 'Jasa', 'sparepart' => 'Suku Cadang'], 'value' => 'jasa',
-                    ]); ?>
+                    <fieldset id="pos-item-type" class="transaction-item-type">
+                        <legend>Jenis item</legend>
+                        <div class="transaction-item-segments">
+                            <label>
+                                <input class="sr-only" type="radio" name="item_type" value="jasa" checked>
+                                <span><?php View::icon('wrench', 17); ?> Jasa</span>
+                            </label>
+                            <label>
+                                <input class="sr-only" type="radio" name="item_type" value="sparepart">
+                                <span><?php View::icon('package', 17); ?> Suku Cadang</span>
+                            </label>
+                        </div>
+                    </fieldset>
                 <?php endif; ?>
                 <?php View::render('components/searchable-selector', [
                     'id' => 'pos-item', 'name' => 'item_lookup', 'label' => 'Cari dan tambahkan item',

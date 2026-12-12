@@ -673,6 +673,28 @@
 .transaction-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
 .transaction-types .button, [data-clear-customer] { justify-self: start; }
 .transaction-scan { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.transaction-item-type { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.transaction-item-type legend { margin-bottom: 5px; padding: 0; font-size: 12px; font-weight: 600; }
+.transaction-item-segments {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 42px;
+    border: 1px solid var(--control-border); border-radius: 8px;
+    background: var(--subtle); color: var(--muted);
+}
+.transaction-item-segments label { position: relative; display: grid; min-width: 0; cursor: pointer; }
+.transaction-item-segments label + label { border-inline-start: 1px solid var(--control-border); }
+.transaction-item-segments span {
+    display: flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 6px;
+    font-size: 14px; text-align: center;
+    transition: background-color var(--duration), color var(--duration);
+}
+.transaction-item-segments .icon { flex: none; }
+.transaction-item-segments label:first-child span { border-radius: 7px 0 0 7px; }
+.transaction-item-segments label:last-child span { border-radius: 0 7px 7px 0; }
+.transaction-item-segments input:checked + span { background: #c2410c; color: var(--white); }
+.transaction-item-segments input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: -3px; }
+@media (max-width: 600px) {
+    .transaction-item-segments { min-height: 44px; }
+}
 [data-scan-errors] { overflow-wrap: anywhere; }
 .transaction-recovery { margin-bottom: 16px; border-color: var(--brand); }
 .transaction-actions,

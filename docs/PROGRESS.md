@@ -42,6 +42,10 @@
 
 - Dari checkpoint `5e94fd1`, pindahkan tombol pemakaian, penyelesaian, dan pembatalan ke kanan header Informasi Transaksi serta tombol pencatatan pembayaran ke kanan header Ringkasan Pembayaran. Informasi dan riwayat pembayaran mengikuti header. [Hasil pengujian](TESTING.md#penyelarasan-tombol-detail-transaksi)
 
+## Pemilih jenis item POS Servis
+
+- Dari checkpoint `ac8866f`, POS Servis Baru dan Edit Servis memakai dua pilihan radio horizontal untuk Jasa dan Suku Cadang. Perpindahan jenis memakai reset pencarian yang sudah ada untuk membatalkan permintaan lama dan membersihkan hasil, dengan isi keranjang tetap tersedia. [Hasil pengujian](TESTING.md#pemilih-jenis-item-pos-servis)
+
 ## Perbaikan filter daftar Transaksi
 
 - Pada viewport di atas 1.100 px, tempatkan enam kontrol `/transaksi` dan Reset Filter dalam satu baris, dengan label sejajar dan jarak antarkolom 6 px. Tablet memakai tiga kolom. Pada mobile, pencarian dan status pembayaran memakai lebar penuh. [Hasil pengujian](TESTING.md#perbaikan-filter-daftar-transaksi)

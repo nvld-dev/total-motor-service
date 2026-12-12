@@ -167,7 +167,7 @@ export function setupTransactionPos(form, operations) {
             summarize();
         },
     });
-    type?.addEventListener('change', () => {
+    form.querySelector('#pos-item-type')?.addEventListener('change', () => {
         itemSelector.reset();
         itemSelector.input.placeholder = type.value === 'jasa' ? 'Cari nama jasa' : 'Cari kode atau nama suku cadang';
         form.querySelector('[data-stock-note]').hidden = type.value === 'jasa';

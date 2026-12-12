@@ -115,12 +115,12 @@ export async function servicePosTests({ base, php, root, tag, username, password
             await choose(page, 'pos-vehicle', plate, true);
         }
         async function addOil(page, quantity = 2) {
-            await page.locator('#pos-item-type').selectOption('sparepart');
+            await page.locator('#pos-item-type label').filter({ hasText: 'Suku Cadang' }).click();
             await choose(page, 'pos-item', prefix + 'OIL');
             await page.locator('[data-quantity]').last().fill(String(quantity));
         }
         async function addLabor(page, name = 'Ganti Oli') {
-            await page.locator('#pos-item-type').selectOption('jasa');
+            await page.locator('#pos-item-type label').filter({ hasText: 'Jasa' }).click();
             await choose(page, 'pos-item', prefix + name, true);
         }
         const noOverflow = (page, width) => page.evaluate(() => ({
@@ -285,6 +285,26 @@ export async function servicePosTests({ base, php, root, tag, username, password
                     assert.equal(new URL(page.url()).pathname, posPath);
                     assert.equal(await selector(page, 'pos-vehicle').isDisabled(), true);
                     await selectIdentity(page);
+                    const segments = page.getByRole('group', { name: 'Jenis item' });
+                    const laborOption = segments.getByRole('radio', { name: 'Jasa' });
+                    const part = segments.getByRole('radio', { name: 'Suku Cadang' });
+                    const search = selector(page, 'pos-item');
+                    assert.ok(await laborOption.isChecked());
+                    assert.equal(await search.getAttribute('placeholder'), 'Cari nama jasa');
+                    await search.fill(prefix + 'Ganti Oli');
+                    await page.locator('#pos-item-options').getByRole('option').first().waitFor();
+                    await laborOption.focus();
+                    await laborOption.press('ArrowRight');
+                    assert.ok(await part.isChecked());
+                    assert.equal(await search.inputValue(), '');
+                    assert.equal(await page.locator('#pos-item-options').getByRole('option').count(), 0);
+                    assert.equal(await search.getAttribute('placeholder'), 'Cari kode atau nama suku cadang');
+                    await page.waitForFunction(() => getComputedStyle(document.querySelector('#pos-item-type input:checked + span')).backgroundColor === 'rgb(194, 65, 12)');
+                    const [left, right] = await segments.locator('label').evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().toJSON()));
+                    assert.equal(left.top, right.top);
+                    assert.ok(Math.abs(left.width - right.width) < 1);
+                    assert.equal(left.height, width <= 600 ? 42 : 40);
+                    assert.equal(await part.evaluate((input) => getComputedStyle(input.nextElementSibling).outlineStyle), 'solid');
                     await addOil(page);
                     await addLabor(page);
                     await summary(page, 'subtotal', 'Rp210.000');
@@ -434,6 +454,8 @@ export async function servicePosTests({ base, php, root, tag, username, password
             console.log('[PASS] Submit ganda, respons putus sesudah commit, tab baru hanya dapat mencari nota, reload dan Periksa Hasil di tab awal');
 
             await open(page, editPath(savedId));
+            assert.ok(await page.getByRole('radio', { name: 'Jasa' }).isChecked());
+            assert.equal(await page.locator('[data-cart] [data-quantity]').count(), 2);
             await page.locator('#pos-discount-type').selectOption('persen');
             await page.locator('#pos-discount-value').fill('10');
             await summary(page, 'total', 'Rp189.000');

@@ -1261,3 +1261,9 @@ Pengujian perangkat fisik dan pembaca layar, printer thermal dan scanner fisik, 
 - `npm.cmd run build`, `npm.cmd run check:js`, `node --check tests/service-pos-browser.mjs` dan PHP 8.3.37 `-l` untuk kedua template lulus.
 - `node tests/authentication.mjs --service-pos --browser` memeriksa kedua header pada 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844 di Chrome 158 dalam tema terang dan gelap. Kedua ukuran desktop diuji dengan sidebar terbuka dan ringkas. Urutan tombol, kesejajaran vertikal, batas card, kelas merah pembatalan, dan pembukaan serta penutupan empat dialog lulus di seluruh kombinasi. Bukti visual berada di `storage/ui-testing/phase08-1/servis/detail-*.png`.
 - Regresi POS Servis, `node tests/authentication.mjs --payment-ui --browser` dan `node tests/authentication.mjs --cancellation-ui --browser` lulus. Skenario mencakup konfirmasi, pemakaian dan penyelesaian, DP dan pelunasan, pembatalan dan refund, serta pemulihan hasil setelah respons terputus dan replay idempotensi.
+
+## Pemilih jenis item POS Servis
+
+- `npm.cmd run build`, `npm.cmd run check:js`, `node --check tests/service-pos-browser.mjs`, dan PHP 8.3.37 `-l app/Views/pages/transaction-pos.php` lulus.
+- `node tests/authentication.mjs --service-pos --browser` lulus pada 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 dalam tema terang dan gelap. Pengujian mencakup dua segmen sama lebar dalam satu baris, tinggi kontrol, warna aktif, fokus dan tombol panah, pilihan awal Jasa, reset input dan hasil pencarian, placeholder, keranjang campuran, dan penyimpanan dari Edit Servis. Bukti visual POS berada di `storage/ui-testing/phase08-1/servis/`.
+- `node tests/authentication.mjs --retail-pos --browser` lulus pada matriks yang sama. POS Retail tetap langsung mencari suku cadang dan tidak merender pemilih jenis item.
