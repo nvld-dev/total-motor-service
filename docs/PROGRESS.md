@@ -35,7 +35,14 @@
 | 09.3 — Integrasi dan pengujian | Selesai. Skenario A–E, kontrak baca Phase 10, audit fixture, audit pengembangan, matriks Chrome dan regresi menyeluruh lulus. |
 | 09 — Riwayat Servis dan Penjadwalan | Selesai dan disetujui, termasuk penyelarasan KPI Clean Compact pada checkpoint `de733a4`. |
 | 10.1 — Reminder Engine dan Query Data | Fondasi backend, kontrak JSON baca-saja, uji khusus, lima regresi terarah, dan audit lulus. Siap ditinjau pengguna. |
-| 10 — Pengingat WhatsApp | Phase 10.2 menunggu arahan pengguna. |
+| 10.2 — Reminder Management UI | Halaman pengingat, akses riwayat dari detail Riwayat Servis, dan pemeriksaan teknis selesai. Siap ditinjau pengguna. |
+| 10 — Pengingat WhatsApp | Phase 10.3 menunggu review Phase 10.2 dan arahan pengguna. |
+
+## Perubahan Phase 10.2
+
+- Checkpoint awal `579b085`. Sidebar, navigasi bawah, dan drawer mengarah ke `/pengingat-servis`. Halaman memakai tiga KPI global, pencarian privat dan filter instan, paginasi dari server, daftar desktop, kartu tablet dan ponsel, serta dialog detail dan riwayat. Detail memuat kondisi aktual dan daftar diperbarui setelah dialog mendeteksi jadwal yang sudah tidak memenuhi syarat.
+- Riwayat mengikuti snapshot catatan, termasuk jadwal yang telah keluar dari daftar kandidat. Detail Riwayat Servis menyediakan tautan langsung ke riwayat jadwal asal. [Panduan review](../README.md#pengingat-servis-phase-102) · [Keputusan](DECISIONS.md#phase-102--reminder-management-ui)
+- Browser Chrome lulus pada empat viewport dalam dua tema, dengan sidebar desktop terbuka dan ringkas. Reminder Engine, regresi terarah, build, lint, smoke HTTP, dan verifikasi skema lulus. Audit baca-saja menemukan nol selisih. Register technical debt tetap berlaku. [Bukti pengujian](TESTING.md#phase-102--reminder-management-ui) · [Register](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
 
 ## Perubahan Phase 10.1
 

@@ -153,6 +153,9 @@ return [
     '/riwayat-servis/detail' => [
         'methods' => ['GET' => $serviceHistory->detail(...), 'HEAD' => $serviceHistory->detail(...)],
     ],
+    '/pengingat-servis' => [
+        'methods' => ['GET' => $reminders->page(...), 'HEAD' => $reminders->page(...)],
+    ],
     '/api/pengingat-servis' => [
         'methods' => ['GET' => $reminders->index(...), 'HEAD' => $reminders->index(...)],
     ],

@@ -77,6 +77,8 @@ final class ReminderService
             $schedule = $this->schedule($id);
             $schedule['no_polisi_historis'] = $schedule['no_polisi_historis'] === null
                 ? null : LicensePlate::format($schedule['no_polisi_historis']);
+            $schedule['no_polisi'] = $schedule['no_polisi'] === null ? null : LicensePlate::format($schedule['no_polisi']);
+            $schedule['no_whatsapp'] = CustomerService::normalizeWhatsApp($schedule['no_whatsapp'] ?? '');
             return [
                 'tanggal_acuan' => $today->format('Y-m-d'),
                 'jadwal' => $schedule,

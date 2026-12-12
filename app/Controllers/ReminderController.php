@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Helpers\Database;
+use App\Helpers\View;
 use App\Helpers\WebResponse;
+use App\Services\Csrf;
 use App\Services\ReminderService;
 use App\Services\Session;
 use App\Services\TransactionInput;
@@ -14,8 +16,25 @@ use JsonException;
 
 final class ReminderController
 {
-    public function __construct(private readonly string $environment, private readonly Session $session)
+    public function __construct(
+        private readonly string $appName,
+        private readonly string $environment,
+        private readonly Csrf $csrf,
+        private readonly Session $session,
+    ) {
+    }
+
+    public function page(array $account): void
     {
+        View::render('layouts/base', [
+            'title' => 'Pengingat Servis', 'appName' => $this->appName,
+            'navigation' => require dirname(__DIR__, 2) . '/config/navigation.php',
+            'navigationUrls' => ['dashboard' => '/dashboard', 'pelanggan' => '/pelanggan', 'kendaraan' => '/kendaraan',
+                'suku-cadang' => '/suku-cadang', 'jasa-servis' => '/jasa-servis', 'persediaan' => '/persediaan'],
+            'active' => 'pengingat', 'page' => 'pages/reminders', 'script' => '/assets/js/reminders.js',
+            'accountName' => $account['nama'], 'csrfToken' => $this->csrf->token(),
+            'pageData' => ['token' => $this->csrf->token()],
+        ]);
     }
 
     public function index(): void

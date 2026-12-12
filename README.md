@@ -486,6 +486,16 @@ Kandidat dan konteks preview membawa ID jadwal/transaksi/kendaraan, `id_pelangga
 
 `ReminderService::eligibleReminder($id)` membaca ulang keadaan terkini dan mengembalikan konteks yang sama dengan `pengingat` untuk dipakai sebelum tindakan pada phase berikutnya. Jalankan `node tests/authentication.mjs --reminders` pada profil database uji. [Aturan dan arsitektur](docs/DECISIONS.md#phase-101--reminder-engine-dan-query-data) · [Bukti pengujian](docs/TESTING.md#phase-101--reminder-engine-dan-query-data)
 
+## Pengingat Servis Phase 10.2
+
+Masuk sebagai administrator dan pilih **Pengingat Servis** di sidebar atau **Pengingat** di navigasi bawah. Tiga KPI menampilkan seluruh jadwal yang memenuhi syarat. Daftar mengikuti urutan tanggal target lalu ID jadwal, dengan maksimal 10 jadwal per halaman. Ketik nama pemilik, kendaraan, atau nopol dengan atau tanpa spasi. Pilih klasifikasi atau gunakan **Reset Filter** untuk kembali ke daftar awal.
+
+Buka **Detail Pengingat** untuk melihat pemilik dan WhatsApp terkini, jadwal, serta tanggal servis asal dan terakhir. Buka **Riwayat Pengingat** untuk melihat waktu konfirmasi, administrator, nomor tujuan historis, pesan, dan keterangan. Untuk jadwal yang sudah Digantikan atau Nonaktif, buka detail transaksi asal di **Riwayat Servis**, lalu pilih **Riwayat Pengingat** pada bagian Jadwal Servis Berikutnya.
+
+API detail menambahkan konteks pemilik dan kendaraan terkini ke objek `jadwal`. WhatsApp terkini memakai normalisasi bersama dan bernilai `null` bila nomor tidak valid atau pemilik tidak tersedia. Nilai `pengingat` tetap menjadi penanda kelayakan. Respons riwayat menambahkan `nama_admin` dari akun yang dirujuk oleh `id_user`. Nama mengikuti data akun terkini. Nomor tujuan, pesan, waktu konfirmasi, dan keterangan berasal dari catatan tersimpan.
+
+Uji dengan `node tests/authentication.mjs --reminders --browser` menggunakan `total_motor_service_2_test`. Bukti tangkapan layar tersedia secara lokal di `storage/ui-testing/reminders/`. Bila pengembangan belum memiliki jadwal eligible, halaman menampilkan KPI nol dan empty state. Preview, pembukaan WhatsApp, dan konfirmasi pengiriman dijadwalkan untuk Phase 10.3 setelah review. [Bukti pengujian](docs/TESTING.md#phase-102--reminder-management-ui)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.

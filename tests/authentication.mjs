@@ -339,6 +339,10 @@ try {
     } else if (process.argv.includes('--reminders')) {
         const { reminderTests } = await import('./reminders.mjs');
         await reminderTests({ base, client, login, php, root, tag });
+        if (process.argv.includes('--browser')) {
+            const { reminderBrowserTests } = await import('./reminder-browser.mjs');
+            await reminderBrowserTests({ base, client, login, php, root, tag });
+        }
     } else if (process.argv.includes('--service-scheduling')) {
         const { serviceScheduleTests } = await import('./service-scheduling.mjs');
         await serviceScheduleTests({ base, client, login, server, php, root, tag });

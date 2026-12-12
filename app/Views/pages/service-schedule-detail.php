@@ -13,5 +13,11 @@ use App\Helpers\View;
             <div><dt>Tanggal servis berikutnya</dt><dd><?= View::e(date('d/m/Y', strtotime($schedule['tanggal_servis_berikutnya']))) ?></dd></div>
             <div><dt>Status jadwal</dt><dd><?php View::render('components/badge', ['status' => $schedule['status']]); ?></dd></div>
         </dl>
+        <?php if (!empty($showReminderHistory)): ?>
+            <?php View::render('components/button', [
+                'label' => 'Riwayat Pengingat', 'href' => '/pengingat-servis?riwayat=' . $schedule['id_jadwal'],
+                'icon' => 'history', 'variant' => 'secondary',
+            ]); ?>
+        <?php endif; ?>
     <?php endif; ?>
 </section>

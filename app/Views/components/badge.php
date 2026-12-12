@@ -22,6 +22,9 @@ use App\Helpers\View;
     'mendekati_jadwal' => ['Mendekati Jadwal', 'info'],
     'jatuh_tempo' => ['Jatuh Tempo', 'warning'],
     'lewat_jadwal' => ['Lewat Jadwal', 'danger'],
+    'akan_jatuh_tempo' => ['Akan Jatuh Tempo', 'info'],
+    'jatuh_tempo_hari_ini' => ['Jatuh Tempo Hari Ini', 'warning'],
+    'lewat_jatuh_tempo' => ['Lewat Jatuh Tempo', 'danger'],
     'dikonfirmasi_manual' => ['Dikonfirmasi Manual', 'success'],
     default => ['Status tidak dikenal', 'neutral'],
 };

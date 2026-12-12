@@ -1470,3 +1470,39 @@ $env:APP_ENV = 'local'
 Untuk audit metadata, periksa `information_schema.TABLES`, `COLUMNS` dan `TABLE_CONSTRAINTS` dengan `TABLE_SCHEMA` atau `CONSTRAINT_SCHEMA = DATABASE()`. Gunakan `COUNT(*)` untuk jadwal dan riwayat, lalu hitung kandidat dengan kontrak eligibility dalam transaksi baca-saja. Untuk smoke vhost, jalankan `curl.exe --noproxy '*' -I` dengan `Accept: application/json`. Tambahkan `-X POST` untuk `/api/pengingat-servis/cari`.
 
 Regresi menyeluruh, antarmuka pengingat dan alur konfirmasi manual mengikuti fase penanggung jawabnya. Matriks Chrome KPI Phase 09 dan verifikasi perangkat tetap tercatat. [KPI Clean Compact](#kpi-card-modern-industrial-pro--clean-compact) · [Register keterbatasan](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
+
+## Phase 10.2 — Reminder Management UI
+
+Pengujian pada 12 Desember 2026 (WIB) memakai Chrome 158.0.8127.108, PHP 8.3.37 dan MySQL 8. Fixture dibuat dan dibersihkan melalui runner pada `total_motor_service_2_test`.
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Matriks Chrome | **PASS**. 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844 pada tema Light dan Dark. Sidebar desktop terbuka dan ringkas, navigasi bawah dan drawer mobile, tiga KPI, tooltip, filter, pagination, tabel atau kartu, serta dialog detail dan riwayat terverifikasi. Tidak ada luapan horizontal. Kontrol desktop sejajar dan setinggi 40 px dengan isi 12 px. Nilai KPI desktop 28 px dengan margin kiri 13 px. |
+| Daftar dan pencarian | **PASS**. 15 kandidat terurut berdasarkan tanggal target dan seri ID, dari H-7 sampai terlambat. Halaman berisi 10 + 5 kandidat dan nomor urut berlanjut pada halaman kedua. Semua klasifikasi, reset, nama pemilik, kendaraan, dan nopol dengan serta tanpa spasi diuji. Kata pencarian dikirim melalui POST JSON. KPI tetap global. Setelah tiga kandidat keluar, permintaan halaman kedua dikoreksi menjadi halaman pertama dengan 9 kandidat. |
+| Status interaksi | **PASS**. Indikator awal, indikator saat pencarian tertahan, pembedaan dua empty state, pemulihan kesalahan jaringan daftar dan dialog, fokus input, pengembalian fokus dengan Escape, serta respons pencarian usang terverifikasi. |
+| Detail dan riwayat | **PASS**. Servis asal jadwal dan servis terakhir berbeda pada fixture. Nomor terkini dimuat ulang. Setelah transfer, dialog menunjukkan pemilik terkini, identitas transaksi asal dan status Nonaktif. Daftar menghapus kandidat itu setelah dialog ditutup. Riwayat kosong, urutan catatan, waktu WIB, identitas admin, nomor dan pesan historis serta keterangan terverifikasi. Tautan dari detail Riwayat Servis membuka riwayat setelah kandidat keluar. |
+| HTTP dan keamanan | **PASS**. PHP loopback menguji akses tamu, HEAD administrator, `no-store`, dan metode halaman. Reminder Engine menguji CSRF, ID dan input invalid, akses setelah pencabutan sesi, serta checksum baca-saja. Laragon memberi 302 untuk halaman HTML tamu, 401 untuk halaman dan API JSON tamu, serta 200 untuk aset JS dan CSS. Template privat mendapat 404 via vhost dan 403 via prefiks proyek pada listener `localhost` port 80 dan 443. |
+| Build, lint dan regresi | **PASS**. Tailwind, pemeriksaan sintaks JavaScript, lint 11 file PHP, environment test, Reminder Engine, Service Scheduling, Riwayat Servis, Pelanggan, Kendaraan, dan Authentication. |
+| Database | **PASS**. Migration 001–004 memverifikasi 16 tabel InnoDB, 130 atribut, 24 FK dan 24 CHECK aktif pada skema uji dan pengembangan. Audit transaksi dan persediaan pengembangan melaporkan nol selisih. Pengembangan memiliki nol jadwal, kandidat dan riwayat pengingat. |
+
+```powershell
+npm run build
+npm run check:js
+node --check tests/authentication.mjs
+node --check tests/reminder-browser.mjs
+node tests/authentication.mjs --reminders --browser
+foreach ($tmsSuite in @('service-scheduling', 'service-history', 'customers', 'vehicles')) {
+    node tests/authentication.mjs "--$tmsSuite"
+}
+node tests/authentication.mjs
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+& $tmsPhp tests/environment.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+```
+
+Pemeriksaan metadata memakai `information_schema` untuk skema aktif dan smoke Laragon memakai `curl.exe --noproxy '*' -I`. Tangkapan layar daftar, detail, dan riwayat disimpan di `storage/ui-testing/reminders/`. Matriks menggunakan emulasi viewport pada Chrome desktop. Perangkat fisik, pembaca layar, browser lain, dan seluruh 19 runner belum diuji ulang pada tahap ini. [Panduan review](../README.md#pengingat-servis-phase-102) · [Register teknis](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)

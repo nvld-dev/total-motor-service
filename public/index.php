@@ -54,7 +54,7 @@ $prices = new PriceController($config['name'], $environment, $csrf, $session);
 $transactions = new TransactionController($environment, $session);
 $transactionPages = new TransactionPageController($config['name'], $environment, $csrf);
 $serviceHistory = new ServiceHistoryController($config['name'], $environment, $csrf);
-$reminders = new ReminderController($environment, $session);
+$reminders = new ReminderController($config['name'], $environment, $csrf, $session);
 $receipts = new ReceiptController($config, $environment, $csrf);
 $router = new WebRouter($session, new AuthMiddleware($session, $users), new GuestMiddleware(), new CsrfMiddleware($csrf));
 $router->dispatch(require $root . '/routes/web.php', $environment, $https);
