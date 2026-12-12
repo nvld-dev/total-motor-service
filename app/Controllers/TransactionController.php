@@ -44,6 +44,17 @@ final class TransactionController
         $this->respond(static fn (TransactionService $service): array => $service->quote($_GET));
     }
 
+    public function payments(): void
+    {
+        $this->respond(static fn (TransactionService $service): array => $service->paymentDetail(
+            TransactionInput::positiveInt($_GET['id_transaksi'] ?? null, 'id_transaksi')));
+    }
+
+    public function recordPayment(array $account): void
+    {
+        $this->mutate($account, 'recordPayment', 201);
+    }
+
     public function issueKey(array $account): void
     {
         $this->respond(function (TransactionService $service) use ($account): array {

@@ -167,7 +167,7 @@ export async function transactionTests({ base, client, login, server, stopServer
         assert.deepEqual([anonymousDraft.transaksi.status_transaksi, anonymousDraft.transaksi.status_pembayaran], ['proses', 'belum_bayar']);
         assert.equal((await get(freeAnonymous)).transaksi.status_pembayaran, 'lunas');
         assert.deepEqual((await get(freeAnonymous)).pembayaran, []);
-        for (const [sale, fakeBadge] of [[anonymous, false], [anonymous, true], [freeAnonymous, false]]) {
+        for (const [sale, fakeBadge] of [[anonymous, false], [anonymous, true]]) {
             if (fakeBadge) assert.equal(fixture('paid-badge', sale.id_transaksi), 1);
             const record = await get(sale);
             const line = { id_detail: record.items[0].id_detail, jumlah: 1 };
@@ -188,6 +188,10 @@ export async function transactionTests({ base, client, login, server, stopServer
         await expect(call(a, '/selesai', payload(anonymous, paid.versi, { konfirmasi: true }), await key('selesai')), 200);
         assert.equal((await get(anonymous)).transaksi.status_transaksi, 'selesai');
         assert.equal((await get(anonymous)).pembayaran[0].jumlah, '90000.00');
+        const free = payload(freeAnonymous, (await get(freeAnonymous)).versi);
+        await expect(call(a, '/selesai', free, await key('selesai')), 422);
+        await expect(call(a, '/selesai', { ...free, konfirmasi: true }, await key('selesai')), 200);
+        assert.deepEqual((await get(freeAnonymous)).pembayaran, []);
         console.log('[PASS] API retail menolak jasa/kendaraan dan penyerahan anonim lewat pemakaian, completion, payload palsu serta replay; pembayaran fixture sah mengizinkan serah');
 
         assert.equal((await client(base).request(route, { headers: { Accept: 'application/json' } })).status, 401);

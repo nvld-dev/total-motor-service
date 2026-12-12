@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Repositories\CustomerRepository;
+use App\Repositories\PaymentRepository;
 use App\Repositories\TransactionRepository;
 use App\Repositories\VehicleRepository;
 use Closure;
@@ -19,11 +20,13 @@ final class TransactionService
     public const INCREASE = 'transaksi.koreksi_tambah';
     public const RETURN_STOCK = 'transaksi.koreksi_kembali';
 
-    public const HTTP_OPERATIONS = [self::CREATE, self::EDIT, self::USE_STOCK, self::COMPLETE];
+    public const HTTP_OPERATIONS = [self::CREATE, self::EDIT, self::USE_STOCK, self::COMPLETE, PaymentService::RECORD];
 
     private readonly TransactionRepository $repository;
     private readonly TransactionDetailService $details;
     private readonly TransactionStockService $stock;
+    private readonly PaymentRepository $payments;
+    private readonly PaymentService $paymentService;
     private readonly PersistentIdempotencyService $idempotency;
     private readonly CustomerRepository $customers;
     private readonly VehicleRepository $vehicles;
@@ -33,6 +36,8 @@ final class TransactionService
         $this->repository = new TransactionRepository($pdo);
         $this->details = new TransactionDetailService($pdo, $this->repository);
         $this->stock = new TransactionStockService($pdo);
+        $this->payments = new PaymentRepository($pdo);
+        $this->paymentService = new PaymentService($pdo);
         $this->idempotency = new PersistentIdempotencyService($pdo);
         $this->customers = new CustomerRepository($pdo);
         $this->vehicles = new VehicleRepository($pdo);
@@ -47,6 +52,16 @@ final class TransactionService
     public function quote(array $input): array
     {
         return $this->details->quote($input);
+    }
+
+    public function paymentDetail(int $id): array
+    {
+        return $this->paymentService->detail($id);
+    }
+
+    public function recordPayment(int $user, mixed $key, array $input): array
+    {
+        return $this->paymentService->record($user, $key, $input);
     }
 
     public function operationStatus(array $input, int $user, mixed $key, bool $retire): array
@@ -117,7 +132,7 @@ final class TransactionService
         ksort($lines, SORT_NUMERIC);
         return $this->mutate(self::USE_STOCK, $user, $key, $input, [$lines],
             function (int $id, array $state) use ($user, $lines): array {
-                $this->requireHandover($id, $state['header']);
+                $this->requireHandover($state['header']);
                 $this->stock->availableLines($state['details'], $state['usage']);
                 return ['id_mutasi' => $this->stock->allocate($state['details'], $lines, $user)];
             });
@@ -142,8 +157,8 @@ final class TransactionService
         return $this->mutate(self::COMPLETE, $user, $key, $input, $confirmed === null ? [] : [$confirmed],
             function (int $id, array $state) use ($user, $confirmed): array {
                 $header = $state['header'];
-                $this->requireHandover($id, $header);
-                $this->validateCompletion($header, $state['details']);
+                $this->requireHandover($header);
+                TransactionMoney::verifyBill($header, $state['details']);
                 $remaining = array_filter($this->stock->availableLines($state['details'], $state['usage']));
                 if ($confirmed !== null && $confirmed !== $remaining) {
                     throw TransactionInput::invalid('pemakaian_akhir', 'Pemakaian aktual harus sesuai dengan sisa rencana setiap detail.');
@@ -166,7 +181,7 @@ final class TransactionService
         $quantity = TransactionInput::positiveInt($input['jumlah'] ?? null, 'jumlah');
         return $this->mutate(self::INCREASE, $user, $key, $input, [$detail, $reason, $adjustBill, $quantity],
             function (int $id, array $state) use ($user, $detail, $reason, $adjustBill, $quantity): array {
-                $this->requireCorrection($id, $state, $detail);
+                $this->requireCorrection($state, $detail);
                 if ($adjustBill) {
                     $newQuantity = $state['details'][$detail]['qty'] + $quantity;
                     $this->adjustQuantity($id, $state, $detail, $newQuantity);
@@ -192,7 +207,7 @@ final class TransactionService
         ksort($origins, SORT_NUMERIC);
         return $this->mutate(self::RETURN_STOCK, $user, $key, $input, [$detail, $reason, $adjustBill, $origins],
             function (int $id, array $state) use ($user, $detail, $reason, $adjustBill, $origins, $quantity): array {
-                $part = $this->requireCorrection($id, $state, $detail);
+                $part = $this->requireCorrection($state, $detail);
                 $movements = $this->stock->returnToOrigins($detail, $part, $origins, $user, $reason);
                 if ($adjustBill) {
                     $newQuantity = $state['details'][$detail]['qty'] - $quantity;
@@ -245,7 +260,7 @@ final class TransactionService
                 'edit_terkunci' => $state['header']['status_transaksi'] !== 'proses'
                     || $state['payments'] !== [] || $state['usage'] !== []];
             if ($forScreen) {
-                $result['alasan_penyerahan'] = $this->handoverProblem($id, $state['header']);
+                $result['alasan_penyerahan'] = $this->handoverProblem($state['header']);
                 $result['administrator'] = $this->repository->administrator($state['header']['id_user']);
                 $result['stok'] = $this->repository->itemStock($id);
             }
@@ -290,45 +305,23 @@ final class TransactionService
         }
     }
 
-    private function requireHandover(int $id, array $header): void
+    private function requireHandover(array $header): void
     {
-        $problem = $this->handoverProblem($id, $header);
+        $problem = $this->handoverProblem($header);
         if ($problem !== null) {
             throw new TransactionProblem(409, $problem);
         }
+        if ($header['jenis'] === 'retail' && $header['id_pelanggan'] === null && $header['status_pembayaran'] !== 'lunas') {
+            $this->paymentService->recalculateStatus($header);
+        }
     }
 
-    private function handoverProblem(int $id, array $header): ?string
+    private function handoverProblem(array $header): ?string
     {
         if ($header['jenis'] !== 'retail' || $header['id_pelanggan'] !== null) {
             return null;
         }
-        if ($header['total'] === '0.00') {
-            return 'Penyerahan retail tanpa pelanggan dengan total Rp0 menunggu keputusan Phase 08.';
-        }
-        if ($header['status_pembayaran'] !== 'lunas' || !$this->repository->paidExactly($id, $header['total'])) {
-            return 'Penyerahan retail tanpa pelanggan memerlukan bukti pelunasan aktual yang sah.';
-        }
-        return null;
-    }
-
-    private function validateCompletion(array $header, array $details): void
-    {
-        if ($details === []) {
-            throw new TransactionProblem(409, 'Transaksi harus memiliki minimal satu item.');
-        }
-        foreach ($details as $line) {
-            if (($header['jenis'] === 'retail' && $line['tipe'] !== 'sparepart')
-                || TransactionMoney::line($line['harga'], $line['qty']) !== $line['subtotal']) {
-                throw new TransactionProblem(409, 'Detail tersimpan tidak konsisten dengan transaksi.');
-            }
-        }
-        $totals = TransactionMoney::totals($details, $header);
-        foreach (['subtotal', 'diskon', 'total'] as $field) {
-            if ($totals[$field] !== $header[$field]) {
-                throw new TransactionProblem(409, 'Rincian tagihan tersimpan tidak konsisten.');
-            }
-        }
+        return $this->paymentService->anonymousHandoverProblem($header);
     }
 
     private function correctionInput(array $input): array
@@ -342,12 +335,12 @@ final class TransactionService
             TransactionInput::text($input['alasan'] ?? null, 'alasan', 500, true), $adjustBill];
     }
 
-    private function requireCorrection(int $id, array $state, int $detail): int
+    private function requireCorrection(array $state, int $detail): int
     {
         if ($state['payments'] !== [] || !isset($state['usage'][$detail])) {
             throw new TransactionProblem(409, 'Koreksi memerlukan histori pemakaian dan transaksi tanpa catatan pembayaran.');
         }
-        $this->requireHandover($id, $state['header']);
+        $this->requireHandover($state['header']);
         $this->stock->availableLines($state['details'], $state['usage']);
         return $this->stock->partForDetail($state['details'], $detail);
     }
@@ -365,7 +358,7 @@ final class TransactionService
     {
         $header = $this->repository->header($id, $lock) ?? throw new TransactionProblem(404, 'Transaksi tidak ditemukan.');
         return ['header' => $header, 'details' => $this->repository->details($id, $lock),
-            'usage' => $this->repository->usage($id), 'payments' => $this->repository->payments($id)];
+            'usage' => $this->repository->usage($id), 'payments' => $this->payments->history($id)];
     }
 
     private function version(array $state): string

@@ -17,6 +17,9 @@ ob_start();
             <?php View::render('components/badge', ['status' => $header['status_pembayaran']]); ?></p>
         <?php if ($retail): ?>
             <p>Serahkan seluruh sisa barang berikut kepada <?= View::e($header['nama_pelanggan'] ?? 'pembeli') ?>. Konfirmasi mencatat stok keluar dan menyelesaikan transaksi.</p>
+            <?php if ($header['id_pelanggan'] === null && $header['total'] === '0.00'): ?>
+                <p class="caption">Total Rp0. Konfirmasi penyerahan tanpa pembayaran.</p>
+            <?php endif; ?>
         <?php elseif ($completing): ?>
             <p>Status berubah menjadi Selesai setelah pekerjaan dikonfirmasi. Isi jumlah aktual untuk setiap sisa pemakaian yang akan dibukukan.</p>
         <?php else: ?>

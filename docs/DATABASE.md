@@ -1,6 +1,6 @@
 # Skema database
 
-MySQL 8.0.30 memakai InnoDB dan default `utf8mb4_0900_ai_ci` pada seluruh tabel. Migration 001 mendefinisikan baseline dengan 15 tabel bisnis. Migration 002 menambahkan tabel `idempotency_keys` dan memperbarui CHECK identitas retail. [PRD §5–6](PRD.md) · [Migration 001](../database/migrations/001_baseline.sql) · [Migration 002](../database/migrations/002_idempotency_keys.sql) · [DBML](../database/schema.dbml) · [Bukti pengujian](TESTING.md)
+MySQL 8.0.30 memakai InnoDB dan default `utf8mb4_0900_ai_ci` pada seluruh tabel. Migration 001 mendefinisikan baseline dengan 15 tabel bisnis. Migration 002 menambahkan tabel `idempotency_keys` dan memperbarui CHECK identitas retail. Migration 003 mengizinkan status Sebagian pada retail anonim Proses. [PRD §5–6](PRD.md) · [Migration 001](../database/migrations/001_baseline.sql) · [Migration 002](../database/migrations/002_idempotency_keys.sql) · [Migration 003](../database/migrations/003_anonymous_retail_payment.sql) · [DBML](../database/schema.dbml) · [Bukti pengujian](TESTING.md)
 
 | Kelompok | Tabel | Atribut | FK | PK | UNIQUE sekunder | CHECK aktif |
 |---|---:|---:|---:|---:|---:|---:|
@@ -55,7 +55,7 @@ Relasi N:1 wajib kecuali ditandai opsional. `0..1` menunjukkan maksimum satu bar
 |---|---|---|
 | `kendaraan.id_pelanggan` | `pelanggan.id_pelanggan` | Pemilik saat ini |
 | `transaksi.id_user` | `users.id_user` | N:1 |
-| `transaksi.id_pelanggan` | `pelanggan.id_pelanggan` | Wajib untuk servis. Retail anonim boleh berstatus Proses Belum Bayar atau Lunas. Retail anonim Selesai wajib Lunas dan aplikasi memeriksa bukti pelunasan aktual. |
+| `transaksi.id_pelanggan` | `pelanggan.id_pelanggan` | Wajib untuk servis. Retail anonim Proses dapat berstatus Belum Bayar, Sebagian atau Lunas. Retail anonim Selesai wajib Lunas dan aplikasi memeriksa pelunasan aktual, termasuk total Rp0 tanpa pembayaran. |
 | `transaksi.id_kendaraan` | `kendaraan.id_kendaraan` | Opsional secara skema, wajib untuk servis dan kosong untuk retail |
 | `transaksi_detail.id_transaksi` | `transaksi.id_transaksi` | N:1 |
 | `transaksi_detail.id_sparepart` | `sparepart.id_sparepart` | Opsional, sesuai tipe item |
@@ -129,11 +129,11 @@ Invariant lintas tabel memerlukan transaksi database dan validasi service layer 
 |---|---|
 | D01 — Pemakaian stok | Kunci transaksi dan SKU, periksa qty neto yang sudah dialokasikan, lalu kunci dan ambil batch tersedia tertua menurut `tanggal_masuk, id_batch`. Simpan mutasi, alokasi, perbarui sisa batch, saldo master, HPP detail dan status dalam satu transaksi. Stok masuk membuat batch dan qty neto alokasi harus cocok dengan mutasi, SKU dan detail. Pengulangan request wajib menghitung kembali sisa qty setelah lock diperoleh. |
 | D02 — Pembatalan dan refund | Kunci transaksi dan alokasi asal. Validasi transisi, qty kumulatif yang dapat kembali, batch/SKU/modal asal, dan batas pembayaran/refund neto. Pisahkan dana ditahan, biaya pembatalan, dan arus kas refund. |
-| D03 — Servis/retail | Validasi pemilik dan item sesuai jenis, minimal satu item, jumlah detail sesuai subtotal, dan status pembayaran sesuai pembayaran tercatat. Phase 07.1 menyimpan retail anonim sebagai Proses. Penyelesaian retail anonim bernilai positif memerlukan total neto tepat dan status Lunas. |
+| D03 dan D14 — Servis/retail | Validasi pemilik, jenis dan subtotal item, dan status dari ledger. Retail anonim Proses dapat menerima DP. Penyelesaian retail anonim memerlukan pelunasan aktual atau total Rp0 tanpa pembayaran dan konfirmasi penyerahan. |
 | D04–D05 — Jadwal dan pemilik | Jadwal berasal dari servis selesai. Kunci kendaraan untuk memastikan hanya satu jadwal aktif, pertahankan jadwal saat servis baru tanpa interval, dan nonaktifkan jadwal lama saat transfer pemilik. Pertahankan snapshot transaksi. |
 | D06 — Waktu dan nominal | Simpan `DATETIME` dalam WIB, hitung akhir bulan jadwal dan cutoff historis, lalu bulatkan nominal ke rupiah utuh dengan aritmetika integer/decimal. |
 | D07–D08 — Persediaan dan laporan | Rekonsiliasi saldo per batch dan HPP dengan mutasinya. Gunakan sumber pembelian untuk kas keluar stok dan pisahkan biaya operasional, persediaan nonpenjualan, pembatalan, serta posisi historis menurut waktu kejadian. |
 
 ## Dampak pada ERD dan laporan KP
 
-Gunakan DBML untuk ERD fisik BAB IV dan migrasi untuk struktur tabel. Pertahankan 15 entitas dan 22 relasi bisnis pada uraian ERD konseptual. Tambahkan `idempotency_keys` serta dua FK pada diagram implementasi dan kamus tabel fisik. Cantumkan revisi CHECK pada uraian transaksi retail dan sertakan bukti upgrade serta rollback di bagian pengujian. Angka FIFO berasal dari fixture dummy. [PRD v1.2](PRD.md) · [DBML](../database/schema.dbml) · [Hasil pengujian](TESTING.md)
+Gunakan DBML untuk ERD fisik BAB IV dan migrasi untuk struktur tabel. Pertahankan 15 entitas dan 22 relasi bisnis pada uraian ERD konseptual. Tambahkan `idempotency_keys` serta dua FK pada diagram implementasi dan kamus tabel fisik. Cantumkan revisi CHECK pada uraian transaksi retail dan sertakan bukti upgrade serta rollback di bagian pengujian. Angka FIFO berasal dari fixture dummy. [PRD v1.3](PRD.md) · [DBML](../database/schema.dbml) · [Hasil pengujian](TESTING.md)

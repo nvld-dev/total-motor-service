@@ -60,13 +60,32 @@ final class TransactionMoney
             'subtotal' => self::decimal($subtotal), 'diskon' => self::decimal($deduction), 'total' => self::decimal($subtotal - $deduction)];
     }
 
-    private static function minor(string $amount): int
+    public static function verifyBill(array $header, array $details): void
+    {
+        if ($details === []) {
+            throw new TransactionProblem(409, 'Transaksi harus memiliki minimal satu item.');
+        }
+        foreach ($details as $line) {
+            if (($header['jenis'] === 'retail' && $line['tipe'] !== 'sparepart')
+                || self::line($line['harga'], $line['qty']) !== $line['subtotal']) {
+                throw new TransactionProblem(409, 'Detail tersimpan tidak konsisten dengan transaksi.');
+            }
+        }
+        $totals = self::totals($details, $header);
+        foreach (['subtotal', 'diskon', 'total'] as $field) {
+            if ($totals[$field] !== $header[$field]) {
+                throw new TransactionProblem(409, 'Rincian tagihan tersimpan tidak konsisten.');
+            }
+        }
+    }
+
+    public static function minor(string $amount): int
     {
         [$whole, $fraction] = explode('.', $amount, 2);
         return (int) $whole * 100 + (int) $fraction;
     }
 
-    private static function decimal(int $amount): string
+    public static function decimal(int $amount): string
     {
         return sprintf('%d.%02d', intdiv($amount, 100), $amount % 100);
     }

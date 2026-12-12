@@ -198,6 +198,10 @@ return [
     '/api/transaksi/selesai' => [
         'methods' => ['POST' => $transactions->complete(...)],
     ],
+    '/api/transaksi/pembayaran' => [
+        'methods' => ['GET' => $transactions->payments(...), 'HEAD' => $transactions->payments(...),
+            'POST' => $transactions->recordPayment(...)],
+    ],
     '/logout' => [
         'methods' => ['POST' => $authController->logout(...)],
     ],

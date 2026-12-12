@@ -3,17 +3,18 @@
 # Sistem Informasi Manajemen Bengkel Mobil Berbasis Web dengan Fitur Pengingat Servis Berkala melalui WhatsApp
 
 **Proyek:** Total Motor Service 2  
-**Versi:** 1.2 — keputusan Transaction Engine
+**Versi:** 1.3 — keputusan Payment Engine
 
 **Tanggal:** 11 Desember 2026
 
 **Penyusun:** Vijjay Novaldi (230401116), Teknik Informatika, Universitas Muhammadiyah Riau  
-**Status:** D01–D08, dua atribut persediaan, D11–D13, dan klarifikasi retail anonim Phase 07.1 telah disetujui. D09 validasi database dan D10 identitas lengkap mengikuti phase terkait. Bukti uji tersedia di [TESTING](TESTING.md).
+**Status:** D01–D08, dua atribut persediaan, dan D11–D19 telah disetujui. D09 validasi database dan D10 identitas lengkap mengikuti phase terkait. Bukti uji tersedia di [TESTING](TESTING.md).
 
 | Versi | Tanggal | Perubahan |
 |---|---|---|
 | 1.1 | 9 Desember 2026 | Baseline bisnis dan atribut persediaan yang disetujui. |
 | 1.2 | 11 Desember 2026 | Idempotensi persisten, koreksi pemakaian, waktu penguncian snapshot, dan klarifikasi retail anonim untuk Phase 07.1. |
+| 1.3 | 12 Desember 2026 | Enam keputusan pembayaran, penyerahan, koreksi dan refund. CHECK identitas retail mengizinkan DP saat Proses. |
 
 ## 1. Ringkasan produk
 
@@ -112,21 +113,22 @@ Penjualan 3 unit menghasilkan omzet Rp240.000, HPP Rp160.000 (2×50.000 + 1×60.
 
 ### 5.3 Transaksi servis dan retail
 
-- Servis mewajibkan pelanggan, kendaraan, dan minimal satu jasa dan/atau sparepart. Retail hanya memuat sparepart dan tidak memakai kendaraan. Retail dapat disimpan sebagai Proses tanpa pelanggan sebelum barang diserahkan. Identitas pelanggan wajib pada penyerahan retail yang belum lunas. Retail anonim bernilai positif memerlukan bukti pelunasan aktual saat serah barang. Retail anonim Rp0 tetap menunggu keputusan serah barang Phase 08. Perhitungan status Lunas otomatis pada Rp0 mengikuti §5.4 dan tidak menghasilkan baris pembayaran.
+- Servis mewajibkan pelanggan, kendaraan, dan minimal satu jasa dan/atau sparepart. Retail hanya memuat sparepart dan tidak memakai kendaraan. Retail anonim dapat disimpan sebagai Proses dan menerima DP sebelum serah barang. Identitas pelanggan wajib pada penyerahan retail yang belum lunas. Retail anonim bernilai positif memerlukan bukti pelunasan aktual saat serah barang. Retail anonim Rp0 berstatus Lunas otomatis dan boleh diserahkan dengan konfirmasi eksplisit. Penyerahan mencatat FIFO dan HPP aktual tanpa baris pembayaran atau kas masuk.
 - Subtotal = jumlah qty × harga snapshot; diskon nominal atau persen (0–100%); diskon aktual tidak melebihi subtotal. Total = subtotal − diskon. Gunakan DECIMAL, bukan float uang; Nominal harga, pembayaran dan diskon aktual dibulatkan half-up ke rupiah utuh; persen diskon maksimal dua desimal. Gunakan aritmetika integer/decimal, bukan float.
 - Status transaksi berbeda dari status pembayaran. Servis dapat selesai meskipun belum lunas. Tidak boleh mengubah transaksi selesai menjadi proses atau batal dalam cakupan saat ini.
 - Alur stok yang digunakan pada rancangan terbaru: transaksi proses belum menggunakan barang tidak mengurangi stok; admin mencatat penggunaan barang sebenarnya; saat selesai alokasikan hanya qty yang belum dicatat. Retail barang diserahkan memicu stok keluar. Tidak ada reservasi. Item proses hanya boleh diedit sebelum terdapat pembayaran atau alokasi stok; setelah itu perubahan bebas dikunci. Penyelesaian merupakan konfirmasi penggunaan/penyerahan seluruh item tersisa.
 - Tidak ada pengurangan stok dua kali saat penyelesaian. Validasi stok kembali di server saat alokasi/selesai, bukan hanya saat form dibuka.
 - Nama dan harga item diambil saat detail pertama kali berhasil disimpan. Perubahan kuantitas mempertahankan harga snapshot baris tersebut. Penambahan item baru memakai harga master yang dikonfirmasi pada saat penyimpanan.
-- Koreksi setelah pemakaian memakai alokasi FIFO tambahan atau pengembalian barang yang layak ke alokasi dan batch asal yang disebutkan. Histori mutasi dan alokasi dipertahankan. Penyelesaian selisih pembayaran dan refund mengikuti Phase 08.
+- Koreksi setelah pemakaian memakai alokasi FIFO tambahan atau pengembalian barang yang layak ke alokasi dan batch asal. Administrator memilih alokasi asal pada pengembalian lintas batch sesuai barang aktual. Detail historis tetap disimpan saat semua barang dikembalikan. Catatan qty historis nol harus memakai mekanisme koreksi yang sah dan memenuhi CHECK qty positif. Koreksi tagihan setelah pembayaran hanya melalui operasi khusus saat Proses. Koreksi yang menyebabkan lebih bayar ditunda sampai penanganannya tersedia. Integrasi koreksi dan pengembalian Phase 08 mengikuti Phase 08.3.
 - Selesaikan transaksi, stok/HPP dan jadwal terkait dalam transaksi database yang sesuai. Simpan tanggal selesai. Nota berdasarkan data tersimpan, bukan input klien yang belum disahkan.
 
 ### 5.4 Pembayaran
 
-- Setiap pembayaran dan refund memiliki baris sendiri, waktu, metode tunai/transfer, nominal positif, admin dan keterangan.
+- Setiap pembayaran dan refund memiliki baris sendiri, waktu server WIB, metode tunai/transfer, nominal positif, administrator sesi dan keterangan opsional. Pembayaran reguler dapat dicatat saat Proses atau Selesai. Riwayat pembayaran tersedia untuk dibaca dan dipertahankan.
 - Neto diterima = jumlah pembayaran − jumlah refund. Untuk transaksi tidak batal, sisa tagihan = total − neto diterima (tidak negatif). Status belum bayar jika neto 0 dan tagihan positif; sebagian jika 0 < neto < total; lunas jika neto = total (termasuk total 0). Pembayaran baru tidak melebihi sisa tagihan.
-- Tunai: uang diserahkan dapat lebih besar dari tagihan yang dibayar; simpan jumlah yang dialokasikan sebagai pembayaran dan kembalian terpisah. Transfer tidak mencatat kembalian tunai. Tidak ada gateway atau verifikasi bank otomatis.
+- Pada pembayaran tunai, kas masuk sebesar nominal yang dialokasikan ke tagihan. Uang diterima minimal sebesar nominal tersebut. Server mencatat kembalian sebagai selisih keduanya. Untuk transfer, administrator mengonfirmasi dana yang diterima. Uang diterima tunai kosong dan kembalian Rp0.
 - DP transaksi proses merupakan kas masuk saat diterima, bukan omzet servis selesai.
+- Pembayaran, pembatalan, dan refund memakai kunci idempotensi persisten yang terikat administrator dan operasi. Payment Engine Phase 08.1 menghitung status dari tagihan tersimpan dan pembayaran aktual. Riwayat refund lama tetap dapat dibaca. Pembayaran baru pada transaksi yang sudah memiliki refund menunggu integrasi Phase 08.3.
 
 ### 5.5 Pembatalan dan refund
 
@@ -298,7 +300,7 @@ Semua berikut adalah rencana uji, belum hasil pengujian. Gunakan data dummy, jal
 | U02 | Pelanggan dua kendaraan, pindah kepemilikan | Pemilik kini berubah, snapshot transaksi lama tetap. |
 | U03 | Master yang memiliki histori dihapus | Ditolak hard delete; nonaktifkan jika sesuai. |
 | U04 | Servis jasa saja | Tidak ada mutasi sparepart, HPP sparepart 0. |
-| U05 | Retail tanpa kendaraan | Valid untuk item sparepart; kredit anonim mengikuti keputusan terbuka. |
+| U05 | Retail tanpa kendaraan | Valid untuk suku cadang. Retail anonim dapat menerima DP saat Proses dan mensyaratkan pelunasan aktual atau total Rp0 dengan konfirmasi saat barang diserahkan. |
 | U06 | Banyak item, diskon nominal/persen | Subtotal, diskon, total konsisten; diskon berlebih ditolak. |
 | U07 | FIFO 2 unit @50k + 5 @60k, jual 3 @80k | HPP 160k, laba kotor 80k, sisa 4 unit. |
 | U08 | Harga baru setelah transaksi lama | Nota lama dan HPP historis tidak berubah. |
@@ -325,7 +327,7 @@ Semua berikut adalah rencana uji, belum hasil pengujian. Gunakan data dummy, jal
 | U29 | Preview dan cetak 58 mm | Item, status, total dan sisa tagihan terbaca, tanpa HPP. |
 | U30 | Backup dan restore data uji | Data dan relasi pulih konsisten. |
 
-## 11. Register keputusan v1.2
+## 11. Register keputusan v1.3
 
 Persetujuan pengguna: 9 Desember 2026, setelah usulan finalisasi D01–D08 dan tambahan atribut persediaan.
 
@@ -344,6 +346,12 @@ Persetujuan pengguna: 9 Desember 2026, setelah usulan finalisasi D01–D08 dan t
 | D11 | Satu tabel teknis untuk idempotensi persisten. | Disetujui — Phase 07.1 |
 | D12 | Koreksi dengan alokasi tambahan atau pengembalian ke batch asal dan histori utuh. | Disetujui — Phase 07.1 |
 | D13 | Snapshot harga dikunci saat detail item pertama kali berhasil disimpan. | Disetujui — Phase 07.1 |
+| D14 | Retail anonim Rp0 boleh diserahkan setelah konfirmasi eksplisit tanpa pembayaran dan kas masuk. | Disetujui — Phase 08.1 |
+| D15 | Administrator memilih alokasi asal pengembalian lintas batch sesuai barang aktual. | Disetujui — integrasi Phase 08.3 |
+| D16 | Koreksi tagihan setelah pembayaran hanya lewat operasi khusus saat Proses. Koreksi yang menyebabkan lebih bayar menunggu mekanisme pendukung. | Disetujui — integrasi Phase 08.3 |
+| D17 | Retur seluruh barang mempertahankan detail historis. Representasi qty historis nol harus memenuhi CHECK dan mekanisme koreksi yang sah. | Disetujui — integrasi Phase 08.3 |
+| D18 | Pembatalan dan refund, termasuk refund bertahap, mengikuti §5.5. | Disetujui — integrasi Phase 08.3 |
+| D19 | Pembayaran, pembatalan dan refund memakai idempotensi persisten. | Disetujui — pembayaran Phase 08.1, pembatalan dan refund Phase 08.3 |
 
 ## 12. Definition of Done dan pengendalian perubahan
 

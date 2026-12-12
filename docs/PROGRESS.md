@@ -24,6 +24,13 @@
 | 07.3 — POS Retail | Implementasi dan pengujian otomatis lulus. Siap ditinjau pengguna. |
 | 07.4 — Integrasi dan pengujian akhir transaksi | Selesai. Integrasi, audit, rollback, konkurensi, regresi dan Chrome kedua POS lulus. |
 | 07 — Transaction & POS | Kriteria teknis penutupan terpenuhi. Siap ditinjau pengguna sebelum Phase 08. |
+| 08.1 — Payment Engine | Tunai, transfer, DP, pelunasan, API riwayat dan penyerahan retail anonim tersedia. Siap ditinjau pengguna. |
+
+## Perubahan Phase 08.1
+
+- Checkpoint awal `15b74e0`. Pembayaran dan status disimpan dalam satu commit dengan tanda terima idempotensi. Sesi administrator mengikat operasi. Server menghitung nominal, uang diterima dan kembalian dengan pembulatan half-up. Pembayaran pertama mengunci edit bebas tanpa mengubah nilai, status transaksi, stok, atau HPP. [Kontrak API](../README.md#payment-engine-phase-081)
+- Retail anonim Rp240.000 menerima DP dan pelunasan, lalu mengalokasikan FIFO saat barang diserahkan. Retail anonim Rp0 dapat diserahkan dengan konfirmasi eksplisit tanpa baris pembayaran. Migration 003 yang disetujui mengizinkan status Sebagian untuk retail anonim Proses. Skema uji dan lokal terverifikasi pada 16 tabel, 130 atribut dan 24 FK. Checksum data 15 tabel bisnis lokal identik setelah migrasi dan audit baca-saja melaporkan nol selisih. [Keputusan PRD v1.3](DECISIONS.md#phase-081--payment-engine)
+- Phase 08.2 menunggu review sebelum integrasi Payment UI. Pembatalan, refund, pengembalian dan koreksi tagihan menunggu Phase 08.3. Sisa historis pecahan kurang dari Rp1 dipertahankan dan belum dapat dilunasi dalam aturan pembulatan yang berlaku. [Hasil pengujian dan batas verifikasi](TESTING.md#phase-081--payment-engine)
 
 ## Perubahan Phase 07.4
 

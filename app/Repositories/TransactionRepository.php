@@ -71,18 +71,6 @@ final class TransactionRepository
         $this->query("UPDATE transaksi SET status_transaksi = 'selesai', tanggal_selesai = ? WHERE id_transaksi = ?", [$date, $id]);
     }
 
-    public function payments(int $id): array
-    {
-        return $this->query('SELECT id_pembayaran, id_user, jenis, tanggal, metode, jumlah, uang_diterima, kembalian, keterangan
-            FROM pembayaran WHERE id_transaksi = ? ORDER BY tanggal, id_pembayaran', [$id])->fetchAll();
-    }
-
-    public function paidExactly(int $id, string $total): bool
-    {
-        return (bool) $this->query("SELECT COUNT(*) > 0 AND SUM(IF(jenis = 'pembayaran', jumlah, -jumlah)) = CAST(? AS DECIMAL(15,2))
-            FROM pembayaran WHERE id_transaksi = ?", [$total, $id])->fetchColumn();
-    }
-
     public function usage(int $id): array
     {
         return $this->query("SELECT m.id_detail,

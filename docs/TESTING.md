@@ -1033,6 +1033,28 @@ Uji showcase, kontras, spinner dan alignment menjalankan `node storage/ui-testin
 
 Audit basis data lokal mengembalikan jumlah dan selisih agregat. Audit historis pada hasil nyata menunggu sampai tersedia transaksi lokal untuk diperiksa. Penjagaan snapshot, edit terkunci dan integritas ledger dibuktikan lewat fixture. Matriks Chrome memakai viewport emulasi dan scanner HID berupa input keyboard dengan Enter. Scanner fisik, perangkat fisik, dan pembaca layar belum diuji. Bukti dummy terdiri dari 41 tangkapan layar servis dan 17 tangkapan layar retail di `storage/ui-testing/phase07-4/`. Keputusan pembayaran, pembatalan, refund, dan nota untuk tahap berikutnya tercatat di [DECISIONS](DECISIONS.md#phase-074--audit-dan-kesiapan-phase-08).
 
+## Phase 08.1 — Payment Engine
+
+Pengujian 12 Desember 2026 (WIB) memakai PHP 8.3.37 NTS, MySQL 8.0.30, Node.js 24.18.0, npm 12.0.2 dan Chrome 158.0.8127.108. Semua fixture pembayaran, stok, transaksi dan akun memakai `total_motor_service_2_test` serta dibersihkan per tag. Pengujian migration memakai dua skema scratch.
+
+| Perintah atau skenario | Hasil aktual | Status |
+|---|---|---|
+| `node tests/authentication.mjs --payments` · Tunai | Tagihan Rp500.000 menerima DP Rp200.000 dan pelunasan Rp300.000. Uang diterima terakhir Rp350.000 dan kembalian Rp50.000. Dua baris menghasilkan kas neto Rp500.000, saldo Rp0 dan status Lunas. Detail, HPP, saldo stok dan status Proses bertahan. | PASS |
+| `--payments` · Transfer, presisi dan validasi | Transfer DP/lunas, kombinasi metode, tunai langsung lunas, penagihan setelah Selesai, half-up, batas DECIMAL, dan presisi historis. Saldo pecahan kecil, transaksi Batal, riwayat refund, pelunasan berlebih dan tambahan setelah lunas ditolak. | PASS |
+| `--payments` · HTTP dan keamanan | Guest, CSRF, metode, tipe media, JSON invalid, ID dan kunci invalid ditolak. Nilai administrator, tanggal, total, jenis dan status dari klien tidak memengaruhi hasil. SQL metakarakter ditolak di field numerik. Keterangan berupa teks JSON dan tidak menjadi markup pada halaman detail. | PASS |
+| `--payments` · Idempotensi | Satu kunci paralel menghasilkan HTTP 201 dan 200 dengan satu ID pembayaran. Kunci dengan isi berbeda atau administrator lain ditolak. Setelah putus koneksi pascacommit, sesi lain dapat replay. Setelah pelunasan, hasil lama tetap tersedia dan GET menampilkan saldo terbaru. | PASS |
+| `--payments` · Konkurensi dan rollback | Dua pelunasan Rp100.000 menghasilkan satu sukses dan satu 409. DP 60.000 + 60.000 menghasilkan satu 422, sementara 30.000 + 70.000 menghasilkan dua sukses. Race dengan edit, pemakaian dan completion menjaga versi serta pembukuan FIFO. Injeksi kegagalan pada INSERT pembayaran, UPDATE status dan penyimpanan hasil membatalkan seluruh operasi. Lock timeout mengembalikan 409 dengan kunci dapat dicoba ulang. Deadlock InnoDB setelah INSERT menyebabkan satu retry dan satu pembayaran final. | PASS |
+| `--payments` · Penyerahan | Retail anonim Rp240.000 menerima DP Rp100.000 dan pelunasan Rp140.000. Setelah konfirmasi tiga unit, stok turun 7 → 4, HPP FIFO Rp160.000 dan transaksi Selesai. Replay menjaga kas Rp240.000 dan stok 4. Pada penyerahan berikutnya untuk retail Rp0, FIFO menghasilkan HPP Rp180.000 dengan kas Rp0 dan nol baris pembayaran. Badge Lunas palsu ditolak. Retail berpelanggan dan servis dapat selesai sebelum lunas. Audit fixture konsisten. | PASS |
+| `node tests/authentication.mjs --transactions`, `--inventory-integration` dan runner autentikasi tanpa flag | Regresi Transaction Engine, FIFO lintas modul, harga, audit, locking, pemulihan, autentikasi dan CSRF. | PASS |
+| `node tests/authentication.mjs --service-pos --browser` dan `--retail-pos --browser` | Regresi Chrome pada empat viewport dalam light/dark. Deep link penyerahan retail anonim Rp0 membuka dialog dan konfirmasi eksplisit mencatat FIFO dengan riwayat pembayaran kosong. Bukti dummy di `storage/ui-testing/phase08-1/`. | PASS |
+| `APP_ENV=test` · `database/migrate.php --verify`, `tests/migrations.php`, `tests/database.php` dan `tests/environment.php` | Instalasi baru, upgrade 002 → 003, verifikasi ulang, deteksi drift dan penjagaan header lama. CHECK menerima Sebagian hanya selama Proses untuk retail anonim. Skema 16 tabel, 130 atribut, 24 FK dan 24 CHECK. | PASS |
+| `php -l`, `npm run check:js`, `node --check` pada runner yang berubah dan `npm run build` | Lint 163 file PHP, sintaks JS dan build Tailwind lulus. | PASS |
+| Smoke `curl.exe --noproxy '*' -I` | Root 302, login dan CSS 200, pembayaran tanpa sesi 401. Jalur langsung proyek dan dokumen di localhost port 80/443 menghasilkan 403. | PASS |
+| `APP_ENV=local` · `database/migrate.php`, `--verify` dan `CHECKSUM TABLE … EXTENDED` | Migration 003 menerapkan satu penggantian CHECK. Verifikasi 16 tabel lulus. Hash gabungan checksum data 15 tabel bisnis identik sebelum dan sesudah DDL. | PASS |
+| `APP_ENV=local` · `database/audit-transactions.php`, `database/audit-inventory.php` dan cek metadata | Audit sebelum dan sesudah migration 003 memakai mode baca-saja. Nol transaksi dan pembayaran lokal, 25 unit senilai Rp650.000, seluruh kategori selisih nol. Metadata memuat 16 tabel, 130 atribut, 24 FK dan 24 CHECK. | PASS |
+
+Pengujian browser memakai Chrome headless dengan viewport emulasi dan scanner HID simulasi. Pengujian perangkat fisik, Payment UI Phase 08.2, operasi refund/pembatalan Phase 08.3 dan regresi menyeluruh Phase 08.5 belum dijalankan.
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

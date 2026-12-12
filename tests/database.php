@@ -188,11 +188,13 @@ try {
         insert($pdo, 'transaksi_detail', array_replace($item, ['id_transaksi' => $retail, 'qty' => 1, 'harga' => 0, 'subtotal' => 0]));
         expect(query($pdo, 'SELECT id_kendaraan FROM transaksi WHERE id_transaksi = ?', [$retail])->fetchColumn() === null,
             'Retail lunas tersimpan tanpa kendaraan');
-        rejects(fn () => query($pdo, "UPDATE transaksi SET status_pembayaran = 'sebagian' WHERE id_transaksi = ?", [$retail]),
-            3819, 'Retail kredit anonim ditolak');
-        $draftRetail = insert($pdo, 'transaksi', array_replace($retailRow, ['no_nota' => 'D-' . $tag . '-RP', 'status_pembayaran' => 'belum_bayar']));
-        rejects(fn () => query($pdo, "UPDATE transaksi SET status_transaksi = 'selesai', tanggal_selesai = ? WHERE id_transaksi = ?", [$later, $draftRetail]),
-            3819, 'Retail anonim Belum Bayar dapat disimpan sebagai Proses dan tidak dapat ditandai Selesai');
+        $draftRetail = insert($pdo, 'transaksi', array_replace($retailRow, ['no_nota' => 'D-' . $tag . '-RP',
+            'subtotal' => 100, 'total' => 100, 'status_pembayaran' => 'belum_bayar']));
+        foreach (['belum_bayar', 'sebagian'] as $paymentStatus) {
+            query($pdo, 'UPDATE transaksi SET status_pembayaran = ? WHERE id_transaksi = ?', [$paymentStatus, $draftRetail]);
+            rejects(fn () => query($pdo, "UPDATE transaksi SET status_transaksi = 'selesai', tanggal_selesai = ? WHERE id_transaksi = ?",
+                [$later, $draftRetail]), 3819, "Retail anonim {$paymentStatus} dapat disimpan sebagai Proses dan tidak dapat ditandai Selesai");
+        }
 
         $pendingKey = ['id_user' => $user, 'key_hash' => random_bytes(32), 'operation' => 'transaksi.buat', 'created_at' => $date];
         $pendingId = insert($pdo, 'idempotency_keys', $pendingKey);

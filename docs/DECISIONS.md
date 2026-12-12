@@ -2,7 +2,7 @@
 
 ## Keputusan bisnis
 
-Rujukan resmi adalah [PRD v1.1 §11](PRD.md). Phase 01 tidak menetapkan perubahan bisnis.
+Rujukan resmi adalah [PRD v1.3 §11](PRD.md#11-register-keputusan-v13).
 
 | ID | Keputusan | Status |
 |---|---|---|
@@ -261,7 +261,7 @@ Pemanggil Phase 07/08 memegang satu koneksi PDO dan memiliki transaksi penulisan
 | Idempotensi pembayaran dan refund | `PersistentIdempotencyService::execute()` menyediakan kunci terikat administrator dan operasi, fingerprint payload, replay lintas sesi dan tanda terima atomik. Callback pembayaran atau refund perlu mengambil kunci header dan mengembalikan ID transaksi beserta hasil aman. Nama operasi yang mendukung penutupan harus muat bersama awalan `ditutup.` di kolom 40 karakter. |
 | Nota thermal 58 mm | Detail baca-saja menyediakan nomor nota stabil, snapshot pelanggan, kendaraan, nama dan harga item, diskon, total, status, serta ledger. Phase 08 dapat membentuk nota dari data tersimpan dan memvalidasi lebar, pemenggalan teks, serta hasil cetak. |
 
-Keputusan yang memerlukan persetujuan sebelum implementasi terkait di Phase 08
+Pertanyaan dari Phase 07.4 terjawab dalam [keputusan Phase 08.1](#phase-081--payment-engine).
 
 1. Kapan retail anonim Rp0 boleh diserahkan. Phase 07.4 mempertahankan Lunas otomatis dengan penyerahan tertunda.
 2. Siapa yang memilih alokasi asal saat pengembalian lintas batch dan bagaimana memilihnya di antarmuka. Kontrak FIFO saat ini menerima ID alokasi asal secara eksplisit.
@@ -269,3 +269,22 @@ Keputusan yang memerlukan persetujuan sebelum implementasi terkait di Phase 08
 4. Bagaimana menampilkan pengurangan qty historis hingga nol sambil mempertahankan jejak alokasi. Detail yang menyimpan tagihan tetap mengikuti CHECK qty positif.
 5. Kapan refund sebagian atau penuh diizinkan dan penguncian serta status apa yang berlaku sebelum dan sesudah refund, termasuk saat pembatalan.
 6. Operasi pembayaran dan refund mana yang dapat diulang, cakupan tanda terima, dan bagaimana operator memulihkan hasil ketika kunci asal hilang.
+
+## Phase 08.1 — Payment Engine
+
+Pengguna menyetujui D14–D19 yang dicatat dalam PRD v1.3 pada 12 Desember 2026 (WIB).
+
+| ID | Keputusan | Implementasi |
+|---|---|---|
+| D14 | Retail anonim Rp0 dapat diserahkan setelah konfirmasi eksplisit tanpa pembayaran atau kas masuk. | Phase 08.1. Serah barang membukukan FIFO dan HPP. |
+| D15 | Administrator memilih alokasi asal untuk pengembalian lintas batch berdasarkan barang aktual. | Integrasi Phase 08.3. |
+| D16 | Koreksi tagihan setelah pembayaran hanya dengan operasi khusus saat Proses. Koreksi yang menyebabkan lebih bayar menunggu mekanisme pendukung. | Integrasi Phase 08.3. |
+| D17 | Detail historis dipertahankan saat seluruh barang dikembalikan. Qty historis nol mengikuti CHECK dan mekanisme koreksi yang sah. | Integrasi Phase 08.3. |
+| D18 | Pembatalan dan refund mengikuti PRD §5.5, termasuk refund bertahap. | Integrasi Phase 08.3. |
+| D19 | Pembayaran, pembatalan dan refund memakai idempotensi persisten. | Pembayaran Phase 08.1. Pembatalan dan refund Phase 08.3. |
+
+- Migration 002 menolak status Sebagian pada retail anonim, sehingga pencatatan DP akan rollback saat memperbarui badge. Pada 12 Desember 2026 pengguna menyetujui migration 003 untuk mengizinkan Sebagian khusus retail anonim Proses. Aplikasi memeriksa pembayaran aktual untuk pemakaian, penyelesaian dan jalur koreksi yang telah ada. DBML dan kamus data memuat CHECK yang sama. Total tetap 15 tabel bisnis, 1 tabel teknis, 130 atribut, 24 FK dan 24 CHECK. [Skema dan dampak ERD](DATABASE.md)
+- `TransactionController` memakai autentikasi dan CSRF router yang sama dengan POS. `PaymentService` memakai `PaymentRepository` untuk ledger, riwayat dan status, serta `TransactionRepository` untuk header dan rincian tagihan. Stok dan HPP tetap dikelola Transaction Engine dan FIFO. Pembayaran pertama masuk versi transaksi dan mengunci edit bebas. Servis serta retail berpelanggan boleh selesai dengan piutang.
+- Urutan kunci penulisan adalah administrator aktif `FOR SHARE`, kunci idempotensi `FOR UPDATE`, lalu header transaksi `FOR UPDATE` pada READ COMMITTED. Semua penulis transaksi mengunci header sebelum membaca atau mengubah rincian dan ledger. Setelah validasi tagihan, insert pembayaran, hitung ulang status dan simpan tanda terima dalam satu commit. `recalculateStatus()` dapat dipanggil oleh pemilik transaksi tulis dengan header terkunci. Aturan refund Phase 08.3 akan memperluas perhitungan tersebut.
+- Kunci operasi `transaksi.pembayaran` terikat administrator dan berlaku lintas sesi. Retensi Phase 07.1 dipertahankan tanpa penghapusan otomatis. Tanda terima menyimpan referensi dan nominal pembayaran yang sudah commit. Ringkasan tagihan diambil ulang melalui GET. Keterangan hanya disimpan di ledger. [Kontrak API](../README.md#payment-engine-phase-081)
+- Nominal baru dan uang tunai diterima dibulatkan half-up menggunakan `Rupiah`. Tagihan dan pembayaran historis dibaca pada presisi desimal yang tersimpan. Sisa positif kurang dari Rp1 disajikan apa adanya dan pembayaran baru dihentikan sampai ada keputusan penanganan pecahan yang dapat melunasi saldo tanpa kelebihan bayar. Histori refund dapat dibaca. Untuk transaksi yang sudah memiliki refund, pembayaran baru dan penyerahan retail anonim ditahan sampai integrasi Phase 08.3.

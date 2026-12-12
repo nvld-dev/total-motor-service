@@ -339,6 +339,9 @@ try {
     } else if (process.argv.includes('--transactions')) {
         const { transactionTests } = await import('./transactions.mjs');
         await transactionTests({ base, client, login, server, stopServer, php, root, tag, password });
+    } else if (process.argv.includes('--payments')) {
+        const { paymentTests } = await import('./payments.mjs');
+        await paymentTests({ base, client, login, server, stopServer, php, root, tag, password });
     } else if (process.argv.includes('--inventory-integration')) {
         const { inventoryIntegrationTests } = await import('./inventory-integration.mjs');
         await inventoryIntegrationTests({ base, client, login, server, php, root, tag, username, password });

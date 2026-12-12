@@ -209,12 +209,18 @@ foreach (['jenis' => 'servis', 'id_kendaraan' => $fixtureData['vehicle'], 'id_pe
 transactionRejects(422, fn () => $create(array_replace($retail, ['id_pelanggan' => $fixtureData['inactiveCustomer']])));
 expectTransaction($header($anonymous)['jenis'] === 'retail' && $header($anonymous)['nama_pelanggan'] === null,
     'Identitas dan snapshot retail tidak dapat diganti melalui edit, pelanggan baru harus aktif');
-$zeroAnon = $create(array_replace($retail, ['id_pelanggan' => null]) + ['tipe_diskon' => 'persen', 'nilai_diskon' => 100]);
+$freeAnonPart = $fixture->part('ANON-FREE', 0, [1 => 100]);
+$zeroAnon = $create(array_replace($retail, ['id_pelanggan' => null,
+    'items' => [array_replace($freeLine, ['id_sparepart' => $freeAnonPart])]]));
+$zeroId = $zeroAnon['id_transaksi'];
 expectTransaction(transactionRejects(409, fn () => $engine->complete($user, $key(TransactionService::COMPLETE), $fresh($anonId) + ['konfirmasi' => true]))
     && transactionRejects(409, fn () => $engine->recordUsage($user, $key(TransactionService::USE_STOCK), $fresh($anonId)
         + ['konfirmasi' => true, 'pemakaian' => [['id_detail' => $anonLine, 'jumlah' => 1]]]))
-    && transactionRejects(409, fn () => $engine->complete($user, $key(TransactionService::COMPLETE),
-        $fresh($zeroAnon['id_transaksi']) + ['konfirmasi' => true])), 'Retail anonim tanpa bukti pelunasan dan retail anonim Rp0 ditahan sebelum serah barang');
+    && transactionRejects(422, fn () => $engine->complete($user, $key(TransactionService::COMPLETE),
+        $fresh($zeroId))), 'Retail anonim positif memerlukan pelunasan dan retail anonim Rp0 memerlukan konfirmasi eksplisit');
+$engine->complete($user, $key(TransactionService::COMPLETE), $fresh($zeroId) + ['konfirmasi' => true]);
+expectTransaction($header($zeroAnon)['status_transaksi'] === 'selesai' && $engine->detail($zeroId)['pembayaran'] === []
+    && $fixture->stock($freeAnonPart)['stok'] === 0, 'Retail anonim Rp0 dapat diserahkan dengan FIFO tanpa pembayaran');
 $fixture->pay($anonId, '160000.00');
 $engine->complete($user, $key(TransactionService::COMPLETE), $fresh($anonId) + ['konfirmasi' => true]);
 expectTransaction($engine->detail($anonId)['transaksi']['status_transaksi'] === 'selesai'

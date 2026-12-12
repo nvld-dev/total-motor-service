@@ -12,7 +12,8 @@ if ($path === '/assets/icons/favicon.svg') {
     return false;
 }
 
-$delay = $path === '/api/transaksi' && ($_SERVER['HTTP_X_FIXTURE_HOLD_RESPONSE'] ?? '') === '1';
+$delay = in_array($path, ['/api/transaksi', '/api/transaksi/pembayaran'], true)
+    && ($_SERVER['HTTP_X_FIXTURE_HOLD_RESPONSE'] ?? '') === '1';
 if ($delay) {
     ob_start();
 }

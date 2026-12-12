@@ -1,6 +1,6 @@
 # Total Motor Service 2
 
-Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.2 dan spesifikasi desain menjadi acuan pengembangan. Administrator dapat mengelola data master, persediaan, harga, transaksi servis, dan penjualan retail.
+Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.3 dan spesifikasi desain menjadi acuan pengembangan. Administrator dapat mengelola data master, persediaan, harga, transaksi servis, dan penjualan retail. Payment Engine menyediakan API internal pencatatan pembayaran dan riwayat.
 
 ## Menjalankan di Laragon
 
@@ -73,7 +73,7 @@ $env:APP_ENV = 'test'
 Remove-Item Env:APP_ENV
 ```
 
-`database/migrate.php` memeriksa semua tabel yang sudah ada, lalu menjalankan DDL tertunda sesuai urutan berkas migrasi. Migration 001 membuat 15 tabel bisnis. Migration 002 menambah satu tabel teknis `idempotency_keys` dan menyesuaikan CHECK untuk retail anonim Proses. Runner menerima `CREATE TABLE` dalam urutan dependensi dan penggantian CHECK yang hasilnya dapat dicocokkan lewat `SHOW CREATE TABLE`. Mode `--verify` mensyaratkan skema akhir dan hanya membaca metadata. Jalankan ulang jika DDL berhenti sebagian setelah penyebabnya ditangani. Schema drift menghentikan migrasi sebelum DDL lanjutan. Advisory lock MySQL mengoordinasikan eksekusi bersamaan. [Kamus skema dan jumlah aktual](docs/DATABASE.md)
+`database/migrate.php` memeriksa semua tabel yang sudah ada, lalu menjalankan DDL tertunda sesuai urutan berkas migrasi. Migration 001 membuat 15 tabel bisnis. Migration 002 menambah satu tabel teknis `idempotency_keys` dan menyesuaikan CHECK untuk retail anonim Proses. Migration 003 mengizinkan status Sebagian pada retail anonim Proses. Runner menerima `CREATE TABLE` dalam urutan dependensi dan penggantian CHECK yang hasilnya dapat dicocokkan lewat `SHOW CREATE TABLE`. Mode `--verify` mensyaratkan skema akhir dan hanya membaca metadata. Jalankan ulang jika DDL berhenti sebagian setelah penyebabnya ditangani. Schema drift menghentikan migrasi sebelum DDL lanjutan. Advisory lock MySQL mengoordinasikan eksekusi bersamaan. [Kamus skema dan jumlah aktual](docs/DATABASE.md)
 
 ### Membuat administrator awal
 
@@ -280,7 +280,7 @@ API internal memakai sesi administrator aktif, `Accept: application/json` dan, u
 
 Mutasi mengembalikan `id_transaksi`, `hasil`, dan `diulang`. Pembuatan pertama memberi `201`. Replay dengan kunci dan isi yang sama memberi `200` serta tanda terima lama. Untuk respons yang hilang, kirim ulang kunci, isi, dan versi permintaan awal setelah autentikasi serta CSRF sesi berlaku. Setelah `409` versi atau harga berubah, muat ulang detail atau harga. Konflik harga mengembalikan `errors.item_berubah`. `422` menandai validasi masukan atau kuantitas dan stok yang tidak mencukupi. Alur pembuatan Proses menerima jumlah di atas stok saat ini karena persediaan baru diperiksa ketika penggunaan dikonfirmasi.
 
-Nomor nota `TMS-YYYYMMDD-ID` memakai tanggal WIB dan ID transaksi. Snapshot tiap item disimpan sebagai baris terpisah. Nama/harga master berubah hanya memengaruhi penambahan item baru. Histori transaksi dan HPP tetap terhubung ke detail serta batch FIFO. Setelah pembayaran atau alokasi pertama, detail terkunci dari edit bebas. Koreksi internal mempertahankan histori batch. Retail anonim bernilai positif memerlukan bukti pelunasan aktual sebelum serah barang. Total Rp0 berstatus Lunas tanpa baris pembayaran. Penyerahan retail anonim Rp0 menunggu keputusan Phase 08. [Keputusan, penguncian dan kontrak koreksi](docs/DECISIONS.md#phase-071--transaction-engine)
+Nomor nota `TMS-YYYYMMDD-ID` memakai tanggal WIB dan ID transaksi. Snapshot tiap item disimpan sebagai baris terpisah. Nama/harga master berubah hanya memengaruhi penambahan item baru. Histori transaksi dan HPP tetap terhubung ke detail serta batch FIFO. Setelah pembayaran atau alokasi pertama, detail terkunci dari edit bebas. Koreksi internal mempertahankan histori batch. Sejak Phase 08.1, retail anonim bernilai positif memerlukan pelunasan aktual sebelum serah barang. Retail anonim Rp0 berstatus Lunas dan dapat diserahkan dengan konfirmasi eksplisit tanpa catatan pembayaran. [Keputusan, penguncian dan kontrak koreksi](docs/DECISIONS.md#phase-071--transaction-engine)
 
 Gunakan `node tests/authentication.mjs --transactions` untuk pengujian service, HTTP dan konkurensi di database uji. `APP_ENV=test` dan `php tests/migrations.php` menjalankan pengujian DDL dengan dua skema scratch bernama acak pada server test. Akun database test memerlukan izin membuat dan menghapus skema scratch tersebut. [Bukti pengujian](docs/TESTING.md#phase-071--transaction-engine)
 
@@ -319,7 +319,7 @@ Buka **Transaksi Baru** dari daftar atau tombol **Baru** di navigasi bawah. Pili
 1. Fokuskan **Barcode atau kode SKU** untuk scanner USB HID Keyboard. Nilai barcode fisik harus cocok dengan `kode_sparepart`, termasuk angka nol di awal. Tekan Enter atau **Tambahkan** bila scanner hanya mengirim teks. Untuk pencarian menurut nama, gunakan selector di bawahnya.
 2. Setiap Enter dengan kode terisi memasukkan satu scan ke antrean. Scan berikutnya dapat langsung diketik. Pencarian exact menolak kode ambigu atau nonaktif. Scan berulang menambah kuantitas pada baris baru dengan SKU dan harga sama. Detail yang sudah tersimpan mempertahankan ID dan snapshot tersendiri.
 3. Periksa jumlah dan diskon nominal/persen, lalu **Simpan Transaksi**. Server menghitung tagihan dan membuat nota berstatus Proses. Harga baru yang berbeda memerlukan persetujuan setelah operator melihat perubahan subtotal serta total. Stok tersedia untuk transaksi lain sampai penyerahan.
-4. Di detail, **Serahkan Barang** menampilkan jumlah tersisa per item, nilai transaksi, dan status pembayaran. Centang konfirmasi saat barang diserahkan. Server memeriksa ulang versi dan stok, mengalokasikan FIFO, mencatat HPP dan waktu selesai WIB dalam satu commit. Penjualan kepada pelanggan terdaftar dapat selesai dengan piutang. Penjualan anonim bernilai positif memerlukan pembayaran neto tepat sebesar total dan status Lunas. Total Rp0 otomatis Lunas tanpa baris pembayaran. Penyerahan anonim Rp0 menunggu keputusan Phase 08.
+4. Di detail, **Serahkan Barang** menampilkan jumlah tersisa per item, nilai transaksi, dan status pembayaran. Centang konfirmasi saat barang diserahkan. Server memeriksa ulang versi dan stok, mengalokasikan FIFO, mencatat HPP dan waktu selesai WIB dalam satu commit. Penjualan kepada pelanggan terdaftar dapat selesai dengan piutang. Penjualan anonim bernilai positif memerlukan pelunasan aktual. Penjualan anonim Rp0 otomatis Lunas dan diserahkan dengan konfirmasi tanpa pembayaran.
 5. Bila koneksi terputus saat menyimpan, mengedit, atau menyerahkan, gunakan **Periksa Hasil** di tab dan akun asal. **Coba Lagi dengan Kunci Sama** mengirim payload semula. Jika tab atau penyimpanannya hilang, periksa daftar dan detail berdasarkan waktu, nota, pelanggan, item dan jumlah. Pastikan hasil operasi sebelum membuat transaksi pengganti.
 
 Jalankan `node tests/authentication.mjs --retail-pos --browser` pada skema uji termigrasi. [Pengujian dan review manual](docs/TESTING.md#phase-073--pos-retail)
@@ -331,6 +331,59 @@ Setelah skema uji termigrasi, jalankan `node tests/authentication.mjs --transact
 Untuk audit pengembangan, jalankan `database/audit-transactions.php` dengan PHP 8.3 dan `APP_ENV=local`. Audit mengambil satu snapshot baca-saja untuk mencocokkan nota, tagihan, status pembayaran, penyelesaian, hubungan transaksi dan persediaan, HPP, serta saldo batch. Keluaran hanya berisi agregat. Kode keluar 1 menandakan selisih. Jalankan `database/migrate.php --verify` untuk memeriksa struktur skema. [Cakupan audit dan kesiapan Phase 08](docs/DECISIONS.md#phase-074--audit-dan-kesiapan-phase-08)
 
 Saat respons operasi terputus, gunakan **Periksa Hasil** atau **Coba Lagi dengan Kunci Sama** di tab asal. Login ulang di tab tersebut memungkinkan pemeriksaan dengan token sesi baru. Jika penyimpanan tab hilang, gunakan **Daftar Transaksi** untuk memeriksa catatan yang sudah tersimpan sebelum membuat transaksi baru. Kunci yang baru diterbitkan mewakili permintaan baru.
+
+## Payment Engine Phase 08.1
+
+`PaymentService` memeriksa tagihan dari detail snapshot dan pembayaran dari ledger. Pembayaran baru memakai rupiah utuh dengan pembulatan half-up. Tunai menyimpan nominal yang dialokasikan, uang diterima, dan kembalian hasil hitung server. Transfer menyimpan nominal yang dikonfirmasi administrator sebagai sudah diterima, `uang_diterima: null` dan `kembalian: "0.00"`. DP dan pelunasan memakai operasi yang sama. Pembayaran pertama mengunci edit bebas dan status transaksi tetap mengikuti aksi kerja atau serah barang.
+
+Untuk menggunakan DP retail anonim, terapkan migration 003 pada skema target dengan `database/migrate.php`, lalu periksa dengan `database/migrate.php --verify`. Jalankan `node tests/authentication.mjs --payments` untuk pengujian otomatis pada `total_motor_service_2_test`. [Keputusan dan urutan locking](docs/DECISIONS.md#phase-081--payment-engine) · [Hasil uji](docs/TESTING.md#phase-081--payment-engine)
+
+### Kontrak API Payment UI
+
+Gunakan sesi administrator aktif, `Accept: application/json`, dan `X-CSRF-Token` pada POST JSON. Klien Phase 08.2 dapat mengikuti pola pemulihan di `transaction-operation.js`.
+
+| Metode dan rute | Permintaan dan respons |
+|---|---|
+| `GET /api/transaksi/pembayaran?id_transaksi=…` | `200` dengan objek `ringkasan` dan larik `riwayat` yang terurut tanggal, kemudian ID pembayaran menaik. GET juga menerima transaksi yang sudah Selesai atau Batal. |
+| `POST /api/transaksi/kunci` | Kirim `{"operasi":"transaksi.pembayaran"}`. Respons `201` memuat `kunci` heksadesimal 64 karakter. |
+| `POST /api/transaksi/pembayaran` | Gunakan header `Idempotency-Key`. Kirim `id_transaksi`, `metode` (`tunai` atau `transfer`), `jumlah`, `uang_diterima` khusus tunai, dan `keterangan` opsional hingga 500 karakter. Respons awal `201`, replay `200`. |
+| `POST /api/transaksi/kunci/status` | Kirim `{"operasi":"transaksi.pembayaran"}` dan kunci asal di header. Respons `200` dengan `status` bernilai `belum_tercatat`, `tersimpan`, atau `ditutup`. Jika tersimpan, respons memuat `id_transaksi` dan `hasil`. |
+| `POST /api/transaksi/kunci/tutup` | Body dan header sama seperti status. Kunci kosong ditutup. Jika operasi telanjur commit, server tetap mengembalikan tanda terima tersimpan. |
+
+Kirim nominal sebagai string desimal memakai titik, misalnya `"300000.00"`, atau sebagai integer JSON. Langkah pencatatan transfer berarti administrator telah mengonfirmasi penerimaan dana. Administrator, waktu, jenis ledger, status pembayaran dan total berasal dari data server. Kembalian tunai dihitung dari input bisnis pada server. Transfer menolak kembalian selain nol serta nilai uang diterima tunai.
+
+```json
+{
+  "id_transaksi": 123,
+  "metode": "tunai",
+  "jumlah": "300000",
+  "uang_diterima": "350000",
+  "keterangan": "Pelunasan"
+}
+```
+
+```json
+{
+  "id_transaksi": 123,
+  "hasil": {
+    "id_pembayaran": 456,
+    "tanggal": "2026-12-12 14:32:10",
+    "id_user": 7,
+    "metode": "tunai",
+    "jumlah": "300000.00",
+    "uang_diterima": "350000.00",
+    "kembalian": "50000.00"
+  },
+  "diulang": false
+}
+```
+
+Tanda terima replay memuat `hasil` yang sama dengan `diulang: true`. Saat respons terputus, pakai kunci dan payload bisnis asal, atau cek kunci dengan sesi administrator yang sama. Kunci terbitan tetap tersedia lintas sesi. Setelah menerima tanda terima awal atau replay, panggil GET untuk mengambil saldo terkini.
+
+- `ringkasan` memuat `id_transaksi`, `no_nota`, `total`, `status_transaksi`, `total_pembayaran` (jumlah baris pembayaran reguler), `sisa_tagihan`, `status_pembayaran`, `boleh_bayar`, dan `alasan`. Status transaksi Batal memakai badge tersimpan dan sisa tagihan `null`. Riwayat refund pada transaksi nonbatal atau ledger yang melebihi tagihan memberi saldo serta status pembayaran `null` dan alasan blokir.
+- `riwayat` memuat `id_pembayaran`, `id_user`, `administrator`, `jenis`, `tanggal` (WIB), `metode`, `jumlah`, `uang_diterima`, `kembalian`, dan `keterangan`. Tampilkan keterangan sebagai teks. Nominal respons berupa string desimal dua angka atau `null` jika tidak berlaku.
+- `400` badan JSON tidak valid, `401` sesi tidak aktif, `403` CSRF atau HTTPS, `404` transaksi atau status kunci tidak ditemukan, `405` metode tidak didukung, dan `415` tipe media salah. `422` memuat kesalahan masukan seperti nominal di atas sisa, format uang, atau kunci invalid. `409` mencakup tagihan lunas, transaksi Batal, saldo yang belum dapat diproses, atau masalah kunci.
+- Gunakan `errors` pada respons transaksi untuk kesalahan per field. Pada `409`, `errors.kunci` bernilai `isi_berbeda` jika payload berbeda, `tidak_berlaku` jika pemilik/operasi berbeda atau kunci ditutup, atau `ulang` saat server meminta retry dengan kunci sama. Pemulihan status juga dapat digunakan setelah respons `5xx` atau koneksi terputus.
 
 ## DocumentRoot dan perlindungan localhost
 

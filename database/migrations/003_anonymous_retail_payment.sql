@@ -1,0 +1,10 @@
+ALTER TABLE `transaksi` DROP CHECK `ck_transaksi_identitas`, ADD CONSTRAINT `ck_transaksi_identitas` CHECK ((((`jenis` = _utf8mb4'servis')
+      and (`id_pelanggan` is not null)
+      and (`id_kendaraan` is not null)
+      and (`no_polisi` is not null))
+      or ((`jenis` = _utf8mb4'retail')
+      and (`id_kendaraan` is null)
+      and (`no_polisi` is null)
+      and ((`status_pembayaran` = _utf8mb4'lunas')
+      or (`id_pelanggan` is not null)
+      or ((`status_transaksi` = _utf8mb4'proses') and (`status_pembayaran` in (_utf8mb4'belum_bayar',_utf8mb4'sebagian')))))));

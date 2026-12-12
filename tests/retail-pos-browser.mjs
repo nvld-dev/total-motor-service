@@ -192,7 +192,7 @@ export async function retailPosTests({ size, data, fixture, prefix, withPage, lo
         await page.locator('#pos-discount-value').fill('100');
         await summary(page, 'total', 'Rp0');
         await Promise.all([nextDetail(page), savePos(page).click()]);
-        await page.getByText(/Penyerahan retail tanpa pelanggan dengan total Rp0/).waitFor();
+        await page.getByRole('button', { name: 'Serahkan Barang' }).waitFor();
         assert.equal((await read(page, anon)).transaksi.status_pembayaran, 'lunas');
         assert.deepEqual((await read(page, anon)).pembayaran, []);
         await open(page, '/transaksi');
@@ -202,7 +202,21 @@ export async function retailPosTests({ size, data, fixture, prefix, withPage, lo
         await result.getByText('Tanpa Pelanggan', { exact: true }).waitFor();
         await result.locator('summary').click();
         await result.getByRole('link', { name: 'Periksa Penyerahan' }).click();
-        await page.getByText(/Penyerahan retail tanpa pelanggan dengan total Rp0/).waitFor();
+        await dialog.getByText('Total Rp0. Konfirmasi penyerahan tanpa pembayaran.').waitFor();
+        await dialog.getByRole('button', { name: 'Konfirmasi Selesai' }).click();
+        await dialog.getByText('Konfirmasi bahwa barang benar-benar diserahkan.').waitFor();
+        const box = await dialog.boundingBox();
+        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844);
+        await screenshot(page, 'penyerahan-anonim-rp0-390-dark');
+        await dialog.getByRole('checkbox').check();
+        await dialog.getByRole('button', { name: 'Konfirmasi Selesai' }).click();
+        await page.getByText('Selesai', { exact: true }).waitFor();
+        const handed = await read(page, anon);
+        assert.equal(handed.transaksi.status_transaksi, 'selesai');
+        assert.deepEqual(handed.pembayaran, []);
+        assert.equal(handed.alokasi.length, 2);
+        assert.deepEqual(fixture('stock', data.oil), { stok: 1, nilai: '60000.00', keluar: 3 });
+        console.log('[PASS] Retail anonim Rp0: konfirmasi wajib, FIFO dibukukan dan riwayat pembayaran kosong');
         console.log('[PASS] Scan HID simulasi, antrean lambat, anonim, pemulihan setelah login, konflik harga, snapshot dan replay FIFO retail');
     });
 }

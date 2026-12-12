@@ -11,7 +11,7 @@ const detailPath = (id) => '/transaksi/detail?id_transaksi=' + id;
 const editPath = (id) => '/transaksi/servis/edit?id_transaksi=' + id;
 const size = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const retail = process.argv.includes('--retail-pos');
-const evidence = new URL('../storage/ui-testing/phase07-4/' + (retail ? 'retail/' : 'servis/'), import.meta.url);
+const evidence = new URL('../storage/ui-testing/phase08-1/' + (retail ? 'retail/' : 'servis/'), import.meta.url);
 
 export async function servicePosTests({ base, php, root, tag, username, password }) {
     const fixture = (operation, ...args) => {

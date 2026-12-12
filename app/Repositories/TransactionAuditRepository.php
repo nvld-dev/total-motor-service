@@ -84,7 +84,8 @@ final class TransactionAuditRepository
                     AND (t.status_transaksi = 'selesai' OR EXISTS (
                         SELECT 1 FROM transaksi_detail d JOIN stock_usage s USING (id_detail)
                         WHERE d.id_transaksi = t.id_transaksi AND s.allocations > 0))
-                    AND (t.total = 0 OR t.status_pembayaran <> 'lunas' OR COALESCE(p.net, 0) <> t.total)
+                    AND (t.status_pembayaran <> 'lunas' OR COALESCE(p.net, 0) <> t.total
+                        OR (t.total = 0 AND COALESCE(p.entries, 0) <> 0))
             ) AS anonymous_handover_mismatches
             SQL)->fetch() + $this->orphans();
     }

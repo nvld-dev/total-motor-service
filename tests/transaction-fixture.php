@@ -240,6 +240,9 @@ final class TransactionFixture
             case 'lock':
                 $this->query('SELECT id_sparepart FROM sparepart WHERE id_sparepart = ? AND kode_sparepart LIKE ? FOR UPDATE', [$id, $this->prefix . '%']);
                 break;
+            case 'transaction':
+                $this->query('SELECT id_transaksi FROM transaksi WHERE id_transaksi = ? AND id_user = ? FOR UPDATE', [$id, $this->user]);
+                break;
             default:
                 throw new RuntimeException('Aksi kunci fixture tidak valid.');
         }
@@ -317,6 +320,7 @@ try {
         'cleanup' => $fixture->cleanup(),
         'stock' => $fixture->stock((int) $argv[3]),
         'integration-part' => $fixture->part('INTEGRATION', 80000),
+        'payment-retail-part' => $fixture->part('PAYMENT-RETAIL', 80000, [2 => 50000, 5 => 60000]),
         'integration-totals' => $fixture->integrationTotals((int) $argv[3], (int) $argv[4], (int) $argv[5]),
         'audit-probe' => $fixture->auditProbe((int) $argv[3]),
         'pay' => $fixture->pay((int) $argv[3], $argv[4]),
@@ -368,6 +372,7 @@ try {
             return $attempts;
         })(),
         'suite' => require __DIR__ . '/transaction-cases.php',
+        'payment' => require __DIR__ . '/payment-fixture.php',
         default => throw new RuntimeException('Operasi fixture tidak valid.'),
     };
     if ($output !== null) {
