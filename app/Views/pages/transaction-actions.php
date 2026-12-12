@@ -6,6 +6,9 @@ use App\Helpers\View;
 $id = $value['id_transaksi'];
 $detail = '/transaksi/detail?id_transaksi=' . $id;
 $items = [['text' => 'Detail', 'icon' => 'eye', 'href' => $detail]];
+if ($value['boleh_bayar']) {
+    $items[] = ['text' => 'Catat Pembayaran', 'icon' => 'wallet', 'href' => $detail . '#pembayaran'];
+}
 if ($value['status_transaksi'] === 'proses') {
     if (!$value['ada_pembayaran'] && !$value['ada_pemakaian']) {
         $items[] = ['text' => 'Edit', 'icon' => 'pencil', 'href' => '/transaksi/' . $value['jenis'] . '/edit?id_transaksi=' . $id];

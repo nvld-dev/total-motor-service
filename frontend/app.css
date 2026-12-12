@@ -716,6 +716,30 @@
 .transaction-detail-lines li,
 .transaction-history li { display: flex; justify-content: space-between; gap: 12px 24px; padding-block: 9px; border-top: 1px solid var(--border); }
 .transaction-history small { display: block; }
+.payment-history-title { font-size: 16px; font-weight: 600; margin-top: 4px; }
+.payment-history { display: grid; gap: 10px; }
+.payment-history li { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--control-radius); }
+.payment-history-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-variant-numeric: tabular-nums; }
+.payment-history-note { overflow-wrap: anywhere; white-space: pre-wrap; }
+#transaction-payment-dialog {
+    height: fit-content;
+    max-height: calc(var(--payment-viewport-height, 100dvh) - 24px);
+    width: min(520px, calc(100% - 24px));
+}
+#transaction-payment-dialog[open] {
+    display: flex; flex-direction: column; overflow: hidden;
+    bottom: auto;
+    top: calc(var(--payment-viewport-top, 0px) + var(--payment-viewport-height, 100dvh) / 2);
+    margin-block: 0;
+    transform: translateY(-50%);
+}
+#transaction-payment-dialog :is(.dialog-header, .dialog-actions) { flex-shrink: 0; }
+#transaction-payment-dialog .dialog-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 12px; }
+.payment-form, .payment-form fieldset { display: grid; gap: 12px; min-inline-size: 0; }
+.payment-amount-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+.payment-amount-row .button { margin-top: 23px; min-height: 42px; }
+.payment-preview { padding: 10px; border-radius: var(--control-radius); background: var(--subtle); font-variant-numeric: tabular-nums; }
+#pembayaran { scroll-margin-top: 76px; }
 .transaction-notice { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .transaction-stock-form fieldset { display: grid; gap: 12px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .transaction-stock-form fieldset > p:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }

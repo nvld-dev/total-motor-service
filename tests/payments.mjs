@@ -357,6 +357,11 @@ export async function paymentTests({ base, client, login, server, stopServer, ph
         paymentFixture('refund', { id: historical });
         const unsupported = await bill(historical);
         assert.deepEqual([unsupported.ringkasan.sisa_tagihan, unsupported.ringkasan.boleh_bayar, unsupported.riwayat.length], [null, false, 2]);
+        const historyPage = await a.agent.request('/transaksi/detail?id_transaksi=' + historical);
+        assert.equal(historyPage.status, 200);
+        assert.match(historyPage.body, /Refund · Transfer/);
+        assert.match(historyPage.body, /−Rp1,25/);
+        assert.doesNotMatch(historyPage.body, /data-payment-open/);
         await expect(send(a, payments, input(historical, 1), await key()), 409);
         console.log('[PASS] Retail anonim Rp240.000: DP Rp100.000, pelunasan Rp140.000, stok 7 → 4 saat serah, HPP Rp160.000 dan replay aman');
         console.log('[PASS] Retail Rp0 dengan konfirmasi dan FIFO tanpa kas, badge palsu ditolak, retail berpelanggan belum lunas dan audit fixture konsisten');

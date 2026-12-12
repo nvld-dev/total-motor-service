@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Helpers\Database;
 use App\Helpers\WebResponse;
 use App\Services\InventoryProblem;
+use App\Services\PaymentService;
 use App\Services\Session;
 use App\Services\TransactionInput;
 use App\Services\TransactionProblem;
@@ -58,8 +59,12 @@ final class TransactionController
     public function issueKey(array $account): void
     {
         $this->respond(function (TransactionService $service) use ($account): array {
-            $operation = TransactionInput::choice($this->body()['operasi'] ?? null, TransactionService::HTTP_OPERATIONS, 'operasi');
-            return ['kunci' => $service->issueKey($operation, (int) $account['id_user'])];
+            $input = $this->body();
+            $operation = TransactionInput::choice($input['operasi'] ?? null, TransactionService::HTTP_OPERATIONS, 'operasi');
+            $note = $operation === PaymentService::RECORD
+                ? TransactionInput::text($input['keterangan'] ?? '', 'keterangan', 500) : '';
+            $key = $service->issueKey($operation, (int) $account['id_user']);
+            return ['kunci' => $key] + ($note === '' ? [] : ['sidik_keterangan' => PaymentService::noteFingerprint($key, $note)]);
         }, 201);
     }
 

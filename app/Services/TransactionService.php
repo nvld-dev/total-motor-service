@@ -238,6 +238,7 @@ final class TransactionService
         return $this->read(function () use ($filter, $forScreen): array {
             $page = $this->repository->page($filter, $forScreen);
             if ($forScreen) {
+                $page['transaksi'] = $this->paymentService->forListing($page['transaksi']);
                 $page['ringkasan'] = $this->repository->summary(date('Y-m-d'));
             }
             return $page;
@@ -260,6 +261,7 @@ final class TransactionService
                 'edit_terkunci' => $state['header']['status_transaksi'] !== 'proses'
                     || $state['payments'] !== [] || $state['usage'] !== []];
             if ($forScreen) {
+                $result['informasi_pembayaran'] = $this->paymentService->presentation($state['header']);
                 $result['alasan_penyerahan'] = $this->handoverProblem($state['header']);
                 $result['administrator'] = $this->repository->administrator($state['header']['id_user']);
                 $result['stok'] = $this->repository->itemStock($id);

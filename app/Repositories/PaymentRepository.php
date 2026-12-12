@@ -21,6 +21,20 @@ final class PaymentRepository
         return $statement->fetch();
     }
 
+    public function totalsForTransactions(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+        $statement = $this->pdo->prepare("SELECT id_transaksi,
+            COALESCE(SUM(CASE WHEN jenis = 'pembayaran' THEN jumlah END), 0.00) AS dibayar,
+            COUNT(CASE WHEN jenis = 'refund' THEN 1 END) AS jumlah_refund
+            FROM pembayaran WHERE id_transaksi IN ($placeholders) GROUP BY id_transaksi");
+        $statement->execute($ids);
+        return array_column($statement->fetchAll(), null, 'id_transaksi');
+    }
+
     public function history(int $id, bool $includeAdministrator = false): array
     {
         $administrator = $includeAdministrator ? ', u.nama AS administrator' : '';

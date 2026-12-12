@@ -1,6 +1,6 @@
 # Total Motor Service 2
 
-Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.3 dan spesifikasi desain menjadi acuan pengembangan. Administrator dapat mengelola data master, persediaan, harga, transaksi servis, dan penjualan retail. Payment Engine menyediakan API internal pencatatan pembayaran dan riwayat.
+Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.3 dan spesifikasi desain menjadi acuan pengembangan. Administrator dapat mengelola data master, persediaan, harga, transaksi servis, penjualan retail, dan pembayaran bertahap.
 
 ## Menjalankan di Laragon
 
@@ -382,6 +382,18 @@ Tanda terima replay memuat `hasil` yang sama dengan `diulang: true`. Saat respon
 
 - `ringkasan` memuat `id_transaksi`, `no_nota`, `total`, `status_transaksi`, `total_pembayaran` (jumlah baris pembayaran reguler), `sisa_tagihan`, `status_pembayaran`, `boleh_bayar`, dan `alasan`. Status transaksi Batal memakai badge tersimpan dan sisa tagihan `null`. Riwayat refund pada transaksi nonbatal atau ledger yang melebihi tagihan memberi saldo serta status pembayaran `null` dan alasan blokir.
 - `riwayat` memuat `id_pembayaran`, `id_user`, `administrator`, `jenis`, `tanggal` (WIB), `metode`, `jumlah`, `uang_diterima`, `kembalian`, dan `keterangan`. Tampilkan keterangan sebagai teks. Nominal respons berupa string desimal dua angka atau `null` jika tidak berlaku.
+
+### Payment UI Phase 08.2
+
+1. Buka **Transaksi**, lalu pilih **Catat Pembayaran** dari menu aksi baris atau dari **Ringkasan Pembayaran** pada detail nota. Aksi tersedia pada transaksi Proses dan Selesai selama saldo masih memenuhi syarat server.
+2. Pilih **Tunai** atau **Transfer**. Masukkan nominal DP atau gunakan **Bayar Lunas** untuk mengisi saldo rupiah utuh. Untuk tunai, isi uang diterima dan tinjau perkiraan kembalian. Untuk transfer, pastikan dana sudah diterima. Isi keterangan bila diperlukan. Periksa perkiraan sisa tagihan dan status sebelum menyimpan.
+3. Setelah tersimpan, detail memuat saldo terkini dan riwayat baca-saja dengan waktu WIB, administrator, metode, jumlah, uang diterima, kembalian, serta keterangan. Pembayaran pertama mengunci edit bebas. Untuk retail anonim yang lunas, pilih **Serahkan Barang** dan konfirmasikan penyerahan secara terpisah. Retail anonim Rp0 dapat langsung masuk ke langkah konfirmasi.
+4. Jika saldo berubah, tinjau angka terbaru di modal. Isian tetap tersedia untuk disesuaikan sebelum pengiriman berikutnya. Saldo historis kurang dari Rp1 tetap terlihat dengan presisi aslinya dan pembayaran baru diblokir oleh Payment Engine. Untuk saldo historis yang lebih besar dan masih mengandung pecahan, masukkan nominal rupiah utuh secara manual.
+5. Jika koneksi putus atau sesi berakhir, tetap gunakan tab asal dan, bila perlu, masuk ulang sebagai administrator yang sama. Kembali ke **Transaksi** dan pilih **Periksa Hasil**. Jika server belum mencatat hasil, gunakan **Coba Lagi dengan Kunci Sama** dari formulir asal. Ketik ulang keterangan yang sama jika halaman sudah dimuat ulang. Jika tab asal atau penyimpanan browser hilang, periksa riwayat pembayaran sebelum mencoba operasi baru.
+
+Payment UI menambahkan field opsional pada kontrak yang sudah ada. POST pembayaran menyertakan `sisa_tagihan_dilihat` untuk membandingkan saldo saat header terkunci. Saldo berubah menghasilkan HTTP 409. Penerbitan kunci pembayaran menerima `keterangan` opsional. Bila diisi, respons menyertakan `sidik_keterangan` yang dikirim kembali pada POST untuk memeriksa masukan ulang setelah reload. Browser menyimpan kunci operasi, referensi, nominal dan sidik, sementara teks keterangan berada di form dan request. Setelah HTTP 201, replay HTTP 200, atau status `tersimpan`, UI memanggil GET pembayaran dan memuat ulang detail.
+
+Jalankan `node tests/authentication.mjs --payment-ui --browser` untuk review ulang berbasis fixture pada `total_motor_service_2_test`. [Bukti uji Phase 08.2](docs/TESTING.md#phase-082--payment-ui)
 - `400` badan JSON tidak valid, `401` sesi tidak aktif, `403` CSRF atau HTTPS, `404` transaksi atau status kunci tidak ditemukan, `405` metode tidak didukung, dan `415` tipe media salah. `422` memuat kesalahan masukan seperti nominal di atas sisa, format uang, atau kunci invalid. `409` mencakup tagihan lunas, transaksi Batal, saldo yang belum dapat diproses, atau masalah kunci.
 - Gunakan `errors` pada respons transaksi untuk kesalahan per field. Pada `409`, `errors.kunci` bernilai `isi_berbeda` jika payload berbeda, `tidak_berlaku` jika pemilik/operasi berbeda atau kunci ditutup, atau `ulang` saat server meminta retry dengan kunci sama. Pemulihan status juga dapat digunakan setelah respons `5xx` atau koneksi terputus.
 

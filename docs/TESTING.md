@@ -1055,6 +1055,27 @@ Pengujian 12 Desember 2026 (WIB) memakai PHP 8.3.37 NTS, MySQL 8.0.30, Node.js 2
 
 Pengujian browser memakai Chrome headless dengan viewport emulasi dan scanner HID simulasi. Pengujian perangkat fisik, Payment UI Phase 08.2, operasi refund/pembatalan Phase 08.3 dan regresi menyeluruh Phase 08.5 belum dijalankan.
 
+## Phase 08.2 — Payment UI
+
+Pengujian 12 Desember 2026 (WIB) menggunakan Chrome 158.0.8127.108 headless, PHP 8.3.37 NTS, MySQL 8.0.30, Node.js 24.18.0 dan Tailwind 4.3.2. Fixture pembayaran, akun dan stok memakai `total_motor_service_2_test`. Runner memeriksa jumlah baris setelah pembersihan fixture.
+
+| Perintah atau skenario | Hasil aktual | Status |
+|---|---|---|
+| `node tests/authentication.mjs --payment-ui` · Browser | 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844, masing-masing light/dark. Menu aksi, pembukaan modal, kedua metode, format Rupiah, preview, fokus input 1px, fokus kembali setelah Escape, perangkap fokus, dan batas viewport lulus. Ketinggian viewport mobile diperkecil ke 430 px untuk mensimulasikan ruang di atas keyboard. | PASS |
+| `--payment-ui` · DP dan pelunasan | Tagihan Rp500.000 menerima DP Rp200.000. Status Sebagian dan sisa Rp300.000. **Bayar Lunas** mengisi Rp300.000. Uang diterima Rp350.000 menghasilkan kembalian Rp50.000, sisa Rp0, dua baris riwayat, dan badge Lunas di daftar serta detail. Aksi bayar hilang dan pembayaran pertama mengunci edit. Submit ganda mengirim satu POST yang menerima HTTP 201. | PASS |
+| `--payment-ui` · Validasi dan konflik | Isian kosong, nol, negatif, overflow, nominal di atas saldo, uang kurang dan pergantian metode diuji. Request pesaing mengubah saldo Rp100.000 menjadi Rp80.000 saat nominal semula masih muat. POST lama mendapat HTTP 409, modal memuat saldo Rp80.000 dan mempertahankan nominal, uang diterima, serta keterangan. Pelunasan oleh request lain menonaktifkan submit. Transaksi Selesai menerima pembayaran, Batal menolaknya, dan saldo historis Rp0,51 terbaca persis sebagai Sebagian. | PASS |
+| `--payment-ui` · Idempotensi frontend | Timeout 12 detik, HTTP 401 saat sesi hilang, putus koneksi setelah commit, reload dan login ulang pada tab asal, **Periksa Hasil**, serta retry dengan kunci dan payload identik. Perubahan keterangan ditolak. Replay HTTP 200 setelah pembayaran berikutnya menampilkan saldo terbaru Rp0 dengan dua baris riwayat. Storage tidak memuat teks keterangan. | PASS |
+| `--payment-ui` · Retail dan FIFO | Retail anonim Rp240.000 menerima DP transfer Rp100.000, lalu pelunasan. Selama belum lunas, aksi serah tertahan. Setelah lunas, nilai, snapshot, alokasi, stok, batch dan HPP tetap sama hingga administrator mengonfirmasi penyerahan. Stok kemudian turun dari 7 ke 4, nilai sisa Rp240.000 dan HPP Rp160.000. Retail anonim Rp0 menyerahkan barang dengan nol baris pembayaran. Retail berpelanggan dan servis dapat selesai dengan piutang. | PASS |
+| `node tests/authentication.mjs --payments` dan `--transactions` | Payment Engine, Transaction Engine, validasi HTTP, rollback, locking, deadlock, replay lintas sesi, dan rekonsiliasi lulus. Detail historis menampilkan Refund · Transfer sebesar −Rp1,25 dan menahan pembayaran baru. | PASS |
+| `node tests/authentication.mjs --service-pos` dan `--retail-pos` | Chrome pada empat viewport dan dua tema untuk masing-masing POS. Pemulihan setelah login, konflik harga dan versi, snapshot, konfirmasi pemakaian/penyerahan, replay FIFO, dan scanner HID simulasi lulus. | PASS |
+| `node tests/authentication.mjs` | Login dan logout, CSRF, regenerasi dan penghentian sesi, pencabutan akses, rate limit, kedaluwarsa sesi, dan perilaku mode production lulus. | PASS |
+| `APP_ENV=test` · `database/migrate.php --verify` dan `tests/database.php` | Migration 001–003 terverifikasi. Skema berisi 16 tabel, 130 atribut, 24 FK dan 24 CHECK aktif. Constraint transaksi, pembayaran, idempotensi, dan pembukuan FIFO lulus. | PASS |
+| `php -l`, `npm.cmd run check:js`, `node --check` untuk runner dan `npm.cmd run build` | Lint 171 file PHP, lint modul JS dan runner, serta build Tailwind berhasil. | PASS |
+| Smoke HTTP Laragon | Root 302, login, CSS dan modul UI 200. Endpoint pembayaran tanpa sesi mengembalikan 401 untuk Accept JSON. Akses dokumen proyek dari default localhost mengembalikan 403. | PASS |
+| `APP_ENV=local` · `database/migrate.php --verify`, `database/audit-transactions.php` dan `database/audit-inventory.php` | Verifikasi skema cocok untuk 16 tabel. Audit baca-saja mencatat nol transaksi dan pembayaran lokal, stok 25 unit senilai Rp650.000, dan nol selisih. | PASS |
+
+Bukti Chrome berisi 18 tangkapan layar data dummy di `storage/ui-testing/phase08-2/`. Pengujian perangkat fisik dan keyboard virtual asli belum dijalankan. Regresi menyeluruh dijadwalkan pada Phase 08.5. [Langkah review manual](../README.md#payment-ui-phase-082)
+
 ## Rencana pengujian phase berikutnya
 
 Gunakan data dummy, skema uji terisolasi dan fixture yang dapat diulang. Rekam perintah, versi lingkungan, output, status dan kendala untuk setiap skenario.

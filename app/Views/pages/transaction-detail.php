@@ -13,6 +13,8 @@ $parts = array_filter($record['items'], static fn (array $line): bool => $line['
 $remaining = array_filter($parts, static fn (array $line): bool => $line['qty'] > $line['qty_digunakan']);
 $date = static fn (?string $date): string => $date === null ? '—' : date('d/m/Y H:i', strtotime($date)) . ' WIB';
 $proof = $record['pembayaran'] !== [];
+$payment = $record['informasi_pembayaran'];
+$balance = $payment['ringkasan'];
 View::render('components/page-header', [
     'title' => $header['no_nota'], 'description' => 'Detail transaksi ' . $header['jenis'],
     'secondaryAction' => ['label' => 'Daftar Transaksi', 'href' => '/transaksi', 'icon' => 'arrow-left', 'variant' => 'secondary'],
@@ -39,7 +41,6 @@ View::render('components/transaction-recovery', compact('accountId'));
                 <div><dt>Tanggal selesai</dt><dd><?= View::e($date($header['tanggal_selesai'])) ?></dd></div>
             <?php endif; ?>
             <div><dt>Status transaksi</dt><dd><?php View::render('components/badge', ['status' => $header['status_transaksi']]); ?></dd></div>
-            <div><dt>Status pembayaran</dt><dd><?php View::render('components/badge', ['status' => $header['status_pembayaran']]); ?></dd></div>
         </dl>
         <?php if ($record['edit_terkunci']): ?>
             <p class="transaction-notice"><?php View::icon('lock', 16); ?>
@@ -68,6 +69,7 @@ View::render('components/transaction-recovery', compact('accountId'));
             </div>
         <?php endif; ?>
     </section>
+    <?php View::render('pages/transaction-payment-summary', compact('balance', 'payment')); ?>
     <section class="card transaction-panel" aria-labelledby="transaction-lines">
         <h2 id="transaction-lines">Rincian Item</h2>
         <?php if ($record['items'] === []): ?>
@@ -99,20 +101,6 @@ View::render('components/transaction-recovery', compact('accountId'));
             <div><dt>Total Transaksi</dt><dd><?= View::e(Rupiah::formatDecimal($header['total'])) ?></dd></div>
         </dl>
     </section>
-    <section class="card transaction-panel" aria-labelledby="transaction-payments">
-        <h2 id="transaction-payments">Riwayat Pembayaran</h2>
-        <?php if (!$proof): ?>
-            <p class="caption"><?= $header['total'] === '0.00' ? 'Total Rp0. Status Lunas otomatis.' : 'Belum ada catatan pembayaran.' ?></p>
-        <?php else: ?>
-            <ul class="transaction-history">
-                <?php foreach ($record['pembayaran'] as $payment): ?>
-                    <li><span><?= View::e(ucfirst($payment['jenis']) . ' · ' . ucfirst($payment['metode'])) ?>
-                        <small class="caption"><?= View::e($date($payment['tanggal'])) ?></small></span>
-                        <strong><?= View::e(Rupiah::formatDecimal($payment['jumlah'])) ?></strong></li>
-                <?php endforeach; ?>
-            </ul>
-        <?php endif; ?>
-    </section>
     <?php if ($record['alokasi'] !== []): ?>
         <section class="card transaction-panel" aria-labelledby="transaction-history">
             <h2 id="transaction-history"><?= $retail ? 'Riwayat Penyerahan' : 'Histori Pemakaian Stok' ?></h2>
@@ -128,6 +116,9 @@ View::render('components/transaction-recovery', compact('accountId'));
     <?php endif; ?>
 </div>
 <?php
+if ($balance['boleh_bayar']) {
+    View::render('pages/transaction-payment-dialog', ['customer' => $header['nama_pelanggan']]);
+}
 if (!$retail && $inProgress && $remaining !== []) {
     View::render('pages/transaction-stock-dialog', compact('record', 'header', 'parts') + ['completing' => false]);
 }

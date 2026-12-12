@@ -11,7 +11,9 @@ const detailPath = (id) => '/transaksi/detail?id_transaksi=' + id;
 const editPath = (id) => '/transaksi/servis/edit?id_transaksi=' + id;
 const size = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const retail = process.argv.includes('--retail-pos');
-const evidence = new URL('../storage/ui-testing/phase08-1/' + (retail ? 'retail/' : 'servis/'), import.meta.url);
+const payment = process.argv.includes('--payment-ui');
+const evidence = new URL(payment ? '../storage/ui-testing/phase08-2/'
+    : '../storage/ui-testing/phase08-1/' + (retail ? 'retail/' : 'servis/'), import.meta.url);
 
 export async function servicePosTests({ base, php, root, tag, username, password }) {
     const fixture = (operation, ...args) => {
@@ -126,6 +128,11 @@ export async function servicePosTests({ base, php, root, tag, username, password
         const nextDetail = (page) => page.waitForURL('**/transaksi/detail?id_transaksi=*');
         const currentId = (page) => Number(new URL(page.url()).searchParams.get('id_transaksi'));
         const savePos = (page) => page.getByRole('button', { name: 'Simpan Transaksi', exact: true });
+        if (payment) {
+            const { paymentUiTests } = await import('./payment-ui-browser.mjs');
+            await paymentUiTests({ size, data, canceled, fixture, withPage, login, open, read, send, create, noOverflow, screenshot });
+            return;
+        }
         if (retail) {
             const { retailPosTests } = await import('./retail-pos-browser.mjs');
             await retailPosTests({ size, data, fixture, prefix, withPage, login, open, read, choose, summary, noOverflow,

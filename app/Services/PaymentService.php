@@ -50,11 +50,26 @@ final class PaymentService
             }
         }
         $note = TransactionInput::text($input['keterangan'] ?? '', 'keterangan', 500);
+        if (array_key_exists('sidik_keterangan', $input)
+            && (!is_string($key) || !is_string($input['sidik_keterangan'])
+                || !hash_equals(self::noteFingerprint($key, $note), $input['sidik_keterangan']))) {
+            throw new TransactionProblem(409, 'Isi kembali keterangan pembayaran yang sama atau periksa hasil operasi.',
+                ['kunci' => 'keterangan_berbeda']);
+        }
+        $reviewedBalance = array_key_exists('sisa_tagihan_dilihat', $input)
+            ? TransactionMoney::amount($input['sisa_tagihan_dilihat'], 'sisa_tagihan_dilihat') : null;
+        $fingerprint = [$id, $method, $amount, $received, $note];
+        if ($reviewedBalance !== null) {
+            $fingerprint[] = $reviewedBalance;
+        }
 
-        return $this->idempotency->execute(self::RECORD, $user, $key, [$id, $method, $amount, $received, $note],
-            function () use ($id, $user, $method, $amount, $received, $change, $note): array {
+        return $this->idempotency->execute(self::RECORD, $user, $key, $fingerprint,
+            function () use ($id, $user, $method, $amount, $received, $change, $note, $reviewedBalance): array {
                 $header = $this->header($id, true);
                 $balance = $this->balance($header);
+                if ($reviewedBalance !== null && $reviewedBalance !== $balance['sisa_tagihan']) {
+                    throw new TransactionProblem(409, 'Sisa tagihan telah berubah. Tinjau saldo terbaru sebelum menyimpan.');
+                }
                 if ($balance['alasan'] !== null) {
                     throw new TransactionProblem(409, $balance['alasan']);
                 }
@@ -74,17 +89,17 @@ final class PaymentService
             });
     }
 
+    public static function noteFingerprint(string $key, string $note): string
+    {
+        return hash_hmac('sha256', $note, $key);
+    }
+
     public function detail(int $id): array
     {
         $this->pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
         $this->pdo->beginTransaction();
         try {
-            $header = $this->header($id);
-            $balance = $this->balance($header);
-            $result = ['ringkasan' => [
-                'id_transaksi' => $id, 'no_nota' => $header['no_nota'], 'total' => $header['total'],
-                'status_transaksi' => $header['status_transaksi'], 'boleh_bayar' => $balance['alasan'] === null,
-            ] + $balance, 'riwayat' => $this->repository->history($id, true)];
+            $result = $this->presentation($this->header($id));
             $this->pdo->commit();
             return $result;
         } catch (Throwable $error) {
@@ -93,6 +108,30 @@ final class PaymentService
             }
             throw $error;
         }
+    }
+
+    /** Read within the caller's snapshot so the header, ledger and actions agree. */
+    public function presentation(array $header): array
+    {
+        $balance = $this->balance($header);
+        $id = $header['id_transaksi'];
+        return [
+            'ringkasan' => array_intersect_key($header, array_flip(['id_transaksi', 'no_nota', 'total', 'status_transaksi']))
+                + ['boleh_bayar' => $balance['alasan'] === null] + $balance,
+            'riwayat' => $this->repository->history($id, true),
+        ];
+    }
+
+    public function forListing(array $rows): array
+    {
+        $totals = $this->repository->totalsForTransactions(array_column($rows, 'id_transaksi'));
+        foreach ($rows as &$row) {
+            $ledger = $totals[$row['id_transaksi']] ?? ['dibayar' => '0.00', 'jumlah_refund' => 0];
+            $balance = $this->balance($row, $ledger);
+            $row['boleh_bayar'] = $balance['alasan'] === null;
+            $row['status_pembayaran'] = $balance['status_pembayaran'];
+        }
+        return $rows;
     }
 
     /** Recompute from the ledger in the caller's write transaction with the header already locked. */
@@ -114,9 +153,9 @@ final class PaymentService
             ? null : 'Penyerahan retail tanpa pelanggan memerlukan bukti pelunasan aktual yang sah.';
     }
 
-    private function balance(array $header): array
+    private function balance(array $header, ?array $ledger = null): array
     {
-        $ledger = $this->repository->totals($header['id_transaksi']);
+        $ledger ??= $this->repository->totals($header['id_transaksi']);
         $paid = $ledger['dibayar'];
         $unknown = ['total_pembayaran' => $paid, 'sisa_tagihan' => null, 'status_pembayaran' => null];
         if ($header['status_transaksi'] === 'batal') {

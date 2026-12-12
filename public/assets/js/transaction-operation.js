@@ -7,9 +7,11 @@ const operations = {
     edit: { name: 'transaksi.ubah', path: api + '/rekaman', method: 'PATCH', label: 'Perubahan transaksi berhasil disimpan.' },
     usage: { name: 'transaksi.pemakaian', path: api + '/pemakaian', method: 'POST', label: 'Pemakaian stok berhasil dicatat.' },
     complete: { name: 'transaksi.selesai', path: api + '/selesai', method: 'POST', label: 'Transaksi selesai.' },
+    payment: { name: 'transaksi.pembayaran', path: api + '/pembayaran', method: 'POST', label: 'Pembayaran berhasil dicatat.' },
 };
 
 export const transactionDetailUrl = (id) => '/transaksi/detail?id_transaksi=' + id;
+export const transactionPaymentUrl = (id) => operations.payment.path + '?id_transaksi=' + id;
 
 export function setupTransactionOperations(panel) {
     const storage = 'tms.transaction.' + panel.dataset.account;
@@ -19,11 +21,14 @@ export function setupTransactionOperations(panel) {
     const check = panel.querySelector('[data-recovery-check]');
     const retry = panel.querySelector('[data-recovery-retry]');
     const jump = panel.querySelector('[data-recovery-origin]');
+    const noteField = panel.querySelector('[data-recovery-note-field]');
+    const noteInput = noteField.querySelector('textarea');
     const listeners = new Set();
     const handlers = {};
     let pending = JSON.parse(sessionStorage.getItem(storage) ?? 'null');
     let busy = false;
     let navigating = false;
+    let paymentNote = null;
 
     function update() {
         panel.hidden = pending === null;
@@ -31,6 +36,8 @@ export function setupTransactionOperations(panel) {
         check.disabled = retry.disabled = busy;
         retry.hidden = pending?.origin !== origin;
         jump.hidden = pending?.origin === origin;
+        noteField.hidden = !(pending?.payload.sidik_keterangan && paymentNote === null && pending.origin === origin);
+        noteInput.disabled = busy;
         if (pending) jump.href = pending.origin;
         for (const listener of listeners) listener(busy || navigating || pending !== null, busy || navigating);
     }
@@ -42,15 +49,24 @@ export function setupTransactionOperations(panel) {
     function clear() {
         sessionStorage.removeItem(storage);
         pending = null;
+        paymentNote = null;
+        noteInput.value = '';
     }
 
-    function finish(data) {
+    async function finish(data) {
         if (!Number.isSafeInteger(data.id_transaksi) || data.id_transaksi < 1 || !data.hasil) {
             throw new Error('Tanda terima operasi tidak lengkap.');
         }
         const { operation, preview } = pending;
+        if (operation === 'payment') {
+            if (data.id_transaksi !== pending.payload.id_transaksi || !Number.isSafeInteger(data.hasil.id_pembayaran)) {
+                throw new Error('Tanda terima pembayaran tidak cocok.');
+            }
+            await request(transactionPaymentUrl(data.id_transaksi), 'GET', undefined, AbortSignal.timeout(12000));
+        }
         sessionStorage.setItem(feedback, JSON.stringify({
-            id: data.id_transaksi, label: operations[operation].label, preview, result: data.hasil,
+            id: data.id_transaksi, label: operations[operation].label, preview,
+            result: operation === 'payment' ? null : data.hasil,
         }));
         navigating = true;
         clear();
@@ -69,8 +85,9 @@ export function setupTransactionOperations(panel) {
             location.assign(pending.origin);
             return;
         }
+        const formPayload = operation === 'payment' ? { ...payload, keterangan: paymentNote ?? noteInput.value } : payload;
         clear();
-        handlers[operation]?.reject(error, payload);
+        handlers[operation]?.reject(error, formPayload);
         if (!handlers[operation]) showToast('error', messageFor(error));
     }
 
@@ -80,16 +97,24 @@ export function setupTransactionOperations(panel) {
     async function replay() {
         const { operation, payload, key } = pending;
         const { path, method } = operations[operation];
+        let body = payload;
+        if (operation === 'payment' && payload.sidik_keterangan) {
+            const note = paymentNote ?? noteInput.value.trim();
+            body = { ...payload, keterangan: note };
+        }
+        let response;
         try {
-            finish(await keyedRequest(path, method, payload, key));
+            response = await keyedRequest(path, method, body, key);
         } catch (error) {
             const definitive = [400, 404, 409, 415, 422].includes(error.status) && !error.fields?.kunci;
             if (!definitive) throw error;
             const state = await keyRequest('tutup');
-            if (state.status === 'tersimpan') finish(state);
+            if (state.status === 'tersimpan') await finish(state);
             else if (state.status === 'ditutup') rejected(error);
             else throw error;
+            return;
         }
+        await finish(response);
     }
 
     async function run(action) {
@@ -101,6 +126,7 @@ export function setupTransactionOperations(panel) {
         } catch (error) {
             if (pending) {
                 message.textContent = messageFor(error) + ' Periksa hasil operasi atau kirim ulang permintaan yang sama.';
+                update();
                 handlers[pending.operation]?.unknown?.();
             } else {
                 showToast('error', messageFor(error));
@@ -113,7 +139,7 @@ export function setupTransactionOperations(panel) {
 
     check.addEventListener('click', () => void run(async () => {
         const state = await keyRequest('status');
-        if (state.status === 'tersimpan') finish(state);
+        if (state.status === 'tersimpan') await finish(state);
         else if (state.status === 'ditutup') {
             rejected(Object.assign(new Error('Operasi sebelumnya telah ditolak. Periksa isian sebelum mengirim ulang.'), { status: 422 }));
         } else {
@@ -121,6 +147,11 @@ export function setupTransactionOperations(panel) {
         }
     }));
     retry.addEventListener('click', () => void run(replay));
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted && JSON.parse(sessionStorage.getItem(storage) ?? 'null')?.key !== pending?.key) {
+            location.reload();
+        }
+    });
     if (pending) {
         message.textContent = 'Permintaan sebelumnya belum memiliki hasil yang diketahui. Periksa hasil sebelum melakukan tindakan baru.';
     }
@@ -139,10 +170,20 @@ export function setupTransactionOperations(panel) {
         send(operation, payload, preview = null) {
             if (pending) return;
             void run(async () => {
-                const { kunci } = await request(api + '/kunci', 'POST', { operasi: operations[operation].name },
-                    AbortSignal.timeout(12000));
+                const issuance = { operasi: operations[operation].name };
+                if (operation === 'payment' && payload.keterangan) issuance.keterangan = payload.keterangan;
+                const { kunci, sidik_keterangan } = await request(api + '/kunci', 'POST', issuance, AbortSignal.timeout(12000));
                 if (!/^[0-9a-f]{64}$/.test(kunci)) throw new Error('Identitas operasi tidak valid.');
                 const operationData = { operation, origin, key: kunci, payload, preview };
+                if (operation === 'payment') {
+                    const { keterangan, ...savedPayload } = payload;
+                    operationData.payload = savedPayload;
+                    if (keterangan) {
+                        if (!/^[0-9a-f]{64}$/.test(sidik_keterangan)) throw new Error('Identitas keterangan tidak valid.');
+                        operationData.payload.sidik_keterangan = sidik_keterangan;
+                    }
+                    paymentNote = keterangan;
+                }
                 sessionStorage.setItem(storage, JSON.stringify(operationData));
                 pending = operationData;
                 await replay();

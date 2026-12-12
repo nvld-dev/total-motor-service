@@ -2,6 +2,7 @@ import { messageFor, request, setupListing } from './master-data.js';
 import { openDialog } from './overlays.js';
 import { setupTransactionOperations, transactionDetailUrl } from './transaction-operation.js';
 import { setupTransactionPos } from './transaction-pos.js';
+import { setupTransactionPayment } from './transaction-payment.js';
 import { rupiah, validQuantity } from './transaction-money.js';
 
 const panel = document.querySelector('[data-transaction-recovery]');
@@ -10,7 +11,10 @@ const listing = document.getElementById('transaction-results');
 const pos = document.querySelector('[data-transaction-pos]');
 const detail = document.querySelector('[data-transaction-detail]');
 
-if (listing) setupListing(listing.id);
+if (listing) {
+    const refresh = setupListing(listing.id);
+    window.addEventListener('pageshow', (event) => { if (event.persisted) void refresh(); });
+}
 if (pos) setupTransactionPos(pos, operations);
 if (detail) {
     const id = Number(detail.dataset.id);
@@ -26,6 +30,7 @@ if (detail) {
             review.hidden = true;
         });
     }
+    setupTransactionPayment(detail, operations);
 
     for (const form of document.querySelectorAll('[data-stock-operation]')) {
         const operation = form.dataset.stockOperation;
