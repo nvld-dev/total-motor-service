@@ -134,6 +134,7 @@ final class ReminderWhatsAppService
     {
         $target = new DateTimeImmutable($candidate['tanggal_servis_berikutnya'], new DateTimeZone('Asia/Jakarta'));
         return 'Halo ' . $candidate['nama_pemilik_sekarang'] . ', kami dari Total Motor Service 2 mengingatkan jadwal servis kendaraan '
+            . $candidate['merek'] . ' ' . $candidate['model'] . ' dengan nomor polisi '
             . $candidate['no_polisi'] . ' pada ' . $target->format('d/m/Y') . '. Terima kasih.';
     }
 

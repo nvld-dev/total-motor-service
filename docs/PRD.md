@@ -144,7 +144,7 @@ Penjualan 3 unit menghasilkan omzet Rp240.000, HPP Rp160.000 (2×50.000 + 1×60.
 - Maksimal satu jadwal aktif per kendaraan. Jadwal baru menggantikan jadwal lama. Servis baru tanpa interval mempertahankan jadwal lama. Transfer pemilik menonaktifkan jadwal lama; jadwal baru hanya dibuat dari servis selesai berikutnya.
 - Target tanggal berbasis tanggal selesai + interval bulan; jika hari tidak tersedia pada bulan tujuan, gunakan hari terakhir bulan tersebut. Gunakan waktu Asia/Jakarta (WIB) secara konsisten.
 - Daftar pengingat: jadwal aktif H-7 sampai overdue, termasuk hari H. Pesan dikirim tidak otomatis menutup jadwal.
-- Nomor WA dinormalisasi ke format internasional yang diterima wa.me; pesan di-URL-encode. Contoh pesan: Halo [nama], kami dari Total Motor Service 2 mengingatkan jadwal servis kendaraan [nopol] pada [tanggal]. Terima kasih.
+- Nomor WA dinormalisasi ke format internasional yang diterima wa.me; pesan di-URL-encode. Contoh pesan: Halo [nama], kami dari Total Motor Service 2 mengingatkan jadwal servis kendaraan [merek] [model] dengan nomor polisi [nopol] pada [tanggal]. Terima kasih.
 - Admin preview pesan → buka wa.me → kirim manual di WhatsApp → kembali → konfirmasi. Simpan nomor tujuan, pesan, tanggal konfirmasi dan admin. Membuka tautan saja tidak mencatat pesan terkirim. Tidak ada status terkirim/dibaca otomatis dari WhatsApp.
 - Jangan mengirim pengingat kepada pemilik lama secara otomatis setelah perubahan kepemilikan. Jadwal lama dinonaktifkan saat transfer pemilik dalam transaksi database yang sama.
 

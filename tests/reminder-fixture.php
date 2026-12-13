@@ -194,6 +194,11 @@ return match ($argv[3]) {
         $vehicles->changeStatus($input['vehicle'], ['active' => $input['active'], 'version' => $current['version']]);
     })(),
     'wib' => $db->query('SELECT NOW()')->fetchColumn(),
+    'vehicle-identity' => (static function () use ($db, $input): void {
+        $vehicles = new VehicleService($db, new VehicleRepository($db), new CustomerRepository($db));
+        $current = $vehicles->detail($input['vehicle']);
+        $vehicles->update($input['vehicle'], $input['fields'] + $current);
+    })(),
     'confirm' => (static function () use ($db, $input, $user): array {
         $flow = new ReminderWhatsAppService($db, random_bytes(32));
         $payload = ['id_jadwal' => $input['id']];

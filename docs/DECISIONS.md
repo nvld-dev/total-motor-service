@@ -398,6 +398,11 @@ Pembuatan jadwal mengikuti PRD §5.6 pada Phase 09. Jadwal bersifat opsional dan
 - Pengguna menyetujui penolakan konteks usang setelah pengiriman manual. Konfirmasi memberi pesan konflik ketika konteks berubah atau kedaluwarsa. Pesan yang sudah dikirim berada di WhatsApp dan tetap ada. Aplikasi mencatat pernyataan administrator dan waktu konfirmasi server. Bukti penyampaian dan tanda baca pesan berada di luar jangkauan Click to Chat.
 - Pengguna menyetujui `pengingat.konfirmasi` pada `PersistentIdempotencyService` dengan FK `id_transaksi` berisi transaksi servis asal yang dirujuk jadwal. JSON hasil berisi ID riwayat, ID jadwal dan waktu konfirmasi. Penulisan mengunci administrator dan kunci, diikuti transaksi asal, pelanggan, kendaraan dan jadwal. Eligibility serta tanda tangan diperiksa ulang setelah kunci dikuasai. INSERT riwayat dan hasil idempotensi commit bersama. Replay identik membaca tanda terima awal, termasuk setelah perubahan master, dan konflik payload ditolak. Kunci yang belum diselesaikan dapat ditutup melalui tindakan pemulihan. Kunci preview yang ditinggalkan tetap mengikuti retensi tabel teknis. [Panduan review](../README.md#whatsapp-dan-konfirmasi-manual-phase-103) · [Register teknis](#keterbatasan-dan-verifikasi-perangkat)
 
+## Penyempurnaan template Pengingat Servis
+
+- Pengguna menyetujui penambahan merek dan model kendaraan terkini serta frasa “dengan nomor polisi” sebelum Phase 11. Template PRD §5.6 berlaku pada ketiga klasifikasi. Pembentukan pesan memakai konteks eligibility server, formatter nopol yang sama, dan tanggal target WIB dalam format `dd/mm/yyyy`.
+- Tanda tangan konteks yang sudah ada mencakup merek, model, dan pesan. Edit identitas kendaraan mengharuskan preview baru. Replay konfirmasi yang sudah tersimpan tetap mengembalikan hasil awal, dan riwayat membaca isi pesan dari snapshot. Perubahan ini hanya berlaku pada pembentukan pesan baru.
+
 ## Phase 10.4 — Integrasi, audit, dan pengujian
 
 - Checkpoint awal `a90defd`. Kriteria penerimaan memakai KF-24, PRD §5.6, DESIGN bagian riwayat dan pengingat, dan kontrak Phase 10.1–10.3. Fixture alur penuh memakai HTTP untuk master, penerimaan, transaksi, pembayaran dan penyelesaian. Runner memakai tanggal acuan WIB terkendali untuk kelayakan dan menggeser tanggal ledger fixture untuk menjalankan alur UI dengan jam server biasa.

@@ -178,7 +178,7 @@ export async function phase09Tests({ base, client, login, php, root, tag, remind
             assert.deepEqual(checksum(), beforeReads);
             assert.deepEqual(await reminderHistory(), []);
             const recipient = '6281234567840';
-            const message = `Halo ${historicalName}, kami dari Total Motor Service 2 mengingatkan jadwal servis kendaraan ${formattedPlate} pada ${target.split('-').reverse().join('/')}. Terima kasih.`;
+            const message = `Halo ${historicalName}, kami dari Total Motor Service 2 mengingatkan jadwal servis kendaraan ${vehicleFields.merek} ${vehicleFields.model} dengan nomor polisi ${formattedPlate} pada ${target.split('-').reverse().join('/')}. Terima kasih.`;
             const note = '🚗'.repeat(500);
             const { confirmLifecycleReminder } = await import('./reminder-browser.mjs');
             const time = () => fixture(['reminder', 'wib']);

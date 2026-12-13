@@ -1545,6 +1545,15 @@ $env:APP_ENV = 'local'
 
 Click to Chat pada perangkat fisik, pembaca layar dan rangkaian regresi menyeluruh Phase 10.4 belum dijalankan. Browser diotomasi dengan emulasi viewport dan respons WhatsApp dummy. [Panduan review](../README.md#whatsapp-dan-konfirmasi-manual-phase-103) · [Register teknis](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
 
+## Penyempurnaan template Pengingat Servis
+
+Baseline `c38ec15`. Fixture hanya memakai `total_motor_service_2_test`. Browser mencegat semua navigasi WhatsApp.
+
+- Lint PHP 8.3.37 pada service dan fixture serta `node --check` pada kedua skrip uji yang berubah lulus.
+- `node tests/authentication.mjs --phase10` lulus. Preview dan URL memuat merek, model, nopol terformat, dan tanggal WIB. Konfirmasi menyimpan snapshot yang sama dan mempertahankan checksum tabel bisnis.
+- Uji HTTP `--reminders` lulus untuk ketiga klasifikasi, encoding Unicode dan multiline, fingerprint, konfirmasi, serta perubahan merek dan model secara terpisah. Konteks lama ditolak saat pembukaan dan konfirmasi. Replay dan snapshot lama tetap identik. Preview baru serta URL memakai identitas terbaru.
+- `node tests/authentication.mjs --reminders --browser` keluar 0. Delapan kombinasi viewport dan tema Chrome lulus, termasuk pembatalan, pemulihan respons hilang, dan penyegaran riwayat.
+
 ## Phase 10.4 — Integrasi, audit, dan pengujian
 
 Pengujian 13 Desember 2026 WIB dimulai dari `a90defd` dengan working tree bersih. Lingkungan memakai PHP 8.3.37 NTS, MySQL 8.0.30, Node.js 24.18.0, npm 12.0.2, Tailwind 4.3.2, dan Chrome 158.0.8127.108. Mutasi, simulasi waktu, dan probe data hanya memakai fixture dummy pada skema uji. Kueri metadata dan audit skema pengembangan memakai transaksi baca-saja.

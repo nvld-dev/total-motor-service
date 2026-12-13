@@ -40,6 +40,10 @@
 | 10.4 — Integrasi, audit, dan pengujian | Selesai secara teknis. Integrasi, audit baca-saja, konkurensi, Chrome dan regresi menyeluruh lulus. |
 | 10 — Pengingat WhatsApp | Definition of Done teknis terpenuhi. Siap ditinjau pengguna sebelum Phase 11. |
 
+## Penyempurnaan template Pengingat Servis
+
+- Dari checkpoint `c38ec15`, pesan WhatsApp menambahkan merek dan model kendaraan terkini di depan nomor polisi. Format berlaku pada ketiga kategori pengingat. Preview baru memakai template terbaru, sementara isi riwayat tetap berasal dari snapshot tersimpan. [Keputusan](DECISIONS.md#penyempurnaan-template-pengingat-servis) · [Pengujian](TESTING.md#penyempurnaan-template-pengingat-servis)
+
 ## Penutupan Phase 10.4
 
 - Dari checkpoint `a90defd`, alur pelanggan, kendaraan, penerimaan, servis, pembayaran, FIFO dan jadwal diverifikasi sampai preview WhatsApp terintersep dan konfirmasi tersimpan. Konfirmasi mempertahankan checksum jadwal, transaksi, stok, alokasi, HPP dan pembayaran. Histori tetap terbaca dari Riwayat Servis setelah edit master, supersesi, penonaktifan dan transfer.

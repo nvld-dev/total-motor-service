@@ -101,8 +101,8 @@ export async function reminderWhatsAppTests({ base, client, login, server, php, 
         for (const [key, category] of [['h7', 'akan_jatuh_tempo'], ['today', 'jatuh_tempo_hari_ini'], ['overdue', 'lewat_jatuh_tempo']]) {
             const result = await preview(r[key].id);
             assert.equal(result.pengingat.klasifikasi, category);
-            const { no_polisi, tanggal_servis_berikutnya } = result.pengingat;
-            assert.equal(result.pesan, `Halo ${prefix + key}, kami dari Total Motor Service 2 mengingatkan jadwal servis kendaraan ${no_polisi} pada ${tanggal_servis_berikutnya.split('-').reverse().join('/')}. Terima kasih.`);
+            const { merek, model, no_polisi, tanggal_servis_berikutnya } = result.pengingat;
+            assert.equal(result.pesan, `Halo ${prefix + key}, kami dari Total Motor Service 2 mengingatkan jadwal servis kendaraan ${merek} ${model} dengan nomor polisi ${no_polisi} pada ${tanggal_servis_berikutnya.split('-').reverse().join('/')}. Terima kasih.`);
         }
         const id = r.h7.id;
         const name = 'Éka & 雪 <b>Fixture</b>';
@@ -248,6 +248,30 @@ export async function reminderWhatsAppTests({ base, client, login, server, php, 
             await preview(record.id, 409);
             assert.deepEqual((await history(record.id)).map(({ id_pengingat }) => id_pengingat), [confirmed.hasil.id_pengingat]);
         }
+        for (const [record, fields, label] of [
+            [r.page9, { merek: 'Merek Éka & Cek' }, 'Merek Éka & Cek Model page9'],
+            [r.page10, { model: 'GT3 RS + 雪' }, 'Merek Fixture GT3 RS + 雪'],
+        ]) {
+            const original = await prepare(record.id);
+            const confirmed = await confirm(record.id, original);
+            const savedHistory = await history(record.id);
+            const unopened = await preview(record.id);
+            const openedBeforeEdit = await open(record.id, unopened);
+            fixture('vehicle-identity', { vehicle: record.vehicle, fields });
+            await open(record.id, unopened, 409);
+            await confirm(record.id, openedBeforeEdit, 409);
+            assert.deepEqual((await confirm(record.id, original)).hasil, confirmed.hasil);
+            assert.deepEqual(await history(record.id), savedHistory);
+            const revised = await preview(record.id);
+            assert.ok(revised.pesan.includes('kendaraan ' + label + ' dengan nomor polisi '));
+            const openedAfterEdit = await open(record.id, revised);
+            assert.equal(new URL(openedAfterEdit.url).searchParams.get('text'), revised.pesan);
+            await confirm(record.id, openedAfterEdit);
+            const [latest, previous] = await history(record.id);
+            assert.equal(latest.pesan, revised.pesan);
+            assert.deepEqual(previous, savedHistory[0]);
+        }
+        console.log('[PASS] Perubahan merek dan model membatalkan konteks lama serta mempertahankan replay dan snapshot.');
         const rollback = fixture('rollback-confirmation', { id: r.page6.id });
         assert.deepEqual(rollback.rollback, [[0, 'belum_tercatat'], [0, 'belum_tercatat']]);
         assert.equal((await history(r.page6.id))[0].id_pengingat, rollback.result.hasil.id_pengingat);
