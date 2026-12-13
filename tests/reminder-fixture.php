@@ -4,9 +4,13 @@ declare(strict_types=1);
 use App\Helpers\Database;
 use App\Repositories\CustomerRepository;
 use App\Repositories\VehicleRepository;
+use App\Services\CustomerService;
 use App\Services\ReminderService;
+use App\Services\ReminderWhatsAppService;
 use App\Services\ServiceScheduleService;
+use App\Services\TransactionProblem;
 use App\Services\VehicleService;
+use App\Services\WhatsAppClickToChat;
 
 if (PHP_SAPI !== 'cli' || !isset($fixture, $db, $tag)) {
     http_response_code(404);
@@ -28,10 +32,40 @@ final class ReminderSnapshotStatement extends PDOStatement
     }
 }
 
+final class ReminderWriteProbeStatement extends PDOStatement
+{
+    protected function __construct(private readonly string $prefix, private readonly bool $pause)
+    {
+    }
+
+    public function execute(?array $params = null): bool
+    {
+        $matches = str_starts_with($this->queryString, $this->prefix);
+        if ($matches && !$this->pause) {
+            throw new PDOException('Kegagalan penulisan fixture pengingat.');
+        }
+        $result = parent::execute($params);
+        if ($matches) {
+            echo "LOCKED\n";
+            fflush(STDOUT);
+            fgets(STDIN);
+        }
+        return $result;
+    }
+}
+
 $prefix = 'TRX-' . $tag . '-Reminder ';
 $user = $fixture->user;
 $service = new ReminderService($db);
 $input = json_decode($argv[4] ?? '{}', true, flags: JSON_THROW_ON_ERROR);
+$pauses = [
+    'phone' => 'UPDATE pelanggan SET no_whatsapp', 'transfer' => 'UPDATE kendaraan SET id_pelanggan',
+    'replace' => 'UPDATE jadwal_servis SET status', 'customer-state' => 'UPDATE pelanggan SET is_active',
+    'vehicle-state' => 'UPDATE kendaraan SET is_active',
+];
+if (($input['pause'] ?? false) && isset($pauses[$argv[3]])) {
+    $db->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ReminderWriteProbeStatement::class, [$pauses[$argv[3]], true]]);
+}
 $now = isset($input['now']) ? new DateTimeImmutable($input['now']) : null;
 $insert = static function (string $sql, array $parameters) use ($fixture, $db): int {
     $fixture->query($sql, $parameters);
@@ -110,8 +144,15 @@ return match ($argv[3]) {
     'listing' => $service->listing($input['filter'] ?? [], $now),
     'eligible' => $service->eligibleReminder($input['id'], $now),
     'revoke-admin' => $fixture->query('UPDATE users SET is_active = 0 WHERE id_user = ?', [$user])->rowCount(),
-    'phone' => $fixture->query('UPDATE pelanggan SET no_whatsapp = ?, nama_pelanggan = ? WHERE id_pelanggan = ? AND nama_pelanggan LIKE ?',
-        [$input['phone'], $prefix . 'Nama Terkini', $input['customer'], $prefix . '%'])->rowCount(),
+    'name' => $fixture->query('UPDATE pelanggan SET nama_pelanggan = ? WHERE id_pelanggan = ? AND nama_pelanggan LIKE ?',
+        [$prefix . $input['name'], $input['customer'], $prefix . '%'])->rowCount(),
+    'phone' => (static function () use ($db, $fixture, $input, $prefix): int {
+        $db->beginTransaction();
+        $affected = $fixture->query('UPDATE pelanggan SET no_whatsapp = ?, nama_pelanggan = ? WHERE id_pelanggan = ? AND nama_pelanggan LIKE ?',
+            [$input['phone'], $prefix . 'Nama Terkini', $input['customer'], $prefix . '%'])->rowCount();
+        $db->commit();
+        return $affected;
+    })(),
     'replace' => (static function () use ($db, $makeService, $input, $fixture, $user): array {
         $db->beginTransaction();
         $completed = new DateTimeImmutable($input['completed'], new DateTimeZone('Asia/Jakarta'));
@@ -133,6 +174,47 @@ return match ($argv[3]) {
         $vehicle = $vehicles->detail($input['vehicle']);
         $vehicles->changeStatus($input['vehicle'], ['active' => false, 'version' => $vehicle['version']]);
         return $vehicles->detail($input['vehicle']);
+    })(),
+    'customer-state' => (static function () use ($db, $input): void {
+        $customers = new CustomerService($db, new CustomerRepository($db));
+        $current = $customers->detail($input['customer']);
+        $customers->changeStatus($input['customer'], ['active' => $input['active'], 'version' => $current['version']]);
+    })(),
+    'vehicle-state' => (static function () use ($db, $input): void {
+        $vehicles = new VehicleService($db, new VehicleRepository($db), new CustomerRepository($db));
+        $current = $vehicles->detail($input['vehicle']);
+        $vehicles->changeStatus($input['vehicle'], ['active' => $input['active'], 'version' => $current['version']]);
+    })(),
+    'wib' => $db->query('SELECT NOW()')->fetchColumn(),
+    'click-to-chat' => (static function () use ($input): array {
+        try {
+            return ['url' => WhatsAppClickToChat::url($input['phone'], str_repeat($input['message'], $input['repeats'] ?? 1))];
+        } catch (TransactionProblem $error) {
+            return ['status' => $error->status];
+        }
+    })(),
+    'rollback-confirmation' => (static function () use ($db, $service, $input, $user): array {
+        $flow = new ReminderWhatsAppService($db, random_bytes(32));
+        $id = $input['id'];
+        $preview = $flow->preview($user, ['id_jadwal' => $id]);
+        $opened = $flow->open($user, ['id_jadwal' => $id, 'konteks' => $preview['konteks']]);
+        $payload = ['id_jadwal' => $id, 'konteks' => $opened['konteks'], 'dikirim' => true];
+        $counts = [];
+        foreach (['INSERT INTO riwayat_pengingat', 'UPDATE idempotency_keys SET fingerprint'] as $sql) {
+            $db->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ReminderWriteProbeStatement::class, [$sql, false]]);
+            try {
+                $flow->confirm($user, $opened['kunci'], $payload);
+                throw new RuntimeException('Penulisan fixture seharusnya gagal.');
+            } catch (PDOException $error) {
+                if ($error->getMessage() !== 'Kegagalan penulisan fixture pengingat.') {
+                    throw $error;
+                }
+            } finally {
+                $db->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]);
+            }
+            $counts[] = [count($service->history($id)['rows']), $flow->recovery($user, $opened['kunci'], [])['status']];
+        }
+        return ['rollback' => $counts, 'result' => $flow->confirm($user, $opened['kunci'], $payload)];
     })(),
     'snapshot' => (static function () use ($db, $input, $user, $service): array {
         $writer = Database::connect(Database::settingsForLocalTools('test'));

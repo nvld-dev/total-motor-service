@@ -1506,3 +1506,41 @@ $env:APP_ENV = 'local'
 ```
 
 Pemeriksaan metadata memakai `information_schema` untuk skema aktif dan smoke Laragon memakai `curl.exe --noproxy '*' -I`. Tangkapan layar daftar, detail, dan riwayat disimpan di `storage/ui-testing/reminders/`. Matriks menggunakan emulasi viewport pada Chrome desktop. Perangkat fisik, pembaca layar, browser lain, dan seluruh 19 runner belum diuji ulang pada tahap ini. [Panduan review](../README.md#pengingat-servis-phase-102) · [Register teknis](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
+
+## Phase 10.3 — WhatsApp dan riwayat konfirmasi
+
+Pengujian pada 13 Desember 2026 (WIB) memakai PHP 8.3.37, MySQL 8, dan Chrome 158.0.8127.108. Fixture dummy hanya digunakan di `total_motor_service_2_test`.
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Click to Chat | **PASS**. Format 08, +62 dan 62 menghasilkan jalur digit internasional pada `https://wa.me`. Nomor tidak valid dan pesan melebihi kapasitas `TEXT` ditolak. Unicode, baris baru, ampersand, plus, tanda tanya, persen dan tanda pagar kembali utuh setelah URL diurai. |
+| Eligibility dan preview | **PASS**. H-8, Digantikan, Nonaktif, Selesai, pemilik berbeda, nomor invalid dan master nonaktif ditolak. H-7, hari H dan terlambat memakai template yang sama. Perubahan nomor setelah preview menahan navigasi WhatsApp. Preview membaca nama, nomor dan jadwal terbaru dari server. |
+| Konfirmasi dan riwayat | **PASS**. Preview, pembukaan, pembatalan dan konfirmasi tanpa pernyataan menghasilkan nol tambahan riwayat. Konfirmasi sah menyimpan snapshot nomor/pesan, ID admin sesi, waktu di antara dua pembacaan `NOW()` WIB dan keterangan opsional. Snapshot tetap setelah master berubah. Checksum tabel bisnis selain riwayat tetap identik, termasuk jadwal, transaksi, stok, HPP dan pembayaran. |
+| Idempotensi dan konkurensi | **PASS**. Dua server PHP mengirim konfirmasi identik dan menghasilkan satu baris. Replay mengembalikan ID yang sama, termasuk setelah perubahan master. Isi berbeda dengan kunci sama ditolak. Pemulihan lintas sesi membaca hasil yang commit saat respons hilang. Pengiriman ulang melalui preview baru menambah satu riwayat baru. Kegagalan INSERT dan kegagalan penulisan hasil memulihkan kedua penulisan. Konfirmasi menunggu kunci perubahan nomor, transfer, supersesi, serta penonaktifan pelanggan dan kendaraan, lalu menolak konteks yang sudah usang. |
+| Keamanan | **PASS**. Empat rute menolak tamu, sesi dicabut, metode dan CSRF invalid. ID jadwal, nomor tujuan, ID admin dan pesan dari client, konteks yang dimodifikasi atau kedaluwarsa, kunci admin lain, serta panjang keterangan berlebih ditolak. Markup pada nama/pesan dan keterangan tampil sebagai teks di Chrome. Pemulihan tab menyimpan identitas operasi tanpa nomor tujuan, nama, pesan, atau keterangan. |
+| Browser | **PASS**. 1440 × 1024, 1366 × 768, 768 × 1024 dan 390 × 844 pada tema Light dan Dark. Fokus keyboard, tombol Batal, ringkasan pesan, modal konfirmasi dan akses tindakan diperiksa. Semua navigasi `wa.me` dicegat. Uji respons hilang, retry, konteks usang, penyegaran riwayat dan retensi pencarian, filter, serta halaman kedua lulus. Bukti tersimpan di `storage/ui-testing/reminders/`. |
+| Regresi dan smoke | **PASS**. Reminder Engine dan Reminder Management UI, Service Scheduling, Riwayat Servis, Pelanggan, Kendaraan, Transaction Engine/persistent idempotency, Authentication/CSRF, Tailwind, lint delapan file PHP, cek sintaks JS dan environment test. Laragon memberi 302 untuk halaman tamu, 401 untuk empat rute API POST tamu, 200 untuk aset dan 404/403 untuk file internal via vhost/`localhost`. |
+| Database | **PASS**. Migrasi 001–004 terverifikasi pada skema pengembangan dan uji. Metadata mengonfirmasi 16 tabel InnoDB, 130 atribut, 24 FK dan 24 CHECK aktif. Audit transaksi dan persediaan baca-saja pada pengembangan melaporkan nol selisih. Pengembangan memiliki nol jadwal dan nol riwayat pengingat. Runner mengembalikan checksum skema uji ke kondisi awal setelah fixture integrasi. |
+
+```powershell
+npm run build
+npm run check:js
+node --check tests/authentication.mjs
+node --check tests/reminder-whatsapp.mjs
+node --check tests/reminder-browser.mjs
+node tests/authentication.mjs --reminders --browser
+foreach ($tmsSuite in @('service-scheduling', 'service-history', 'customers', 'vehicles', 'transactions')) {
+    node tests/authentication.mjs "--$tmsSuite"
+}
+node tests/authentication.mjs
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+& $tmsPhp tests/environment.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+```
+
+Click to Chat pada perangkat fisik, pembaca layar dan rangkaian regresi menyeluruh Phase 10.4 belum dijalankan. Browser diotomasi dengan emulasi viewport dan respons WhatsApp dummy. [Panduan review](../README.md#whatsapp-dan-konfirmasi-manual-phase-103) · [Register teknis](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)

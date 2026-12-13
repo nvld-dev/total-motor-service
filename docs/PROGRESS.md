@@ -1,6 +1,6 @@
 # Progres proyek
 
-**Pembaruan:** 12 Desember 2026 (WIB)
+**Pembaruan:** 13 Desember 2026 (WIB)
 
 | Phase | Status aktual |
 |---|---|
@@ -36,7 +36,14 @@
 | 09 — Riwayat Servis dan Penjadwalan | Selesai dan disetujui, termasuk penyelarasan KPI Clean Compact pada checkpoint `de733a4`. |
 | 10.1 — Reminder Engine dan Query Data | Fondasi backend, kontrak JSON baca-saja, uji khusus, lima regresi terarah, dan audit lulus. Siap ditinjau pengguna. |
 | 10.2 — Reminder Management UI | Halaman pengingat, akses riwayat dari detail Riwayat Servis, dan pemeriksaan teknis selesai. Siap ditinjau pengguna. |
-| 10 — Pengingat WhatsApp | Phase 10.3 menunggu review Phase 10.2 dan arahan pengguna. |
+| 10.3 — Klik WhatsApp dan riwayat konfirmasi | Implementasi, uji integrasi, matriks Chrome, regresi terarah dan audit baca-saja lulus. Siap ditinjau pengguna. |
+| 10 — Pengingat WhatsApp | Menunggu review Phase 10.3 sebelum integrasi akhir Phase 10.4. |
+
+## Perubahan Phase 10.3
+
+- Checkpoint awal `e5ea968`. Tombol WhatsApp pada daftar dan detail membuka preview dari data server. Tab menuju `wa.me` setelah klik administrator dan validasi konteks terkini. Template PRD yang disetujui dipakai untuk semua klasifikasi.
+- Konfirmasi manual menyimpan snapshot nomor, pesan, admin, waktu WIB dan keterangan opsional. Riwayat serta konfirmasi terakhir diperbarui dengan pencarian, filter dan halaman yang masih valid. Konfirmasi dengan konteks usang ditolak. Pesan yang sudah dikirim tetap ada di WhatsApp.
+- Idempotensi memakai transaksi servis asal serta operasi `pengingat.konfirmasi`. Konkurensi, rollback, respons hilang, replay lintas sesi, dan perlindungan terhadap perubahan master teruji. Migration 001–004 dan register technical debt tetap menjadi acuan. Verifikasi Click to Chat pada perangkat fisik menunggu nomor uji yang diizinkan. [Panduan review](../README.md#whatsapp-dan-konfirmasi-manual-phase-103) · [Keputusan](DECISIONS.md#phase-103--whatsapp-dan-riwayat-konfirmasi) · [Bukti uji](TESTING.md#phase-103--whatsapp-dan-riwayat-konfirmasi)
 
 ## Perubahan Phase 10.2
 

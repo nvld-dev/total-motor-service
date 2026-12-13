@@ -494,7 +494,21 @@ Buka **Detail Pengingat** untuk melihat pemilik dan WhatsApp terkini, jadwal, se
 
 API detail menambahkan konteks pemilik dan kendaraan terkini ke objek `jadwal`. WhatsApp terkini memakai normalisasi bersama dan bernilai `null` bila nomor tidak valid atau pemilik tidak tersedia. Nilai `pengingat` tetap menjadi penanda kelayakan. Respons riwayat menambahkan `nama_admin` dari akun yang dirujuk oleh `id_user`. Nama mengikuti data akun terkini. Nomor tujuan, pesan, waktu konfirmasi, dan keterangan berasal dari catatan tersimpan.
 
-Uji dengan `node tests/authentication.mjs --reminders --browser` menggunakan `total_motor_service_2_test`. Bukti tangkapan layar tersedia secara lokal di `storage/ui-testing/reminders/`. Bila pengembangan belum memiliki jadwal eligible, halaman menampilkan KPI nol dan empty state. Preview, pembukaan WhatsApp, dan konfirmasi pengiriman dijadwalkan untuk Phase 10.3 setelah review. [Bukti pengujian](docs/TESTING.md#phase-102--reminder-management-ui)
+Uji dengan `node tests/authentication.mjs --reminders --browser` menggunakan `total_motor_service_2_test`. Bukti tangkapan layar tersedia secara lokal di `storage/ui-testing/reminders/`. Bila pengembangan belum memiliki jadwal yang memenuhi syarat, halaman menampilkan KPI nol dan empty state. [Bukti pengujian](docs/TESTING.md#phase-102--reminder-management-ui)
+
+## WhatsApp dan konfirmasi manual Phase 10.3
+
+Gunakan jadwal uji dengan pelanggan dan kendaraan aktif, pemilik yang sama dengan transaksi asal, serta tanggal target dari H-7 sampai terlambat. Untuk review perangkat fisik, gunakan nomor uji yang sudah diizinkan pada lingkungan terisolasi.
+
+1. Buka **Pengingat Servis** dan pilih **WhatsApp** pada baris kandidat atau **Preview WhatsApp** dari detail. Periksa nama, nomor tujuan, kendaraan, nomor polisi, tanggal dan klasifikasi. Tekan **Batal** untuk keluar dari preview.
+2. Tekan **Buka WhatsApp**. Pengingat memeriksa data terkini sebelum tab diarahkan ke Click to Chat. Periksa penerima dan isi pesan sekali lagi di WhatsApp. Jika Anda memutuskan untuk melewati pengiriman, kembali dan tekan **Batal**.
+3. Kirim pesan secara manual di WhatsApp, kembali ke halaman pengingat, centang pernyataan pengiriman, isi keterangan jika diperlukan, lalu tekan **Konfirmasi Pengiriman**. Gunakan isi yang sama dengan preview supaya snapshot riwayat mencerminkan pesan yang disiapkan aplikasi.
+4. Periksa notifikasi, nomor tujuan, isi pesan, waktu konfirmasi WIB, administrator, dan keterangan di **Riwayat Pengingat**. Setelah dialog ditutup, periksa nilai **Konfirmasi Terakhir** pada daftar. Pencarian, filter dan halaman tetap dipakai selama masih valid.
+5. Jika respons konfirmasi terputus, ulangi dengan keterangan yang sama atau gunakan **Periksa Konfirmasi**. Pilih **Akhiri Percobaan** untuk menutup operasi yang belum tersimpan. Untuk pengiriman ulang yang disengaja, mulai dari preview baru.
+
+Template hanya-baca untuk ketiga klasifikasi berbunyi “Halo [nama], kami dari Total Motor Service 2 mengingatkan jadwal servis kendaraan [nopol] pada [tanggal]. Terima kasih.” Keterangan opsional dengan batas 500 karakter. Preview berlaku 30 menit dalam sesi administrator. Setelah perubahan penerima, kendaraan, atau jadwal yang membatalkan konteks, muat preview baru untuk memeriksa data terbaru. Konfirmasi dengan konteks usang ditolak. Pesan yang sudah dikirim tetap ada di WhatsApp.
+
+Click to Chat membuka aplikasi atau layanan WhatsApp dengan nomor dan pesan yang disiapkan. Administrator bertanggung jawab mengirim pesan dan menyatakan pengiriman. Riwayat memakai waktu konfirmasi server. Informasi pengiriman aktual, penyampaian ke perangkat, dan tanda baca pesan berada di luar jangkauan aplikasi. Uji otomatis mencegat URL eksternal. Pengujian perangkat fisik belum dilakukan. [Keputusan teknis](docs/DECISIONS.md#phase-103--whatsapp-dan-riwayat-konfirmasi) · [Hasil uji](docs/TESTING.md#phase-103--whatsapp-dan-riwayat-konfirmasi)
 
 ## DocumentRoot dan perlindungan localhost
 

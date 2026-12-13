@@ -861,9 +861,21 @@
 .reminder-actions { display: flex; justify-content: flex-end; gap: 4px; }
 .reminder-notice { margin-bottom: 12px; }
 .reminder-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; }
-.reminder-dialog-links { margin-top: 14px; }
+.reminder-dialog-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.reminder-recovery { padding: 14px 18px; }
+#reminder-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+#reminder-dialog .dialog-body { overflow-y: auto; overscroll-behavior: contain; }
+.reminder-message, .reminder-confirmation-summary .reminder-facts { margin-block-start: 14px; }
+.reminder-message { border: 1px solid var(--border); border-radius: var(--control-radius); padding: 12px; }
+.reminder-message p { margin-block-start: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-whatsapp-open] { margin-block-start: 12px; }
+.reminder-confirmation-summary { margin-block-end: 12px; }
+.reminder-confirmation-summary summary { cursor: pointer; font-weight: 600; }
+.reminder-confirmation { display: grid; gap: 10px; justify-items: start; }
+.reminder-confirmation .field { width: 100%; }
+.reminder-list button[data-reminder-dialog="whatsapp"], #reminder-dialog :is([data-whatsapp-open], [data-reminder-dialog="whatsapp"]) { color: var(--success-text); }
 .reminder-history-entry + .reminder-history-entry { margin-top: 8px; }
-.reminder-history-entry [data-field="message"] { white-space: pre-wrap; }
+.reminder-history-entry :is([data-field="message"], [data-field="note"]) { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
     .reminder-list .table-wrap { display: none; }
     .reminder-list .record-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 14px 8px; }

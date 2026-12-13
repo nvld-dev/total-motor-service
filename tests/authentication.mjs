@@ -339,6 +339,8 @@ try {
     } else if (process.argv.includes('--reminders')) {
         const { reminderTests } = await import('./reminders.mjs');
         await reminderTests({ base, client, login, php, root, tag });
+        const { reminderWhatsAppTests } = await import('./reminder-whatsapp.mjs');
+        await reminderWhatsAppTests({ base, client, login, server, php, root, tag, password });
         if (process.argv.includes('--browser')) {
             const { reminderBrowserTests } = await import('./reminder-browser.mjs');
             await reminderBrowserTests({ base, client, login, php, root, tag });

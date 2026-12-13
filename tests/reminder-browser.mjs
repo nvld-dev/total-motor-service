@@ -48,7 +48,12 @@ export async function reminderBrowserTests({ base, client, login, php, root, tag
             await context.addCookies([{ name, value, url: base }]);
             const page = await context.newPage();
             page.on('pageerror', (error) => errors.push(error.message));
-            await run(page);
+            const outbound = [];
+            await context.route('https://wa.me/**', async (request) => {
+                outbound.push(request.request().url());
+                await request.fulfill({ contentType: 'text/plain', body: 'Dummy WhatsApp' });
+            });
+            await run(page, outbound);
             assert.deepEqual(errors, []);
         } finally {
             await context.close();
@@ -77,7 +82,7 @@ export async function reminderBrowserTests({ base, client, login, php, root, tag
         const data = fixture('setup');
         for (const [width, height] of dimensions) {
             for (const theme of ['light', 'dark']) {
-                await withPage(width, height, theme, async (page) => {
+                await withPage(width, height, theme, async (page, outbound) => {
                     await openFromNavigation(page, base, width);
                     assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
                     await expectRows(page, data, order.slice(0, 10), width);
@@ -117,10 +122,12 @@ export async function reminderBrowserTests({ base, client, login, php, root, tag
                     await page.keyboard.press('Escape');
                     await history.waitFor({ state: 'hidden' });
                     assert.deepEqual(await kpiValues(page), ['2', '1', '12']);
+                    await whatsappLayout(page, outbound, row, width, height, theme);
                 });
-                console.log(`[PASS] ${width}×${height} ${theme} — navigasi, KPI, filter, tooltip, daftar, pagination dan dialog`);
+                console.log(`[PASS] ${width}×${height} ${theme} — layout, fokus, preview, tab WhatsApp terintersep dan pembatalan`);
             }
         }
+        await withPage(1366, 768, 'dark', (page, outbound) => whatsappInteractions(page, outbound, base, fixture, data));
         await withPage(1366, 768, 'light', (page) => interactions(page, base, fixture, data));
     } finally {
         await browser.close();
@@ -208,6 +215,126 @@ async function verifyDialog(dialog, width, height) {
 
 function screenshotPath(name, width, theme) {
     return fileURLToPath(new URL(`${name}-${width}-${theme}.png`, screenshotDirectory));
+}
+
+async function whatsappLayout(page, outbound, row, width, height, theme) {
+    assert.equal(page.context().pages().length, 1);
+    const action = row.getByRole('button', { name: 'WhatsApp', exact: true });
+    await action.press('Enter');
+    const modal = page.getByRole('dialog', { name: 'Preview WhatsApp' });
+    const open = modal.getByRole('button', { name: 'Buka WhatsApp' });
+    await open.waitFor();
+    assert.equal(outbound.length, 0);
+    assert.equal(page.context().pages().length, 1);
+    const message = await modal.locator('[data-field="message"]').innerText();
+    assert.match(message, /Total Motor Service 2/);
+    assert.equal(await modal.locator('[data-field="phone"]').innerText(), '6281200000001');
+    assert.match(await modal.locator('[data-field="classification"]').innerText(), /Jatuh Tempo Hari Ini/);
+    await verifyDialog(modal, width, height);
+    await page.screenshot({ path: screenshotPath('preview-whatsapp', width, theme) });
+    const popped = page.waitForEvent('popup');
+    await open.press('Enter');
+    const popup = await popped;
+    await popup.waitForURL('https://wa.me/**');
+    assert.equal(await popup.evaluate(() => window.opener), null);
+    const uri = new URL(outbound[0]);
+    assert.equal(uri.pathname, '/6281200000001');
+    assert.equal(uri.searchParams.get('text'), message);
+    await popup.close();
+    const confirmation = page.getByRole('dialog', { name: 'Konfirmasi Pengiriman' });
+    const attestation = confirmation.getByRole('checkbox');
+    await attestation.waitFor();
+    assert.equal(await attestation.evaluate((element) => element === document.activeElement), true);
+    assert.equal(await attestation.isChecked(), false);
+    await verifyDialog(confirmation, width, height);
+    const actionBounds = await confirmation.getByRole('button', { name: 'Konfirmasi Pengiriman' }).boundingBox();
+    assert.ok(actionBounds && actionBounds.y + actionBounds.height < height);
+    assert.equal(await confirmation.locator('[data-whatsapp-summary]').isVisible(), true);
+    await page.screenshot({ path: screenshotPath('konfirmasi-whatsapp', width, theme) });
+    await confirmation.getByRole('button', { name: 'Batal' }).click();
+    await confirmation.waitFor({ state: 'hidden' });
+    assert.equal(await action.evaluate((element) => element === document.activeElement), true);
+    const id = await row.getAttribute('data-schedule-id');
+    const history = await page.request.get(new URL(api + '/riwayat?id_jadwal=' + id, page.url()).href,
+        { headers: { Accept: 'application/json' } });
+    assert.equal((await history.json()).rows.length, 3);
+}
+
+async function whatsappInteractions(page, outbound, base, fixture, data) {
+    const record = data.records.page10;
+    const stale = data.records.overdue;
+    const unusual = 'Nama & <img src=x onerror="window.whatsappXss=1">';
+    const note = 'Catatan <svg onload="window.whatsappXss=1">\nBaris kedua';
+    fixture('name', { customer: record.customer, name: unusual });
+    await page.goto(base + route);
+    const search = page.getByRole('searchbox', { name: 'Cari pengingat' });
+    const filter = page.getByLabel('Klasifikasi', { exact: true });
+    await search.fill(data.prefix);
+    await filter.selectOption('lewat_jatuh_tempo');
+    await expectRows(page, data, order.slice(0, 10));
+    await page.getByRole('button', { name: 'Halaman berikutnya' }).click();
+    const [row, staleRow] = await expectRows(page, data, ['page10', 'overdue']);
+    const preview = page.getByRole('dialog', { name: 'Preview WhatsApp' });
+    const open = preview.getByRole('button', { name: 'Buka WhatsApp' });
+    await page.route('**' + api + '/preview', (request) => request.abort(), { times: 1 });
+    await row.getByRole('button', { name: 'WhatsApp', exact: true }).click();
+    await preview.getByRole('alert').filter({ hasText: /Koneksi/ }).waitFor();
+    await preview.getByRole('button', { name: 'Coba Lagi' }).click();
+    await open.waitFor();
+    assert.match(await preview.locator('[data-field="message"]').innerText(), /<img src=x/);
+    assert.equal(await preview.locator('[data-field="message"] img').count(), 0);
+    const popped = page.waitForEvent('popup');
+    await open.click();
+    const popup = await popped;
+    await popup.waitForURL('https://wa.me/**');
+    await popup.close();
+    const confirmation = page.getByRole('dialog', { name: 'Konfirmasi Pengiriman' });
+    const submit = confirmation.getByRole('button', { name: 'Konfirmasi Pengiriman' });
+    await confirmation.getByLabel('Keterangan (opsional)').fill(note);
+    await confirmation.getByRole('checkbox').check();
+    await page.route('**' + api + '/konfirmasi', async (request) => {
+        const response = await request.fetch();
+        assert.equal(response.status(), 200);
+        await request.abort();
+    }, { times: 1 });
+    await submit.click();
+    await confirmation.getByRole('alert').filter({ hasText: /Periksa konfirmasi/ }).waitFor();
+    const stored = await page.evaluate(() => Object.values(sessionStorage).join(' '));
+    assert.ok(!stored.includes(note) && !stored.includes(unusual) && !stored.includes('6281200000001'));
+    await confirmation.getByRole('button', { name: 'Tutup', exact: true }).click();
+    await page.getByRole('button', { name: 'Periksa Konfirmasi' }).click();
+    const history = page.getByRole('dialog', { name: 'Riwayat Pengingat' });
+    await history.getByText('Riwayat konfirmasi pengiriman telah disimpan.', { exact: true }).waitFor();
+    assert.match(await history.locator('[data-field="note"]').innerText(), /<svg onload=.*\nBaris kedua/);
+    assert.equal(await history.locator('[data-field="note"] svg').count(), 0);
+    assert.equal(await page.evaluate(() => window.whatsappXss), undefined);
+    await history.getByRole('button', { name: 'Tutup', exact: true }).click();
+    assert.equal(await search.inputValue(), data.prefix);
+    assert.equal(await filter.inputValue(), 'lewat_jatuh_tempo');
+    assert.equal(await page.locator('[data-page-current]').innerText(), '2');
+    await row.locator('[data-field="confirmation"]').getByText(/WIB/).waitFor();
+
+    await staleRow.getByRole('button', { name: 'WhatsApp', exact: true }).click();
+    await open.waitFor();
+    fixture('phone', { customer: stale.customer, phone: '6281300000008' });
+    await open.click();
+    await preview.getByRole('alert').filter({ hasText: /Buka preview baru/ }).waitFor();
+    assert.equal(outbound.length, 1);
+    assert.equal(page.context().pages().length, 1);
+    await preview.getByRole('button', { name: 'Batal' }).click();
+    await staleRow.getByRole('button', { name: 'WhatsApp', exact: true }).click();
+    assert.equal(await preview.locator('[data-field="phone"]').innerText(), '6281300000008');
+    const next = page.waitForEvent('popup');
+    await open.click();
+    const newPopup = await next;
+    await newPopup.waitForURL('https://wa.me/**');
+    await newPopup.close();
+    fixture('phone', { customer: stale.customer, phone: '6281300000009' });
+    await confirmation.getByRole('checkbox').check();
+    await submit.click();
+    await confirmation.getByRole('alert').filter({ hasText: /tetap ada di WhatsApp/ }).waitFor();
+    assert.equal(await submit.count(), 0);
+    console.log('[PASS] Browser WhatsApp: retry, popup tertahan saat konteks usang, respons hilang, XSS dan refresh dengan filter dan halaman tetap');
 }
 
 async function interactions(page, base, fixture, data) {

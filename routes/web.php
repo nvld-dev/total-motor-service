@@ -168,6 +168,18 @@ return [
     '/api/pengingat-servis/riwayat' => [
         'methods' => ['GET' => $reminders->history(...), 'HEAD' => $reminders->history(...)],
     ],
+    '/api/pengingat-servis/preview' => [
+        'methods' => ['POST' => $reminders->preview(...)],
+    ],
+    '/api/pengingat-servis/buka-whatsapp' => [
+        'methods' => ['POST' => $reminders->openWhatsApp(...)],
+    ],
+    '/api/pengingat-servis/konfirmasi' => [
+        'methods' => ['POST' => $reminders->confirm(...)],
+    ],
+    '/api/pengingat-servis/pemulihan' => [
+        'methods' => ['POST' => $reminders->recovery(...)],
+    ],
     '/transaksi' => [
         'methods' => ['GET' => $transactionPages->index(...), 'HEAD' => $transactionPages->index(...)],
     ],

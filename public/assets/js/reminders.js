@@ -1,4 +1,4 @@
-import './app.js';
+import { showToast } from './app.js';
 import { messageFor, request } from './master-data.js';
 import { openDialog } from './overlays.js';
 
@@ -22,6 +22,10 @@ const dialog = document.getElementById('reminder-dialog');
 const dialogTitle = document.getElementById('reminder-dialog-title');
 const dialogContent = dialog.querySelector('[data-reminder-dialog-content]');
 const number = new Intl.NumberFormat('id-ID');
+const dialogFooter = dialog.querySelector('[autofocus]');
+const recovery = listing.querySelector('[data-reminder-recovery]');
+const recoveryMessage = recovery.querySelector('[data-reminder-recovery-message]');
+const storageKey = 'tms.reminder.' + listing.dataset.administrator;
 
 let page = 1;
 let requestedPage = 1;
@@ -31,6 +35,32 @@ let pendingDialog;
 let scheduleId;
 let dialogMode;
 let refreshOnClose = false;
+let preview;
+let opened;
+let working = false;
+let pendingConfirmation = readPending();
+
+function readPending() {
+    try {
+        const operation = JSON.parse(sessionStorage.getItem(storageKey));
+        return operation && /^[1-9][0-9]{0,9}$/.test(operation.id) && /^[a-f0-9]{64}$/.test(operation.key)
+            && /^[0-9]{10,12}\.[a-f0-9]{64}\.[a-f0-9]{64}$/.test(operation.context) ? operation : null;
+    } catch {
+        return null;
+    }
+}
+
+function remember(operation) {
+    pendingConfirmation = operation;
+    try {
+        if (operation) sessionStorage.setItem(storageKey, JSON.stringify(operation));
+        else sessionStorage.removeItem(storageKey);
+    } catch {
+        // Operasi masih dapat dipulihkan selama halaman tetap terbuka.
+    }
+    recovery.hidden = operation === null;
+    if (operation) recoveryMessage.textContent = 'Periksa apakah konfirmasi pengiriman sebelumnya sudah tersimpan.';
+}
 
 function template(name) {
     return document.getElementById('reminder-' + name).content.cloneNode(true);
@@ -206,6 +236,7 @@ function renderDetail({ jadwal, pengingat }) {
         historical: jadwal.nama_pelanggan_historis,
     });
     fragment.querySelector('[data-ineligible]').hidden = pengingat !== null;
+    fragment.querySelector('[data-reminder-dialog="whatsapp"]').hidden = pengingat === null;
     if (pengingat === null) refreshOnClose = true;
     return fragment;
 }
@@ -227,9 +258,38 @@ function renderHistory({ rows }) {
     return entries;
 }
 
-async function loadDialog(mode) {
+function whatsappSummary() {
+    const fragment = template('whatsapp-summary');
+    const { pengingat: row, pesan } = preview;
+    fillFields(fragment, { owner: row.nama_pemilik_sekarang, phone: row.no_whatsapp, vehicle: vehicle(row),
+        plate: row.no_polisi, next: date(row.tanggal_servis_berikutnya), classification: badge(row.klasifikasi), message: pesan });
+    return fragment;
+}
+
+function renderConfirmation(recovered = false) {
+    dialogMode = 'confirmation';
+    dialogTitle.textContent = 'Konfirmasi Pengiriman';
+    dialogFooter.textContent = recovered ? 'Tutup' : 'Batal';
+    const fragment = template('whatsapp-confirmation');
+    if (preview) {
+        const summary = fragment.querySelector('[data-whatsapp-summary]');
+        summary.append(whatsappSummary());
+        summary.hidden = false;
+    }
+    if (recovered) {
+        fragment.querySelector('[data-whatsapp-instruction]').textContent =
+            'Lanjutkan hanya jika pesan telah dikirim. Gunakan keterangan yang sama dengan percobaan sebelumnya.';
+    }
+    dialogContent.replaceChildren(fragment);
+    dialogContent.closest('.dialog-body').scrollTop = 0;
+    dialogContent.querySelector('[name="dikirim"]').focus();
+}
+
+async function loadDialog(mode, saved = false) {
     dialogMode = mode;
-    dialogTitle.textContent = mode === 'detail' ? 'Detail Pengingat' : 'Riwayat Pengingat';
+    dialogTitle.textContent = { detail: 'Detail Pengingat', history: 'Riwayat Pengingat', whatsapp: 'Preview WhatsApp' }[mode];
+    dialogFooter.textContent = mode === 'whatsapp' ? 'Batal' : 'Tutup';
+    preview = opened = null;
     pendingDialog?.abort();
     const controller = new AbortController();
     pendingDialog = controller;
@@ -237,13 +297,27 @@ async function loadDialog(mode) {
     dialogContent.replaceChildren(template('dialog-loading'));
     try {
         const endpoint = mode === 'detail' ? '/rekaman' : '/riwayat';
-        const result = await request(api + endpoint + '?' + new URLSearchParams({ id_jadwal: scheduleId }),
-            'GET', undefined, controller.signal);
+        const result = mode === 'whatsapp'
+            ? await request(api + '/preview', 'POST', { id_jadwal: scheduleId }, controller.signal)
+            : await request(api + endpoint + '?' + new URLSearchParams({ id_jadwal: scheduleId }),
+                'GET', undefined, controller.signal);
         if (controller !== pendingDialog || !dialog.open) return;
-        dialogContent.replaceChildren(mode === 'detail' ? renderDetail(result) : renderHistory(result));
+        if (mode === 'whatsapp') {
+            preview = result;
+            dialogContent.replaceChildren(whatsappSummary(), template('whatsapp-open'));
+        } else {
+            dialogContent.replaceChildren(mode === 'detail' ? renderDetail(result) : renderHistory(result));
+            if (saved) {
+                const notice = document.createElement('p');
+                notice.className = 'alert tone-success reminder-notice';
+                notice.setAttribute('role', 'status');
+                notice.textContent = 'Riwayat konfirmasi pengiriman telah disimpan.';
+                dialogContent.prepend(notice);
+            }
+        }
     } catch (failure) {
         if (controller !== pendingDialog || !dialog.open || failure.name === 'AbortError') return;
-        if (failure.status === 404) refreshOnClose = true;
+        if ([404, 409].includes(failure.status)) refreshOnClose = true;
         const fragment = template('dialog-error');
         fragment.querySelector('p').textContent = messageFor(failure);
         fragment.querySelector('p').setAttribute('role', 'alert');
@@ -256,30 +330,174 @@ async function loadDialog(mode) {
     }
 }
 
+function dialogError(text) {
+    dialogContent.querySelector('[data-whatsapp-error]')?.remove();
+    const notice = document.createElement('p');
+    notice.className = 'alert tone-danger reminder-notice';
+    notice.setAttribute('role', 'alert');
+    notice.dataset.whatsappError = '';
+    notice.textContent = text;
+    dialogContent.prepend(notice);
+}
+
+function setWorking(button, active) {
+    working = active;
+    button.disabled = active;
+    dialog.toggleAttribute('data-overlay-static', active);
+    if (active) dialogContent.setAttribute('aria-busy', 'true');
+    else if (!pendingDialog) dialogContent.removeAttribute('aria-busy');
+    for (const close of dialog.querySelectorAll('[data-close-dialog]')) close.disabled = active;
+}
+
+async function openWhatsApp(button) {
+    if (working || !preview) return;
+    // Reserve the tab during the click. Its external navigation awaits server validation.
+    const tab = window.open('about:blank', '_blank');
+    if (!tab) {
+        dialogError('Browser memblokir tab WhatsApp. Izinkan tab baru, lalu coba lagi.');
+        return;
+    }
+    tab.opener = null;
+    setWorking(button, true);
+    try {
+        const result = await request(api + '/buka-whatsapp', 'POST', { id_jadwal: scheduleId, konteks: preview.konteks },
+            AbortSignal.timeout(15000));
+        if (tab.closed) throw new Error('Tab WhatsApp ditutup. Buka kembali untuk melanjutkan.');
+        tab.location.replace(result.url);
+        opened = { id: scheduleId, key: result.kunci, context: result.konteks };
+        renderConfirmation();
+    } catch (failure) {
+        const closed = tab.closed;
+        tab.close();
+        dialogError(closed && !failure.status ? 'Tab WhatsApp ditutup. Buka kembali untuk melanjutkan.' : messageFor(failure));
+        if (failure.status === 409) refreshOnClose = true;
+    } finally {
+        setWorking(button, false);
+        if (button.isConnected) button.focus({ preventScroll: true });
+    }
+}
+
+function finishConfirmation(result, trigger) {
+    remember(null);
+    scheduleId = String(result.hasil.id_jadwal);
+    if (trigger) openDialog(dialog, trigger);
+    dialogFooter.focus({ preventScroll: true });
+    void loadDialog('history', true);
+    void loadList(requestedPage);
+    showToast('success', 'Riwayat konfirmasi pengiriman telah disimpan.');
+}
+
+async function confirm(form, button) {
+    if (working || !opened || !form.elements.dikirim.checked) return;
+    const { id, key, context } = opened;
+    const input = { id_jadwal: id, konteks: context, dikirim: true, keterangan: form.elements.keterangan.value };
+    const retry = pendingConfirmation?.key === key;
+    remember(opened);
+    setWorking(button, true);
+    try {
+        const result = await request(api + '/konfirmasi', 'POST', input, AbortSignal.timeout(15000), { 'Idempotency-Key': key });
+        setWorking(button, false);
+        finishConfirmation(result);
+    } catch (failure) {
+        const stale = failure.fields?.konteks === 'usang';
+        if (stale || (!retry && failure.status === 422)) remember(null);
+        if (stale) {
+            refreshOnClose = true;
+            opened = null;
+            form.remove();
+        }
+        if (stale || pendingConfirmation) dialogFooter.textContent = 'Tutup';
+        dialogError(messageFor(failure) + (pendingConfirmation ? ' Periksa konfirmasi atau ulangi dengan keterangan yang sama.' : ''));
+    } finally {
+        setWorking(button, false);
+        if (button.isConnected) button.focus({ preventScroll: true });
+        else if (dialogMode === 'confirmation') dialogFooter.focus({ preventScroll: true });
+    }
+}
+
+recovery.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-recovery-action]');
+    if (!button || !pendingConfirmation) return;
+    const action = button.dataset.recoveryAction;
+    if (action === 'retry') {
+        opened = pendingConfirmation;
+        scheduleId = opened.id;
+        openDialog(dialog, button);
+        renderConfirmation(true);
+        return;
+    }
+    const buttons = recovery.querySelectorAll('button');
+    for (const control of buttons) control.disabled = true;
+    try {
+        const result = await request(api + '/pemulihan', 'POST', { tutup: action === 'retire' }, AbortSignal.timeout(15000),
+            { 'Idempotency-Key': pendingConfirmation.key });
+        if (result.status === 'tersimpan') finishConfirmation(result, search);
+        else if (result.status === 'ditutup') {
+            remember(null);
+            search.focus({ preventScroll: true });
+            showToast('success', 'Percobaan konfirmasi telah ditutup.');
+        } else {
+            recoveryMessage.textContent = 'Riwayat belum tercatat. Lanjutkan konfirmasi jika pesan telah dikirim.';
+        }
+    } catch (failure) {
+        recoveryMessage.textContent = messageFor(failure);
+    } finally {
+        for (const control of buttons) control.disabled = false;
+        if (!recovery.hidden) button.focus({ preventScroll: true });
+    }
+});
+
+function showPendingInstead() {
+    if (!pendingConfirmation) return false;
+    if (dialog.open) dialog.close();
+    recovery.querySelector('button').focus({ preventScroll: true });
+    return true;
+}
+
 content.addEventListener('click', (event) => {
     const trigger = event.target.closest('[data-reminder-dialog]');
     if (!trigger) return;
+    if (trigger.dataset.reminderDialog === 'whatsapp' && showPendingInstead()) return;
     scheduleId = trigger.closest('[data-schedule-id]').dataset.scheduleId;
     openDialog(dialog, trigger);
     void loadDialog(trigger.dataset.reminderDialog);
 });
 dialogContent.addEventListener('click', (event) => {
-    if (!event.target.closest('[data-reminder-dialog], [data-reminder-retry]')) return;
-    dialog.querySelector('[autofocus]').focus({ preventScroll: true });
-    void loadDialog(event.target.closest('[data-reminder-dialog]')?.dataset.reminderDialog ?? dialogMode);
+    const open = event.target.closest('[data-whatsapp-open]');
+    if (open) {
+        void openWhatsApp(open);
+        return;
+    }
+    const trigger = event.target.closest('[data-reminder-dialog], [data-reminder-retry]');
+    if (!trigger) return;
+    const mode = trigger.dataset.reminderDialog ?? dialogMode;
+    if (mode === 'whatsapp' && showPendingInstead()) return;
+    dialogFooter.focus({ preventScroll: true });
+    void loadDialog(mode);
 });
+dialogContent.addEventListener('submit', (event) => {
+    if (!event.target.matches('[data-whatsapp-confirmation]')) return;
+    event.preventDefault();
+    void confirm(event.target, event.submitter ?? event.target.querySelector('[type="submit"]'));
+});
+dialog.addEventListener('cancel', (event) => { if (working) event.preventDefault(); });
 dialog.addEventListener('close', () => {
     if (dialog.open) return;
     pendingDialog?.abort();
     pendingDialog = null;
+    dialogContent.removeAttribute('aria-busy');
     dialogContent.replaceChildren();
+    preview = opened = null;
     if (refreshOnClose) {
         refreshOnClose = false;
         search.focus({ preventScroll: true });
         void loadList(page);
+    } else if (document.activeElement === document.body) {
+        search.focus({ preventScroll: true });
     }
 });
 
+remember(pendingConfirmation);
 void loadList();
 const historyId = new URLSearchParams(location.search).get('riwayat');
 if (historyId && /^[1-9][0-9]{0,9}$/.test(historyId)) {

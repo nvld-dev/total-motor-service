@@ -58,6 +58,25 @@ final class ReminderRepository
             ORDER BY r.tanggal_kirim DESC, r.id_pengingat DESC', [$id])->fetchAll();
     }
 
+    public function lockSource(int $id): ?array
+    {
+        return $this->query('SELECT t.id_pelanggan, t.id_kendaraan
+            FROM jadwal_servis j JOIN transaksi t ON t.id_transaksi = j.id_transaksi
+            WHERE j.id_jadwal = ? FOR SHARE OF t', [$id])->fetch() ?: null;
+    }
+
+    public function lockSchedule(int $id): void
+    {
+        $this->query('SELECT id_jadwal FROM jadwal_servis WHERE id_jadwal = ? FOR SHARE', [$id])->fetchColumn();
+    }
+
+    public function insertHistory(int $schedule, int $user, string $phone, string $message, string $date, ?string $note): int
+    {
+        $this->query('INSERT INTO riwayat_pengingat (id_jadwal, id_user, no_whatsapp, pesan, tanggal_kirim, keterangan)
+            VALUES (?, ?, ?, ?, ?, ?)', [$schedule, $user, $phone, $message, $date, $note]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
     private function query(string $sql, array $parameters): PDOStatement
     {
         $statement = $this->pdo->prepare($sql);

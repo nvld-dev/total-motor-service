@@ -23,13 +23,22 @@ View::render('components/page-header', [
     'title' => 'Pengingat Servis', 'description' => 'Pantau jadwal servis yang perlu diingatkan dan tinjau riwayat pengingatnya.',
 ]);
 ?>
-<div id="reminder-results" class="master-listing">
+<div id="reminder-results" class="master-listing" data-administrator="<?= View::e($administrator) ?>">
     <section class="kpi-grid" aria-label="Ringkasan pengingat servis" data-reminder-summary>
         <?php foreach ($classifications as $key => [$label, $icon, $tone, $caption]): ?>
             <div data-kpi-key="<?= View::e($key) ?>">
                 <?php View::render('components/kpi', compact('label', 'icon', 'tone', 'caption') + ['value' => '—']); ?>
             </div>
         <?php endforeach; ?>
+    </section>
+    <section class="card reminder-recovery" data-reminder-recovery hidden aria-label="Pemulihan konfirmasi pengingat">
+        <p role="status" data-reminder-recovery-message></p>
+        <div class="reminder-dialog-links">
+            <?php foreach (['check' => 'Periksa Konfirmasi', 'retry' => 'Lanjutkan Konfirmasi', 'retire' => 'Akhiri Percobaan'] as $command => $label): ?>
+                <?php View::render('components/button', ['label' => $label, 'variant' => 'secondary',
+                    'controls' => ['recovery-action' => $command]]); ?>
+            <?php endforeach; ?>
+        </div>
     </section>
     <section class="card reminder-list" aria-labelledby="reminder-list-title">
         <h2 id="reminder-list-title">Daftar Pengingat</h2>
@@ -101,10 +110,47 @@ View::render('components/page-header', [
     </dl>
     <div class="reminder-dialog-links">
         <?php View::render('components/button', [
+            'label' => 'Preview WhatsApp', 'variant' => 'secondary', 'icon' => 'message-circle',
+            'controls' => ['reminder-dialog' => 'whatsapp'],
+        ]); ?>
+        <?php View::render('components/button', [
             'label' => 'Lihat Riwayat Pengingat', 'variant' => 'secondary', 'icon' => 'history',
             'controls' => ['reminder-dialog' => 'history'],
         ]); ?>
     </div>
+</template>
+<template id="reminder-whatsapp-summary">
+    <dl class="transaction-facts reminder-facts">
+        <?php foreach (['owner' => 'Pelanggan', 'phone' => 'WhatsApp', 'vehicle' => 'Kendaraan',
+            'plate' => 'Nomor Polisi', 'next' => 'Servis Berikutnya', 'classification' => 'Klasifikasi Jatuh Tempo'] as $key => $label): ?>
+            <div><dt><?= View::e($label) ?></dt><dd data-field="<?= View::e($key) ?>"></dd></div>
+        <?php endforeach; ?>
+    </dl>
+    <div class="reminder-message">
+        <h3>Pesan Pengingat</h3>
+        <p data-field="message"></p>
+    </div>
+</template>
+<template id="reminder-whatsapp-open">
+    <?php View::render('components/button', ['label' => 'Buka WhatsApp', 'variant' => 'secondary', 'icon' => 'message-circle',
+        'controls' => ['whatsapp-open' => '']]); ?>
+</template>
+<template id="reminder-whatsapp-confirmation">
+    <details class="reminder-confirmation-summary" data-whatsapp-summary hidden>
+        <summary>Pesan dan Penerima</summary>
+    </details>
+    <form class="reminder-confirmation" data-whatsapp-confirmation>
+        <p data-whatsapp-instruction>Kirim pesan secara manual di WhatsApp, lalu kembali ke sini untuk mencatat konfirmasi.</p>
+        <div class="field">
+            <label for="reminder-confirmation-note">Keterangan (opsional)</label>
+            <textarea id="reminder-confirmation-note" name="keterangan" rows="2" maxlength="500"></textarea>
+        </div>
+        <label class="choice">
+            <input type="checkbox" name="dikirim" required>
+            <span>Saya telah mengirim pesan pengingat ini melalui WhatsApp.</span>
+        </label>
+        <?php View::render('components/button', ['label' => 'Konfirmasi Pengiriman', 'icon' => 'check', 'type' => 'submit']); ?>
+    </form>
 </template>
 <template id="reminder-history-entry">
     <article class="record-card reminder-history-entry">

@@ -8,11 +8,13 @@ use App\Helpers\View;
 use App\Helpers\WebResponse;
 use App\Services\Csrf;
 use App\Services\ReminderService;
+use App\Services\ReminderWhatsAppService;
 use App\Services\Session;
 use App\Services\TransactionInput;
 use App\Services\TransactionProblem;
 use Closure;
 use JsonException;
+use PDO;
 
 final class ReminderController
 {
@@ -33,13 +35,13 @@ final class ReminderController
                 'suku-cadang' => '/suku-cadang', 'jasa-servis' => '/jasa-servis', 'persediaan' => '/persediaan'],
             'active' => 'pengingat', 'page' => 'pages/reminders', 'script' => '/assets/js/reminders.js',
             'accountName' => $account['nama'], 'csrfToken' => $this->csrf->token(),
-            'pageData' => ['token' => $this->csrf->token()],
+            'pageData' => ['token' => $this->csrf->token(), 'administrator' => $account['id_user']],
         ]);
     }
 
     public function index(): void
     {
-        $this->respond(static function (ReminderService $service): array {
+        $this->read(static function (ReminderService $service): array {
             if (array_key_exists('q', $_GET)) {
                 throw TransactionInput::invalid('q', 'Kirim kata pencarian melalui badan JSON pada rute pencarian.');
             }
@@ -49,27 +51,63 @@ final class ReminderController
 
     public function search(): void
     {
-        $this->respond(fn (ReminderService $service): array => $service->listing($this->body()));
+        $this->read(fn (ReminderService $service): array => $service->listing($this->body()));
     }
 
     public function detail(): void
     {
-        $this->respond(static fn (ReminderService $service): array => $service->detail($_GET['id_jadwal'] ?? null));
+        $this->read(static fn (ReminderService $service): array => $service->detail($_GET['id_jadwal'] ?? null));
     }
 
     public function history(): void
     {
-        $this->respond(static fn (ReminderService $service): array => $service->history($_GET['id_jadwal'] ?? null));
+        $this->read(static fn (ReminderService $service): array => $service->history($_GET['id_jadwal'] ?? null));
+    }
+
+    public function preview(array $account): void
+    {
+        $this->whatsapp(fn (ReminderWhatsAppService $service): array => $service->preview($account['id_user'], $this->body()));
+    }
+
+    public function openWhatsApp(array $account): void
+    {
+        $this->whatsapp(fn (ReminderWhatsAppService $service): array => $service->open($account['id_user'], $this->body()));
+    }
+
+    public function confirm(array $account): void
+    {
+        $this->whatsapp(fn (ReminderWhatsAppService $service): array => $service->confirm($account['id_user'],
+            $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? null, $this->body()));
+    }
+
+    public function recovery(array $account): void
+    {
+        $this->whatsapp(fn (ReminderWhatsAppService $service): array => $service->recovery($account['id_user'],
+            $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? null, $this->body()));
+    }
+
+    private function read(Closure $operation): void
+    {
+        $this->respond(static fn (PDO $pdo): array => $operation(new ReminderService($pdo)));
+    }
+
+    private function whatsapp(Closure $operation): void
+    {
+        $secret = $this->session->get('reminderSigningKey');
+        if ($secret === null) {
+            $secret = random_bytes(32);
+            $this->session->put('reminderSigningKey', $secret);
+        }
+        $this->respond(static fn (PDO $pdo): array => $operation(new ReminderWhatsAppService($pdo, $secret)));
     }
 
     private function respond(Closure $operation): void
     {
         $this->session->persistAndClose();
         try {
-            $service = new ReminderService(Database::connect(Database::settings($this->environment)));
-            WebResponse::json($operation($service));
+            WebResponse::json($operation(Database::connect(Database::settings($this->environment))));
         } catch (TransactionProblem $error) {
-            $message = array_values($error->errors)[0] ?? $error->getMessage();
+            $message = $error->status === 422 ? (array_values($error->errors)[0] ?? $error->getMessage()) : $error->getMessage();
             WebResponse::json(['message' => $message, 'errors' => $error->errors], $error->status);
         }
     }
