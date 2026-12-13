@@ -180,6 +180,18 @@ return [
     '/api/pengingat-servis/pemulihan' => [
         'methods' => ['POST' => $reminders->recovery(...)],
     ],
+    '/pengeluaran' => [
+        'methods' => ['GET' => $expenses->index(...), 'HEAD' => $expenses->index(...), 'POST' => $expenses->create(...)],
+    ],
+    '/pengeluaran/cari' => [
+        'methods' => ['POST' => $expenses->search(...)],
+    ],
+    '/pengeluaran/formulir' => [
+        'methods' => ['POST' => $expenses->form(...)],
+    ],
+    '/pengeluaran/rekaman' => [
+        'methods' => ['PATCH' => $expenses->update(...)],
+    ],
     '/transaksi' => [
         'methods' => ['GET' => $transactionPages->index(...), 'HEAD' => $transactionPages->index(...)],
     ],

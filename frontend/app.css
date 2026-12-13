@@ -849,6 +849,30 @@
 .service-history-detail .transaction-detail-lines dl { flex-shrink: 0; }
 [data-reminder-summary] .kpi { height: 100%; }
 .reminder-list > h2 { padding: 14px 18px 0; }
+.expense-list > h2 { padding: 14px 18px 0; font-size: 16px; font-weight: 600; }
+.expense-list .filter-bar :is(input, select) { height: 40px; min-height: 40px; font-size: 12px; }
+.expense-list .filter-bar input::placeholder { font-size: 12px; }
+.expense-list [data-list-reset] { height: 40px; }
+.expense-list .data-table td { overflow-wrap: anywhere; }
+.expense-list .data-table td.numeric { overflow-wrap: normal; }
+.expense-list .data-table [data-column="method"] { min-width: 80px; }
+.expense-list .record-card { min-width: 0; overflow-wrap: anywhere; }
+.expense-list .record-card dt { flex-shrink: 0; }
+.expense-list .record-card dd { min-width: 0; text-align: right; }
+.expense-list .record-card-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+[data-expense-loading] .spinner { display: inline-flex; vertical-align: middle; }
+[data-expense-error] { margin-bottom: 8px; }
+@media (min-width: 1024px) {
+    .expense-list .filter-bar { grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 1023px) {
+    .expense-list .live-filter { grid-template-columns: minmax(0, 1fr); }
+    .expense-list .table-wrap { display: none; }
+    .expense-list .record-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 14px 8px; }
+}
+@media (max-width: 600px) {
+    .expense-list .record-cards { grid-template-columns: minmax(0, 1fr); }
+}
 .reminder-list .filter-bar :is(input, select) { height: 40px; min-height: 40px; font-size: 12px; }
 .reminder-list [data-list-reset] { height: var(--button-height); }
 .reminder-list .data-table :is(td, th) { padding-inline: 8px; }

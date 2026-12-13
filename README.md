@@ -520,6 +520,17 @@ Saat administrator memilih **Buka WhatsApp**, nomor tujuan dan pesan preview dit
 
 Jalankan `database/audit-transactions.php` dengan PHP 8.3 dan `APP_ENV=local` atau `APP_ENV=test`. Audit agregat baca-saja mencakup histori pengingat serta relasi hasil idempotensi, di samping jadwal, FIFO, HPP, pembayaran dan refund. Kode keluar 1 menandakan selisih yang perlu ditelusuri. [Keputusan audit dan register teknis](docs/DECISIONS.md#phase-104--integrasi-audit-dan-pengujian)
 
+## Pengeluaran Operasional Phase 11.1
+
+Masuk sebagai administrator aktif dan pilih **Keuangan → Pengeluaran** dari sidebar atau menu mobile. Halaman membaca biaya dari tabel `pengeluaran`, dengan tiga KPI global dan daftar 10 hasil per halaman.
+
+1. Untuk review tulis, gunakan server pengujian dengan `APP_ENV=test` dan administrator dummy. Pilih **Tambah Pengeluaran**, lalu isi nama, kategori bebas, tanggal kejadian WIB, nominal dan metode Tunai atau Transfer. Keterangan boleh dikosongkan. Contoh `12.500,50` disimpan sebagai Rp12.501.
+2. Temukan catatan dengan pencarian nama atau kategori dan filter tanggal, kategori atau metode. Pastikan hasil daftar berubah saat filter dipakai dan **Reset Filter** mengembalikan hasil awal. KPI tetap menghitung keseluruhan data.
+3. Pilih **Aksi → Edit** untuk mengubah catatan atau membaca kembali keterangannya. Periksa tanggal dan nominal di daftar, serta administrator pencatat awal. Perubahan dari formulir lain yang sudah lebih dahulu disimpan memerlukan pembukaan ulang dialog.
+4. Periksa tata letak di 1440 px dan 1366 px dengan sidebar terbuka dan ringkas, lalu ulangi pada tablet atau ponsel dan gunakan kedua tema.
+
+Jalankan `node tests/authentication.mjs --expenses --browser` untuk pengujian dengan `total_motor_service_2_test`. Biaya operasional seperti listrik dan air dicatat di sini. Pembelian stok, refund, dan mutasi persediaan mengikuti modul sumbernya. Kontrak internal membaca total periode WIB dan subtotal kategori/metode untuk Phase 11.2. [Arsitektur, aturan dan batas idempotensi](docs/DECISIONS.md#phase-111--expense-management) · [Pengujian](docs/TESTING.md#phase-111--expense-management)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.

@@ -1627,3 +1627,42 @@ $env:APP_ENV = 'local'
 ```
 
 Periksa `information_schema` untuk hitungan tabel InnoDB, atribut, FK dan CHECK aktif. Smoke HTTP menggunakan `curl.exe --noproxy '*'` pada vhost aplikasi dan listener `localhost`, termasuk POST dengan header `Accept: application/json` pada keempat endpoint WhatsApp. URL dan profil server mengikuti README. [Smoke Laragon](../README.md#documentroot-dan-perlindungan-localhost)
+
+## Phase 11.1 — Expense Management
+
+Pengujian 13 Desember 2026 WIB memakai baseline `5b3dd15`, PHP 8.3.37, MySQL 8.0.30, Node.js 24.18.0, Tailwind 4.3.2, dan Chrome 158.0.8127.108. Fixture dan injeksi kegagalan penyimpanan hanya berjalan di `total_motor_service_2_test`. Runner menghapus baris dummy milik fixture dan trigger uji setelah pemakaian.
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Tambah, edit dan konflik | **PASS**. Tunai dan Transfer tersimpan, keterangan kosong menjadi NULL, keterangan berisi bisa dibaca, dan edit nama, kategori, tanggal, nominal serta metode memakai ID rekaman yang sama. Edit oleh admin lain mempertahankan ID pencatat awal. Dua proses dengan kunci tambah yang sama menghasilkan 201 dan 200 dengan satu ID. Replay edit mengembalikan hasil awal. Payload berbeda atau kunci dari sesi lain mendapat 409. Dua edit versi sama menghasilkan satu simpan dan satu 409. ID invalid mendapat 400 dan formulir rekaman yang tidak ditemukan mendapat 404. |
+| Nominal dan tanggal | **PASS**. `100.50` → `101.00`, `0.50` → `1.00`, dan `9999999999999.49` → `9999999999999.00`. Nol, negatif, nonnumerik, angka JSON pecahan, nominal yang membulat ke nol, dan overflow ditolak. Nilai lama `9999999999999.99` dan jam historis bertahan saat nama serta keterangan diedit. Tanggal default mengikuti WIB, 29 Februari pada tahun kabisat diterima, dan tanggal invalid atau tanggal baru di masa depan ditolak. |
+| Kegagalan dan validasi | **PASS**. Trigger fixture menolak INSERT dengan 500 generik, tanpa baris tersimpan dan tanpa pesan berhasil. Kunci yang sama berhasil setelah pemicu dilepas. Input atribut ID di luar kontrak, enum salah, teks wajib kosong, batas nama/kategori Unicode dan batas byte keterangan ditolak. |
+| Query dan kontrak periode | **PASS**. Filter gabungan nama/kategori, tanggal awal dan akhir inklusif, kategori dan metode. Wildcard pencarian diperlakukan sebagai teks. Halaman 1 memuat 10 dari 11 rekaman bertanggal sama dengan ID menurun, halaman 2 memuat sisanya. KPI global bertahan ketika daftar difilter. Batas akhir periode WIB eksklusif. Total uji `10000000000000.99` mempertahankan pecahan dan direkonsiliasi ke dua subtotal kategori dan metode. |
+| Akses dan XSS | **PASS**. Halaman tamu diarahkan ke login, API tamu dan akun nonaktif menerima 401, CSRF invalid 403, dan DELETE 405. Payload mentah invalid ditolak. Data berisi markup disajikan sebagai teks pada tabel dan field, dan handler yang disisipkan tidak berjalan di Chrome. |
+| Isolasi finansial | **PASS**. Checksum dan jumlah baris transaksi, detail/HPP, pembayaran termasuk refund, master stok, mutasi, batch, alokasi, jadwal, riwayat pengingat, dan ledger idempotensi sama sebelum dan sesudah operasi. Fixture berisi pembelian stok, alokasi FIFO, penerimaan, refund, jadwal dan pengingat. |
+| Chrome | **PASS**. 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 pada Light dan Dark. Sidebar terbuka dan ringkas diuji pada kedua desktop. KPI dan filter desktop satu baris dengan tinggi KPI terukur 88,8 px (89 px setelah dibulatkan), margin nilai 13 px, kontrol filter 40 px, isi 12 px, dan tanpa overflow horizontal. Nominal panjang, ellipsis horizontal 19 px, navigasi dari menu, pembukaan modal melalui keyboard, dan pemulihan fokus lulus. Uji interaksi memeriksa debounce, respons usang, loading, empty, error, retry, filter, reset, paginasi, simpan dan edit. Bukti desktop, tablet dan mobile tersedia di `storage/ui-testing/expenses/`. |
+| Regresi terarah dan fondasi | **PASS**. Suite autentikasi dan CSRF termasuk Chrome, `tests/database.php`, lint 11 file PHP serta JavaScript yang berubah, `npm.cmd run check:js` dan Tailwind build lulus. Verifikasi migration 001–004 lulus pada kedua skema, masing-masing 16 tabel InnoDB, 130 atribut, 24 FK dan 24 CHECK aktif. |
+| Audit pengembangan dan smoke | **PASS**. Audit transaksi dan persediaan membaca snapshot lokal dengan nol selisih. Query agregat baca-saja menemukan pasangan pelanggan/kendaraan simulasi yang diminta, satu transaksi servis, satu jadwal dan satu pengingat. Pengembangan memiliki nol catatan pengeluaran. Vhost memberi 302 untuk halaman tamu, 401 untuk POST formulir dengan Accept JSON, 200 untuk aset JS dan 404 untuk path privat. `localhost` port 80 memberi 403 pada path privat berprefiks proyek. |
+
+### Perintah reproduksi
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+npm.cmd run build
+npm.cmd run check:js
+node --check public/assets/js/expenses.js
+node --check tests/authentication.mjs
+node --check tests/expenses.mjs
+node --check tests/expense-browser.mjs
+node tests/authentication.mjs --expenses --browser
+node tests/authentication.mjs --browser
+$env:APP_ENV = 'test'
+& $tmsPhp tests/database.php
+& $tmsPhp database/migrate.php --verify
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+```
+
+Gunakan PHP 8.3 dengan `-l` untuk file PHP yang berubah. Smoke menggunakan `curl.exe --noproxy '*'` pada `/pengeluaran`, POST JSON tamu ke `/pengeluaran/formulir`, aset `/assets/js/expenses.js`, dan path privat `/app/Controllers/ExpenseController.php` melalui vhost dan prefiks proyek di `localhost`. Pengujian fisik, pembaca layar, browser selain Chrome, dan pengulangan seluruh suite Phase 11 belum dijalankan pada tahap ini. [Panduan review](../README.md#pengeluaran-operasional-phase-111) · [Batas idempotensi](DECISIONS.md#phase-111--expense-management)

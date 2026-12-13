@@ -38,7 +38,14 @@
 | 10.2 — Reminder Management UI | Halaman pengingat, akses riwayat dari detail Riwayat Servis, dan pemeriksaan teknis selesai. Siap ditinjau pengguna. |
 | 10.3 — Klik WhatsApp dan riwayat konfirmasi | Implementasi, uji integrasi, matriks Chrome, regresi terarah dan audit baca-saja lulus. Siap ditinjau pengguna. |
 | 10.4 — Integrasi, audit, dan pengujian | Selesai secara teknis. Integrasi, audit baca-saja, konkurensi, Chrome dan regresi menyeluruh lulus. |
-| 10 — Pengingat WhatsApp | Definition of Done teknis terpenuhi. Siap ditinjau pengguna sebelum Phase 11. |
+| 10 — Pengingat WhatsApp | Selesai, termasuk penyempurnaan template WhatsApp dan UI Pengingat Servis sampai checkpoint `5b3dd15`. |
+| 11.1 — Expense Management | Implementasi Pengeluaran Operasional dan kontrak baca periode tersedia. Siap ditinjau pengguna sebelum Phase 11.2. |
+
+## Phase 11.1 — Expense Management
+
+- Dari checkpoint `5b3dd15`, halaman Pengeluaran tersedia di menu Keuangan. Administrator aktif dapat menambah dan mengedit biaya, mencari, menyaring, dan berpindah halaman. Tiga KPI menunjukkan total sepanjang waktu, total bulan berjalan WIB, dan jumlah catatan.
+- Simpan nominal baru dalam rupiah bulat dengan half-up. Edit mempertahankan nominal historis yang sama hingga dua desimal, waktu pada tanggal yang sama, dan ID administrator pencatat awal. Kunci sesi dan versi rekaman menangani submit berulang dan perubahan bersamaan.
+- Query periode membaca total dan pengelompokan dari `pengeluaran` untuk integrasi berikutnya. Skema pengembangan diaudit baca-saja dan data simulasi tetap tersedia. Phase 11.2 belum dimulai. [Keputusan](DECISIONS.md#phase-111--expense-management) · [Bukti pengujian](TESTING.md#phase-111--expense-management) · [Review manual](../README.md#pengeluaran-operasional-phase-111)
 
 ## Penyelarasan ikon Aksi Pengingat Servis
 
