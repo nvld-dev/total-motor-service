@@ -6,12 +6,12 @@ use App\Helpers\View;
 if ($value !== 'actions'): ?>
     <span data-field="<?= View::e($value) ?>"></span>
 <?php else: ?>
-    <div class="reminder-actions">
-        <?php foreach (['whatsapp' => ['WhatsApp', 'message-circle'], 'detail' => ['Detail Pengingat', 'eye'],
-            'history' => ['Riwayat Pengingat', 'history']] as $mode => [$label, $icon]): ?>
-            <?php View::render('components/button', [
-                'label' => $label, 'icon' => $icon, 'variant' => 'icon', 'controls' => ['reminder-dialog' => $mode],
-            ]); ?>
-        <?php endforeach; ?>
-    </div>
+    <?php View::render('components/dropdown', [
+        'label' => 'Aksi pengingat', 'icon' => 'ellipsis-vertical', 'iconOnly' => true,
+        'items' => [
+            ['text' => 'Preview WhatsApp', 'icon' => 'message-circle', 'controls' => ['reminder-dialog' => 'whatsapp']],
+            ['text' => 'Lihat Detail', 'icon' => 'eye', 'controls' => ['reminder-dialog' => 'detail']],
+            ['text' => 'Riwayat Pengingat', 'icon' => 'history', 'controls' => ['reminder-dialog' => 'history']],
+        ],
+    ]); ?>
 <?php endif; ?>

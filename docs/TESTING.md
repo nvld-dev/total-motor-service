@@ -1545,6 +1545,12 @@ $env:APP_ENV = 'local'
 
 Click to Chat pada perangkat fisik, pembaca layar dan rangkaian regresi menyeluruh Phase 10.4 belum dijalankan. Browser diotomasi dengan emulasi viewport dan respons WhatsApp dummy. [Panduan review](../README.md#whatsapp-dan-konfirmasi-manual-phase-103) · [Register teknis](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
 
+## Dropdown aksi Pengingat Servis
+
+Baseline `c77c598`. `npm.cmd run build`, `npm.cmd run check:js`, `node --check tests/reminder-browser.mjs`, dan lint PHP pada komponen dropdown serta template sel lulus.
+
+`node tests/authentication.mjs --reminders --browser` menguji empat viewport standar di Light dan Dark Mode pada `total_motor_service_2_test`. Urutan menu, pembukaan ke atas dan ke bawah, posisi panel, dimensi gulir, klik di luar, Escape, navigasi keyboard, pengembalian fokus, serta ketiga tindakan dan penutupan menu terverifikasi. Seluruh navigasi WhatsApp dicegat.
+
 ## Penyempurnaan template Pengingat Servis
 
 Baseline `c38ec15`. Fixture hanya memakai `total_motor_service_2_test`. Browser mencegat semua navigasi WhatsApp.

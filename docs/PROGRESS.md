@@ -40,6 +40,10 @@
 | 10.4 — Integrasi, audit, dan pengujian | Selesai secara teknis. Integrasi, audit baca-saja, konkurensi, Chrome dan regresi menyeluruh lulus. |
 | 10 — Pengingat WhatsApp | Definition of Done teknis terpenuhi. Siap ditinjau pengguna sebelum Phase 11. |
 
+## Dropdown aksi Pengingat Servis
+
+- Dari checkpoint `c77c598`, tabel dan kartu memakai dropdown aksi bersama dengan ikon titik tiga vertikal. Menu mengurutkan Preview WhatsApp, Lihat Detail, lalu Riwayat Pengingat. Handler dan modal tetap memakai alur pengingat yang sudah ada. [Bukti pengujian](TESTING.md#dropdown-aksi-pengingat-servis)
+
 ## Penyempurnaan template Pengingat Servis
 
 - Dari checkpoint `c38ec15`, pesan WhatsApp menambahkan merek dan model kendaraan terkini di depan nomor polisi. Format berlaku pada ketiga kategori pengingat. Preview baru memakai template terbaru, sementara isi riwayat tetap berasal dari snapshot tersimpan. [Keputusan](DECISIONS.md#penyempurnaan-template-pengingat-servis) · [Pengujian](TESTING.md#penyempurnaan-template-pengingat-servis)

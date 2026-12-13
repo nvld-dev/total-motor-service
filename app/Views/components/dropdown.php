@@ -22,9 +22,9 @@ use App\Helpers\View;
                         <a class="dropdown-item" href="<?= View::e($item['href']) ?>">
                             <?php View::icon($item['icon'], 17); ?><?= View::e($item['text']) ?>
                         </a>
-                    <?php elseif (isset($item['dialog'], $item['controls'])): ?>
-                        <button type="button" class="dropdown-item"
-                            data-open-dialog="<?= View::e($item['dialog']) ?>" aria-haspopup="dialog"
+                    <?php elseif (isset($item['controls'])): ?>
+                        <button type="button" class="dropdown-item" aria-haspopup="dialog"
+                            <?php if (isset($item['dialog'])): ?>data-open-dialog="<?= View::e($item['dialog']) ?>"<?php endif; ?>
                             <?php foreach ($item['controls'] as $key => $value): ?>
                                 <?php if (preg_match('/\A[a-z][a-z0-9-]*\z/', $key)): ?>data-<?= $key ?>="<?= View::e($value) ?>"<?php endif; ?>
                             <?php endforeach; ?>>

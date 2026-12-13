@@ -9,6 +9,61 @@ const dimensions = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const order = ['old', ...Array.from({ length: 10 }, (_, index) => 'page' + (index + 1)), 'overdue', 'today', 'h1', 'h7'];
 const screenshotDirectory = new URL('../storage/ui-testing/reminders/', import.meta.url);
 
+async function chooseAction(row, name, keyboard = false) {
+    const dropdown = row.locator('[data-dropdown]');
+    const trigger = dropdown.locator('summary');
+    const item = dropdown.getByRole('button', { name, exact: true });
+    if (keyboard) {
+        await trigger.press('Enter');
+        await trigger.press('Home');
+        if (name === 'Lihat Detail') await trigger.page().keyboard.press('ArrowDown');
+        assert.equal(await item.evaluate((element) => element === document.activeElement), true);
+        await item.press('Enter');
+    } else {
+        await trigger.click();
+        await item.click();
+    }
+    await dropdown.locator('.dropdown-panel').waitFor({ state: 'hidden' });
+}
+
+async function verifyActionDropdown(page, rows) {
+    const viewport = page.viewportSize();
+    for (const [row, opensUp] of [[rows[0], false], [rows.at(-1), true]]) {
+        const trigger = row.locator('summary');
+        await trigger.evaluate((element, up) => {
+            const nav = document.querySelector('.bottom-navigation').getBoundingClientRect();
+            const bottom = nav.height ? nav.top : innerHeight;
+            const target = up ? bottom - 64 : 180;
+            window.scrollBy(0, element.getBoundingClientRect().top - target);
+        }, opensUp);
+        const measure = () => page.evaluate(() => [
+            document.scrollingElement.scrollHeight, document.scrollingElement.scrollWidth,
+            document.querySelector('.reminder-list .table-wrap').scrollWidth,
+        ]);
+        const before = await measure();
+        await trigger.click();
+        const panel = row.locator('.dropdown-panel:popover-open');
+        await panel.waitFor();
+        assert.deepEqual(await panel.getByRole('button').allTextContents().then((labels) => labels.map((label) => label.trim())),
+            ['Preview WhatsApp', 'Lihat Detail', 'Riwayat Pengingat']);
+        assert.deepEqual(await measure(), before);
+        const anchor = await trigger.boundingBox();
+        const bounds = await panel.boundingBox();
+        assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= viewport.width);
+        assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= viewport.height);
+        assert.equal(bounds.y + bounds.height <= anchor.y, opensUp);
+        assert.equal(await panel.evaluate((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        }), true);
+        if (opensUp) await page.keyboard.press('Escape');
+        else await page.locator('.topbar').click({ position: { x: 85, y: 50 } });
+        await panel.waitFor({ state: 'hidden' });
+        if (opensUp) assert.equal(await trigger.evaluate((element) => element === document.activeElement), true);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+}
+
 async function launchChrome() {
     const library = process.env.TMS_PLAYWRIGHT_PATH ? pathToFileURL(process.env.TMS_PLAYWRIGHT_PATH)
         : new URL('../storage/ui-testing/node_modules/playwright-core/index.mjs', import.meta.url);
@@ -56,10 +111,10 @@ export async function confirmLifecycleReminder({ base, cookie, id, recipient, me
             });
             await page.goto(base + route);
             const row = page.locator(`.data-table [data-schedule-id="${id}"]`);
-            const action = row.getByRole('button', { name: 'WhatsApp', exact: true });
+            const action = row.getByLabel('Aksi pengingat', { exact: true });
             await action.waitFor();
             assert.equal(outbound.length, 0);
-            await action.click();
+            await chooseAction(row, 'Preview WhatsApp');
             const preview = page.getByRole('dialog', { name: 'Preview WhatsApp' });
             const open = preview.getByRole('button', { name: 'Buka WhatsApp' });
             await open.waitFor();
@@ -149,7 +204,7 @@ export async function reminderBrowserTests({ base, client, login, php, root, tag
                 await withPage(width, height, theme, async (page, outbound) => {
                     await openFromNavigation(page, base, width);
                     assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
-                    await expectRows(page, data, order.slice(0, 10), width);
+                    const rows = await expectRows(page, data, order.slice(0, 10), width);
                     assert.deepEqual(await kpiValues(page), ['2', '1', '12']);
                     await verifyLayout(page, width);
                     if (width >= 1024) {
@@ -160,11 +215,11 @@ export async function reminderBrowserTests({ base, client, login, php, root, tag
                         }
                     }
                     await page.screenshot({ path: screenshotPath('daftar', width, theme) });
+                    await verifyActionDropdown(page, rows);
                     const filter = page.getByLabel('Klasifikasi', { exact: true });
                     await filter.selectOption('jatuh_tempo_hari_ini');
                     const [row] = await expectRows(page, data, ['today'], width);
-                    const detail = row.getByRole('button', { name: 'Detail Pengingat' });
-                    await detail.press('Enter');
+                    await chooseAction(row, 'Lihat Detail', true);
                     const modal = page.getByRole('dialog', { name: 'Detail Pengingat' });
                     await modal.getByText('Servis Terakhir Kendaraan', { exact: true }).waitFor();
                     assert.match(await modal.locator('[data-field="last"]').innerText(), /12:00 WIB/);
@@ -174,8 +229,8 @@ export async function reminderBrowserTests({ base, client, login, php, root, tag
                     await page.screenshot({ path: screenshotPath('detail', width, theme) });
                     await page.keyboard.press('Escape');
                     await modal.waitFor({ state: 'hidden' });
-                    await page.waitForFunction(() => document.activeElement?.dataset.reminderDialog === 'detail');
-                    await row.getByRole('button', { name: 'Riwayat Pengingat' }).click();
+                    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Aksi pengingat');
+                    await chooseAction(row, 'Riwayat Pengingat');
                     const history = page.getByRole('dialog', { name: 'Riwayat Pengingat' });
                     await history.getByText('Snapshot last-tie', { exact: true }).waitFor();
                     assert.equal(await history.locator('[data-field="admin"]').first().innerText(), 'Admin Dummy <TMS>');
@@ -287,8 +342,8 @@ function screenshotPath(name, width, theme) {
 
 async function whatsappLayout(page, outbound, row, width, height, theme) {
     assert.equal(page.context().pages().length, 1);
-    const action = row.getByRole('button', { name: 'WhatsApp', exact: true });
-    await action.press('Enter');
+    const action = row.getByLabel('Aksi pengingat', { exact: true });
+    await chooseAction(row, 'Preview WhatsApp', true);
     const modal = page.getByRole('dialog', { name: 'Preview WhatsApp' });
     const open = modal.getByRole('button', { name: 'Buka WhatsApp' });
     await open.waitFor();
@@ -345,7 +400,7 @@ async function whatsappInteractions(page, outbound, base, fixture, data) {
     const preview = page.getByRole('dialog', { name: 'Preview WhatsApp' });
     const open = preview.getByRole('button', { name: 'Buka WhatsApp' });
     await page.route('**' + api + '/preview', (request) => request.abort(), { times: 1 });
-    await row.getByRole('button', { name: 'WhatsApp', exact: true }).click();
+    await chooseAction(row, 'Preview WhatsApp');
     await preview.getByRole('alert').filter({ hasText: /Koneksi/ }).waitFor();
     await preview.getByRole('button', { name: 'Coba Lagi' }).click();
     await open.waitFor();
@@ -382,7 +437,7 @@ async function whatsappInteractions(page, outbound, base, fixture, data) {
     assert.equal(await page.locator('[data-page-current]').innerText(), '2');
     await row.locator('[data-field="confirmation"]').getByText(/WIB/).waitFor();
 
-    await staleRow.getByRole('button', { name: 'WhatsApp', exact: true }).click();
+    await chooseAction(staleRow, 'Preview WhatsApp');
     await open.waitFor();
     fixture('phone', { customer: stale.customer, phone: '6281300000008' });
     await open.click();
@@ -390,7 +445,7 @@ async function whatsappInteractions(page, outbound, base, fixture, data) {
     assert.equal(outbound.length, 1);
     assert.equal(page.context().pages().length, 1);
     await preview.getByRole('button', { name: 'Batal' }).click();
-    await staleRow.getByRole('button', { name: 'WhatsApp', exact: true }).click();
+    await chooseAction(staleRow, 'Preview WhatsApp');
     assert.equal(await preview.locator('[data-field="phone"]').innerText(), '6281300000008');
     const next = page.waitForEvent('popup');
     await open.click();
@@ -432,7 +487,7 @@ async function interactions(page, base, fixture, data) {
     assert.equal(await page.locator('[data-page-summary]').innerText(), '1–10 dari 12 jadwal');
     await filter.selectOption('akan_jatuh_tempo');
     const upcoming = await expectRows(page, data, ['h1', 'h7']);
-    await upcoming[1].getByRole('button', { name: 'Riwayat Pengingat' }).click();
+    await chooseAction(upcoming[1], 'Riwayat Pengingat');
     await page.getByText('Belum ada catatan pengingat.', { exact: true }).waitFor();
     await page.keyboard.press('Escape');
     await page.getByRole('link', { name: 'Reset Filter' }).click();
@@ -486,7 +541,7 @@ async function interactions(page, base, fixture, data) {
     let [row] = await expectRows(page, data, ['today']);
     fixture('phone', { customer: data.records.today.customer, phone: '0813-0000-0007' });
     await page.route('**' + api + '/rekaman?*', (intercepted) => intercepted.abort(), { times: 1 });
-    await row.getByRole('button', { name: 'Detail Pengingat' }).click();
+    await chooseAction(row, 'Lihat Detail');
     let modal = page.getByRole('dialog', { name: 'Detail Pengingat' });
     await modal.getByRole('alert').waitFor();
     await modal.getByRole('button', { name: 'Coba Lagi' }).click();
@@ -497,7 +552,7 @@ async function interactions(page, base, fixture, data) {
     await searchFor(data.records.today.plate, ['today']);
     [row] = await expectRows(page, data, ['today']);
     fixture('transfer', { vehicle: data.records.today.vehicle, owner: data.otherOwner });
-    await row.getByRole('button', { name: 'Detail Pengingat' }).click();
+    await chooseAction(row, 'Lihat Detail');
     modal = page.getByRole('dialog', { name: 'Detail Pengingat' });
     await modal.getByText('Jadwal ini sudah tidak memenuhi syarat untuk pengingat.', { exact: true }).waitFor();
     await modal.getByText(data.prefix + 'Pemilik Baru', { exact: true }).waitFor();

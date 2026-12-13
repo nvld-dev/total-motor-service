@@ -398,6 +398,10 @@ Pembuatan jadwal mengikuti PRD §5.6 pada Phase 09. Jadwal bersifat opsional dan
 - Pengguna menyetujui penolakan konteks usang setelah pengiriman manual. Konfirmasi memberi pesan konflik ketika konteks berubah atau kedaluwarsa. Pesan yang sudah dikirim berada di WhatsApp dan tetap ada. Aplikasi mencatat pernyataan administrator dan waktu konfirmasi server. Bukti penyampaian dan tanda baca pesan berada di luar jangkauan Click to Chat.
 - Pengguna menyetujui `pengingat.konfirmasi` pada `PersistentIdempotencyService` dengan FK `id_transaksi` berisi transaksi servis asal yang dirujuk jadwal. JSON hasil berisi ID riwayat, ID jadwal dan waktu konfirmasi. Penulisan mengunci administrator dan kunci, diikuti transaksi asal, pelanggan, kendaraan dan jadwal. Eligibility serta tanda tangan diperiksa ulang setelah kunci dikuasai. INSERT riwayat dan hasil idempotensi commit bersama. Replay identik membaca tanda terima awal, termasuk setelah perubahan master, dan konflik payload ditolak. Kunci yang belum diselesaikan dapat ditutup melalui tindakan pemulihan. Kunci preview yang ditinggalkan tetap mengikuti retensi tabel teknis. [Panduan review](../README.md#whatsapp-dan-konfirmasi-manual-phase-103) · [Register teknis](#keterbatasan-dan-verifikasi-perangkat)
 
+## Dropdown aksi Pengingat Servis
+
+- Tabel dan kartu menggunakan komponen dropdown bersama dengan Lucide Ellipsis Vertical. Preview WhatsApp memakai ikon Message Circle hijau, diikuti Lihat Detail dengan Eye dan Riwayat Pengingat dengan History. Menu mengandalkan penempatan popover bersama. Saat admin memilih tindakan, pembuka modal menutup menu dan menyimpan fokus untuk dikembalikan ke pemicu.
+
 ## Penyempurnaan template Pengingat Servis
 
 - Pengguna menyetujui penambahan merek dan model kendaraan terkini serta frasa “dengan nomor polisi” sebelum Phase 11. Template PRD §5.6 berlaku pada ketiga klasifikasi. Pembentukan pesan memakai konteks eligibility server, formatter nopol yang sama, dan tanggal target WIB dalam format `dd/mm/yyyy`.
