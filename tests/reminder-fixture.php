@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Helpers\Database;
 use App\Repositories\CustomerRepository;
+use App\Repositories\TransactionAuditRepository;
 use App\Repositories\VehicleRepository;
 use App\Services\CustomerService;
 use App\Services\ReminderService;
@@ -61,10 +62,14 @@ $input = json_decode($argv[4] ?? '{}', true, flags: JSON_THROW_ON_ERROR);
 $pauses = [
     'phone' => 'UPDATE pelanggan SET no_whatsapp', 'transfer' => 'UPDATE kendaraan SET id_pelanggan',
     'replace' => 'UPDATE jadwal_servis SET status', 'customer-state' => 'UPDATE pelanggan SET is_active',
-    'vehicle-state' => 'UPDATE kendaraan SET is_active',
+    'vehicle-state' => 'UPDATE kendaraan SET is_active', 'confirm' => 'INSERT INTO riwayat_pengingat',
 ];
 if (($input['pause'] ?? false) && isset($pauses[$argv[3]])) {
     $db->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ReminderWriteProbeStatement::class, [$pauses[$argv[3]], true]]);
+}
+if ($input['announce'] ?? false) {
+    echo "READY\n";
+    fflush(STDOUT);
 }
 $now = isset($input['now']) ? new DateTimeImmutable($input['now']) : null;
 $insert = static function (string $sql, array $parameters) use ($fixture, $db): int {
@@ -148,8 +153,9 @@ return match ($argv[3]) {
         [$prefix . $input['name'], $input['customer'], $prefix . '%'])->rowCount(),
     'phone' => (static function () use ($db, $fixture, $input, $prefix): int {
         $db->beginTransaction();
-        $affected = $fixture->query('UPDATE pelanggan SET no_whatsapp = ?, nama_pelanggan = ? WHERE id_pelanggan = ? AND nama_pelanggan LIKE ?',
-            [$input['phone'], $prefix . 'Nama Terkini', $input['customer'], $prefix . '%'])->rowCount();
+        $affected = $fixture->query('UPDATE pelanggan SET no_whatsapp = ?, nama_pelanggan = COALESCE(?, nama_pelanggan)
+            WHERE id_pelanggan = ? AND nama_pelanggan LIKE ?',
+            [$input['phone'], ($input['numberOnly'] ?? false) ? null : $prefix . 'Nama Terkini', $input['customer'], $prefix . '%'])->rowCount();
         $db->commit();
         return $affected;
     })(),
@@ -157,7 +163,7 @@ return match ($argv[3]) {
         $db->beginTransaction();
         $completed = new DateTimeImmutable($input['completed'], new DateTimeZone('Asia/Jakarta'));
         $schedules = new ServiceScheduleService($db);
-        $transaction = $makeService('replacement', $input['customer'], $input['vehicle'], $input['plate'], $input['completed']);
+        $transaction = $makeService('rep-' . dechex($input['id']), $input['customer'], $input['vehicle'], $input['plate'], $input['completed']);
         $vehicle = $schedules->lockForCompletion([
             'jenis' => 'servis', 'id_pelanggan' => $input['customer'], 'id_kendaraan' => $input['vehicle'],
         ]);
@@ -171,8 +177,10 @@ return match ($argv[3]) {
         $vehicles = new VehicleService($db, new VehicleRepository($db), new CustomerRepository($db));
         $vehicle = $vehicles->detail($input['vehicle']);
         $vehicles->transfer($input['vehicle'], ['id_pelanggan' => $input['owner'], 'version' => $vehicle['version']]);
-        $vehicle = $vehicles->detail($input['vehicle']);
-        $vehicles->changeStatus($input['vehicle'], ['active' => false, 'version' => $vehicle['version']]);
+        if (!($input['keepActive'] ?? false)) {
+            $vehicle = $vehicles->detail($input['vehicle']);
+            $vehicles->changeStatus($input['vehicle'], ['active' => false, 'version' => $vehicle['version']]);
+        }
         return $vehicles->detail($input['vehicle']);
     })(),
     'customer-state' => (static function () use ($db, $input): void {
@@ -186,6 +194,50 @@ return match ($argv[3]) {
         $vehicles->changeStatus($input['vehicle'], ['active' => $input['active'], 'version' => $current['version']]);
     })(),
     'wib' => $db->query('SELECT NOW()')->fetchColumn(),
+    'confirm' => (static function () use ($db, $input, $user): array {
+        $flow = new ReminderWhatsAppService($db, random_bytes(32));
+        $payload = ['id_jadwal' => $input['id']];
+        $preview = $flow->preview($user, $payload);
+        $opened = $flow->open($user, $payload + ['konteks' => $preview['konteks']]);
+        return $flow->confirm($user, $opened['kunci'], $payload + ['konteks' => $opened['konteks'], 'dikirim' => true]);
+    })(),
+    'audit-reminders' => array_filter((new TransactionAuditRepository($db))->discrepancies(),
+        static fn (string $name): bool => str_contains($name, 'reminder'), ARRAY_FILTER_USE_KEY),
+    'receipt' => (static function () use ($fixture, $input): array {
+        $receipt = $fixture->query('SELECT operation, id_user, id_transaksi, fingerprint, result FROM idempotency_keys
+            WHERE key_hash = ?', [hash('sha256', $input['key'], true)])->fetch();
+        return [
+            'operation' => $receipt['operation'], 'user' => $receipt['id_user'], 'transaction' => $receipt['id_transaksi'],
+            'fingerprintMatches' => hash_equals($receipt['fingerprint'], hash('sha256', json_encode(
+                [$input['id'], $input['context'], trim($input['note'])], JSON_THROW_ON_ERROR,
+            ), true)),
+            'result' => json_decode($receipt['result'], true, flags: JSON_THROW_ON_ERROR),
+        ];
+    })(),
+    'expired-context' => (static function () use ($db, $input, $user): array {
+        $flow = new ReminderWhatsAppService($db, random_bytes(32));
+        $id = $input['id'];
+        $preview = $flow->preview($user, ['id_jadwal' => $id]);
+        $opened = $flow->open($user, ['id_jadwal' => $id, 'konteks' => $preview['konteks']]);
+        // Sign the expired payload with the same fixture secret to exercise expiration independently of tampering.
+        $sign = new ReflectionMethod($flow, 'signature');
+        $statuses = [];
+        foreach (['preview', 'konfirmasi'] as $phase) {
+            $token = $sign->invoke($flow, $preview['pengingat'], $preview['pesan'], $user, time() - 1, $opened['kunci'], $phase);
+            try {
+                $payload = ['id_jadwal' => $id, 'konteks' => $token];
+                if ($phase === 'preview') {
+                    $flow->open($user, $payload);
+                } else {
+                    $flow->confirm($user, $opened['kunci'], $payload + ['dikirim' => true]);
+                }
+                throw new RuntimeException('Konteks kedaluwarsa seharusnya ditolak.');
+            } catch (TransactionProblem $error) {
+                $statuses[$phase] = $error->status;
+            }
+        }
+        return $statuses;
+    })(),
     'click-to-chat' => (static function () use ($input): array {
         try {
             return ['url' => WhatsAppClickToChat::url($input['phone'], str_repeat($input['message'], $input['repeats'] ?? 1))];
@@ -233,8 +285,6 @@ return match ($argv[3]) {
         return ['before' => $before, 'after' => $service->detail($input['id'])];
     })(),
     'cleanup' => (static function () use ($fixture, $user): void {
-        $fixture->query('DELETE r FROM riwayat_pengingat r JOIN jadwal_servis j USING (id_jadwal)
-            JOIN transaksi t USING (id_transaksi) WHERE t.id_user = ?', [$user]);
         $fixture->cleanup();
         $fixture->query('UPDATE users SET is_active = 1 WHERE id_user = ?', [$user]);
     })(),

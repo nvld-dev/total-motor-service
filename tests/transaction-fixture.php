@@ -93,6 +93,8 @@ final class TransactionFixture
         $this->query('UPDATE sparepart SET kode_sparepart = nama_sparepart WHERE nama_sparepart = ? AND kode_sparepart = ?',
             [$this->prefix . 'FILTER', $this->filterCode()]);
         $this->query('DELETE FROM idempotency_keys WHERE id_user IN (?, ?)', [$this->user, $this->other]);
+        $this->query('DELETE r FROM riwayat_pengingat r JOIN jadwal_servis j USING (id_jadwal)
+            JOIN transaksi t USING (id_transaksi) WHERE t.id_user IN (?, ?)', [$this->user, $this->other]);
         $this->query('DELETE j FROM jadwal_servis j JOIN transaksi t USING (id_transaksi) WHERE t.id_user IN (?, ?)', [$this->user, $this->other]);
         $this->query('DELETE p FROM pembayaran p JOIN transaksi t USING (id_transaksi) WHERE t.id_user IN (?, ?)', [$this->user, $this->other]);
         foreach (['IS NOT NULL', 'IS NULL'] as $condition) {

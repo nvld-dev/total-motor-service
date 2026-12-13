@@ -20,25 +20,31 @@ export async function reminderWhatsAppTests({ base, client, login, server, php, 
     }
 
     const workers = [];
-    async function pause(command, input) {
-        const child = spawn(php, args(command, { ...input, pause: true }), options);
+    function startWorker(command, input, signal) {
+        const child = spawn(php, args(command, input), options);
         let output = '';
         let errors = '';
-        let locked;
-        const ready = new Promise((resolve) => { locked = resolve; });
+        let signalReady;
+        const ready = new Promise((resolve) => { signalReady = resolve; });
         child.stdin.on('error', () => {});
         child.stdout.on('data', (chunk) => {
             output += chunk;
-            if (output.startsWith('LOCKED\n')) locked(true);
+            if (output.startsWith(signal + '\n')) signalReady(true);
         });
         child.stderr.on('data', (chunk) => { errors += chunk; });
         const done = new Promise((resolve) => child.once('close', (code) => resolve({ code, output, errors })));
         workers.push({ child, done });
+        return { child, ready, done };
+    }
+
+    async function pause(command, input) {
+        const { child, ready, done } = startWorker(command, { ...input, pause: true }, 'LOCKED');
         assert.equal(await Promise.race([ready, done, delay(6000, 'timeout', { ref: false })]), true);
         return async () => {
             child.stdin.end('continue\n');
             const result = await done;
             assert.equal(result.code, 0, result.errors + result.output);
+            return JSON.parse(result.output.slice('LOCKED\n'.length) || 'null');
         };
     }
 
@@ -101,8 +107,26 @@ export async function reminderWhatsAppTests({ base, client, login, server, php, 
         const id = r.h7.id;
         const name = 'Éka & 雪 <b>Fixture</b>';
         fixture('name', { customer: r.h7.customer, name });
+        const issuedAfter = Date.parse(fixture('wib').replace(' ', 'T') + '+07:00') / 1000;
         const prepared = await preview(id);
+        const expiry = Number(prepared.konteks.split('.')[0]);
+        const issuedBefore = Date.parse(fixture('wib').replace(' ', 'T') + '+07:00') / 1000;
+        assert.ok(expiry >= issuedAfter + 1800 && expiry <= issuedBefore + 1800);
         assert.equal(prepared.pengingat.nama_pemilik_sekarang, prefix + name);
+        assert.deepEqual(fixture('expired-context', { id }), { preview: 409, konfirmasi: 409 });
+        const other = client(base);
+        assert.equal((await login(other, { username: `auth-${tag}-revoke`, password })).status, 303);
+        const otherCsrf = (await other.request('/dashboard')).body.match(/name="csrf-token" content="([a-f0-9]{64})"/)[1];
+        const relogin = client(base);
+        assert.equal((await login(relogin)).status, 303);
+        const reloginCsrf = (await relogin.request('/dashboard')).body.match(/name="csrf-token" content="([a-f0-9]{64})"/)[1];
+        const openPayload = { id_jadwal: id, konteks: prepared.konteks };
+        await expect(post('buka-whatsapp', { id_jadwal: id }), 422);
+        await expect(post('buka-whatsapp', openPayload, null, guest), 401);
+        await expect(post('buka-whatsapp', openPayload, null, other, otherCsrf), 409);
+        await expect(post('buka-whatsapp', openPayload, null, relogin, reloginCsrf), 409);
+        await expect(post('buka-whatsapp', { ...openPayload, no_whatsapp: '6281300000008' }), 422);
+        await expect(post('buka-whatsapp', { ...openPayload, pesan: 'Isi berbeda' }), 422);
         assert.deepEqual(await history(id), []);
         const opened = await open(id, prepared);
         assert.deepEqual(await open(id, prepared), opened);
@@ -112,7 +136,7 @@ export async function reminderWhatsAppTests({ base, client, login, server, php, 
         const note = '<img src=x onerror=alert(1)> — &'
             + '\nBaris kedua';
         const input = payload(id, opened, note);
-        for (const invalid of [{ no_whatsapp: '6281300000008' }, { id_user: 918 }, { pesan: 'Palsu' },
+        for (const invalid of [{ no_whatsapp: '6281300000008' }, { id_user: 918 }, { pesan: 'Palsu' }, { tanggal_kirim: '2000-01-01' },
             { dikirim: false }, { keterangan: 'é'.repeat(501) }, { keterangan: 'x\u0001y' }]) {
             await expect(post('konfirmasi', { ...input, ...invalid }, opened.kunci), 422);
         }
@@ -121,6 +145,11 @@ export async function reminderWhatsAppTests({ base, client, login, server, php, 
             await expect(post('konfirmasi', { ...input, konteks: context }, opened.kunci), 409);
         }
         await confirm(r.h1.id, opened, 409, note);
+        const unrelatedKey = await expect(agent.request('/api/transaksi/kunci', {
+            method: 'POST', headers: { ...json, 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+            body: JSON.stringify({ operasi: 'transaksi.buat' }),
+        }), 201);
+        assert.equal((await expect(post('konfirmasi', input, unrelatedKey.kunci), 409)).errors.kunci, 'tidak_berlaku');
         assert.deepEqual(await history(id), []);
 
         const beforeWrite = checksum();
@@ -133,6 +162,10 @@ export async function reminderWhatsAppTests({ base, client, login, server, php, 
         assert.equal((await history(id)).length, 1);
         assert.deepEqual([saved.no_whatsapp, saved.pesan, saved.keterangan, saved.id_user], ['6281200000001', prepared.pesan, note, user]);
         assert.ok(saved.tanggal_kirim >= beforeTime && saved.tanggal_kirim <= fixture('wib'));
+        assert.deepEqual(fixture('receipt', { id, key: opened.kunci, context: opened.konteks, note }), {
+            operation: 'pengingat.konfirmasi', user, transaction: r.h7.transaction, fingerprintMatches: true,
+            result: { id_pengingat: saved.id_pengingat, id_jadwal: id, tanggal_kirim: saved.tanggal_kirim },
+        });
         const afterWrite = checksum();
         for (const key of Object.keys(beforeWrite).filter((table) => !['riwayat_pengingat', 'idempotency_keys'].includes(table))) {
             assert.equal(beforeWrite[key], afterWrite[key], key);
@@ -144,19 +177,17 @@ export async function reminderWhatsAppTests({ base, client, login, server, php, 
         assert.notEqual(second.kunci, opened.kunci);
         // The first response is discarded. Recovery from another session sees the committed result.
         assert.equal((await post('konfirmasi', payload(id, second), second.kunci)).status, 200);
-        const relogin = client(base);
-        assert.equal((await login(relogin)).status, 303);
-        const reloginCsrf = (await relogin.request('/dashboard')).body.match(/name="csrf-token" content="([a-f0-9]{64})"/)[1];
         const receipt = await expect(post('pemulihan', {}, second.kunci, relogin, reloginCsrf));
         assert.equal(receipt.status, 'tersimpan');
         assert.equal((await history(id)).length, 2);
         assert.equal((await history(id))[0].keterangan, null);
+        assert.deepEqual((await expect(post('konfirmasi', payload(id, second), second.kunci, relogin, reloginCsrf))).hasil, receipt.hasil);
+        const repeatAudit = fixture('audit-reminders');
+        assert.equal(repeatAudit.duplicate_idempotency_reminder_results, 0);
+        assert.equal(repeatAudit.idempotency_reminder_receipt_mismatches, 0);
         fixture('phone', { customer: r.h7.customer, phone: '6281300000008' });
         assert.equal((await confirm(id, opened, 200, note)).hasil.id_pengingat, saved.id_pengingat);
         assert.deepEqual((await history(id))[1], saved);
-        const other = client(base);
-        assert.equal((await login(other, { username: `auth-${tag}-revoke`, password })).status, 303);
-        const otherCsrf = (await other.request('/dashboard')).body.match(/name="csrf-token" content="([a-f0-9]{64})"/)[1];
         await expect(post('konfirmasi', input, opened.kunci, other, otherCsrf), 409);
         await expect(post('pemulihan', {}, opened.kunci, other, otherCsrf), 404);
         console.log('[PASS] Preview, konfirmasi eksplisit, snapshot, WIB, tanpa perubahan bisnis, replay, konflik dan pemulihan lintas sesi');
@@ -170,13 +201,18 @@ export async function reminderWhatsAppTests({ base, client, login, server, php, 
         assert.deepEqual(await history(r.h1.id), []);
 
         const cases = [
-            ['phone', r.page1, { customer: r.page1.customer, phone: '6281300000008' }],
-            ['transfer', r.page2, { vehicle: r.page2.vehicle, owner: otherOwner }],
+            ['phone', r.page1, { customer: r.page1.customer, phone: '6281300000008', numberOnly: true }],
+            ['transfer', r.page2, { vehicle: r.page2.vehicle, owner: otherOwner, keepActive: true }],
             ['replace', r.page3, { ...r.page3, completed: r.page3.completed }],
             ['customer-state', r.page4, { customer: r.page4.customer, active: false }],
             ['vehicle-state', r.page5, { vehicle: r.page5.vehicle, active: false }],
         ];
         for (const [command, record, mutation] of cases) {
+            const sent = await prepare(record.id);
+            const initial = await confirm(record.id, sent);
+            const originalHistory = await history(record.id);
+            assert.equal(originalHistory.length, 1);
+            const unopened = await preview(record.id);
             const candidate = await prepare(record.id);
             const release = await pause(command, mutation);
             const confirmation = post('konfirmasi', payload(record.id, candidate), candidate.kunci, parallel);
@@ -187,13 +223,35 @@ export async function reminderWhatsAppTests({ base, client, login, server, php, 
             }
             const result = await expect(confirmation, 409);
             assert.match(result.message, /Pesan yang sudah dikirim tetap ada di WhatsApp/);
-            assert.deepEqual(await history(record.id), []);
+            await open(record.id, unopened, 409);
+            const replay = await confirm(record.id, sent);
+            assert.equal(replay.diulang, true);
+            assert.deepEqual(replay.hasil, initial.hasil);
+            assert.deepEqual(await history(record.id), originalHistory);
             assert.equal((await expect(post('pemulihan', {}, candidate.kunci))).status, 'belum_tercatat');
+        }
+        for (const [command, record, mutation] of [
+            ['transfer', r.page7, { vehicle: r.page7.vehicle, owner: otherOwner, keepActive: true }],
+            ['replace', r.page8, r.page8],
+        ]) {
+            const release = await pause('confirm', { id: record.id });
+            const { ready, done } = startWorker(command, { ...mutation, announce: true }, 'READY');
+            let confirmed;
+            try {
+                assert.equal(await Promise.race([ready, done, delay(6000, 'timeout', { ref: false })]), true);
+                assert.equal(await Promise.race([done, delay(225, 'waiting')]), 'waiting');
+            } finally {
+                confirmed = await release();
+            }
+            const changed = await done;
+            assert.equal(changed.code, 0, changed.errors + changed.output);
+            await preview(record.id, 409);
+            assert.deepEqual((await history(record.id)).map(({ id_pengingat }) => id_pengingat), [confirmed.hasil.id_pengingat]);
         }
         const rollback = fixture('rollback-confirmation', { id: r.page6.id });
         assert.deepEqual(rollback.rollback, [[0, 'belum_tercatat'], [0, 'belum_tercatat']]);
         assert.equal((await history(r.page6.id))[0].id_pengingat, rollback.result.hasil.id_pengingat);
-        console.log('[PASS] Locking lintas koneksi untuk nomor, transfer, supersesi, status pelanggan/kendaraan dan rollback kedua penulisan');
+        console.log('[PASS] Konteks usang, locking, replay hasil awal, rollback, serta konfirmasi yang commit lebih dulu dari transfer dan supersesi');
 
         fixture('revoke-admin');
         for (const path of paths) await expect(post(path, {}), 401);

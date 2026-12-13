@@ -333,9 +333,9 @@ try {
     fixturesCreated = true;
     pass('Seeder Phase 02 membuat tiga akun dummy dan menyimpan hash pada database uji');
     const base = await server();
-    if (process.argv.includes('--phase09')) {
+    if (process.argv.includes('--phase09') || process.argv.includes('--phase10')) {
         const { phase09Tests } = await import('./phase09.mjs');
-        await phase09Tests({ base, client, login, php, root, tag });
+        await phase09Tests({ base, client, login, php, root, tag, reminderLifecycle: process.argv.includes('--phase10') });
     } else if (process.argv.includes('--reminders')) {
         const { reminderTests } = await import('./reminders.mjs');
         await reminderTests({ base, client, login, php, root, tag });

@@ -1544,3 +1544,67 @@ $env:APP_ENV = 'local'
 ```
 
 Click to Chat pada perangkat fisik, pembaca layar dan rangkaian regresi menyeluruh Phase 10.4 belum dijalankan. Browser diotomasi dengan emulasi viewport dan respons WhatsApp dummy. [Panduan review](../README.md#whatsapp-dan-konfirmasi-manual-phase-103) · [Register teknis](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
+
+## Phase 10.4 — Integrasi, audit, dan pengujian
+
+Pengujian 13 Desember 2026 WIB dimulai dari `a90defd` dengan working tree bersih. Lingkungan memakai PHP 8.3.37 NTS, MySQL 8.0.30, Node.js 24.18.0, npm 12.0.2, Tailwind 4.3.2, dan Chrome 158.0.8127.108. Mutasi, simulasi waktu, dan probe data hanya memakai fixture dummy pada skema uji. Kueri metadata dan audit skema pengembangan memakai transaksi baca-saja.
+
+### Integrasi dan integritas data
+
+| Skenario | Hasil aktual |
+|---|---|
+| A — Siklus servis | **PASS**. Master dan penerimaan dibuat melalui HTTP. Servis memakai tiga unit dari dua batch, HPP Rp160.000, DP Rp80.000, dan pelunasan Rp210.000. Penyelesaian menghasilkan jadwal Aktif. Pada Chrome, preview memuat penerima, nopol terformat, tanggal dan template yang sesuai. Setelah navigasi `wa.me` terintersep, konfirmasi simulasi menghasilkan satu riwayat dan memperbarui **Konfirmasi Terakhir**. Checksum seluruh tabel selain riwayat dan idempotensi identik, termasuk jadwal, transaksi, stok, alokasi, HPP dan pembayaran. |
+| B — Eligibility dan klasifikasi | **PASS**. H-8 ditolak satu milidetik sebelum tengah malam WIB. Tepat tengah malam sampai H-1 menghasilkan Akan Jatuh Tempo, hari H menghasilkan Jatuh Tempo Hari Ini, dan target terlewati menghasilkan Lewat Jatuh Tempo. Jadwal Digantikan, Nonaktif, Selesai, master nonaktif, pemilik berbeda, dan nomor invalid dikecualikan. Checksum menunjukkan klasifikasi dihitung saat baca. |
+| C — Konfirmasi manual | **PASS**. Preview, tab WhatsApp, pembatalan, dan kembali dari tab tanpa pernyataan mempertahankan jumlah riwayat. API menolak pernyataan yang belum disetujui. Konfirmasi menyimpan snapshot nomor dan pesan, ID administrator sesi, waktu dalam rentang dua pembacaan server WIB dan keterangan kosong atau valid. UI mencatat konfirmasi administrator. |
+| D — Pengiriman ulang | **PASS**. Jadwal tetap eligible setelah konfirmasi. Preview baru dapat segera dipakai dan menghasilkan ID riwayat baru. Preview yang sudah selesai menolak pembukaan ulang. Replay identik mempertahankan ID lama dengan satu entri untuk setiap operasi. Audit menerima dua pengiriman yang berbeda pada jadwal yang sama. |
+| E — Histori setelah perubahan | **PASS**. Snapshot nomor, pesan, waktu dan keterangan identik setelah nama pelanggan, WhatsApp dan nopol berubah, jadwal diganti, pelanggan dan kendaraan dinonaktifkan, dan kendaraan ditransfer. Nama admin mengikuti akun terkini. Detail Riwayat Servis menautkan riwayat jadwal asal. |
+| Audit dengan data fixture | **PASS**. Audit menerima jadwal historis yang sah dan mendeteksi nomor invalid, pesan kosong, keterangan 501 karakter, waktu sebelum servis atau di masa depan, referensi jadwal dan admin yatim, hasil idempotensi ganda, dan enam bentuk tanda terima yang rusak. Probe memakai rollback dan mengembalikan checksum awal. Regresi Phase 09 menguji klaim sumber, clamp Februari kabisat, satu jadwal aktif, kepemilikan, dan FK. Regresi transaksi, persediaan, pembayaran dan refund menguji rekonsiliasi ledger. |
+| Batas Unicode | **PASS**. Probe Chrome dengan atribut lama `maxlength="500"` memasukkan 250 emoji dari 500. Browser dengan perbaikan menolak 501 karakter dan menyimpan tepat 500 emoji secara utuh. API menolak keterangan di atas batas, dan riwayat menerima keterangan opsional kosong. |
+
+### Konkurensi, keamanan, dan regresi
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Preview dan konteks usang | **PASS**. Masa berlaku 1.800 detik diverifikasi terhadap jam server. Token kedaluwarsa yang ditandatangani dengan rahasia fixture ditolak saat membuka WhatsApp dan saat konfirmasi. Pembukaan tanpa token, dari sesi lain, dari administrator lain, atau dengan jadwal, nomor, dan pesan yang diubah ditolak. Lima perubahan konteks diuji sebelum pembukaan, sebelum konfirmasi, dan setelah konfirmasi sebelum replay. Konflik menjaga jumlah riwayat serta menjelaskan bahwa pesan yang sudah dikirim tetap ada di WhatsApp. |
+| Idempotensi dan kunci | **PASS**. Dua proses HTTP mendapat satu hasil tersimpan. Kunci terikat administrator dan `pengingat.konfirmasi`. Fingerprint SHA-256 cocok dengan JSON payload ternormalisasi. FK memakai transaksi servis asal dan JSON menunjuk ID riwayat yang tersimpan. Perubahan isi dengan kunci sama ditolak. Respons yang hilang dipulihkan dan replay identik lintas sesi mengembalikan hasil awal. Kegagalan pada INSERT riwayat dan UPDATE hasil me-rollback kedua penulisan. |
+| Konkurensi perubahan master | **PASS**. Konfirmasi menunggu commit perubahan nomor, transfer, supersesi, penonaktifan pelanggan dan penonaktifan kendaraan, lalu menolak konteks usang. Replay konfirmasi yang sudah commit mempertahankan hasil awal pada kelima kasus. Saat konfirmasi memegang kunci lebih dahulu, transfer dan supersesi menunggu lalu commit dengan histori utuh. Review urutan kunci menunjukkan konfirmasi mengikuti transaksi asal, pelanggan, kendaraan, lalu jadwal. Scheduling dan transfer mengunci baris jadwal saat transisi. |
+| Keamanan aplikasi | **PASS**. Autentikasi, admin aktif, pencabutan akses, CSRF, metode, input invalid, batas panjang dan `no-store` teruji. Review kode memeriksa PDO prepared statements serta log galat yang berisi metadata. Pesan dan keterangan dengan markup dirender sebagai teks di Chrome. URL internal tindakan memakai badan JSON. `wa.me` adalah origin tetap, nomor memakai digit yang tervalidasi, dan parser mengembalikan pesan Unicode multiline utuh. Tab eksternal baru dibuka setelah tindakan administrator. Semua akses WhatsApp dalam uji browser memakai respons dummy. |
+| Browser Pengingat Servis | **PASS**. 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 pada Light dan Dark. Tiga KPI global, susunan desktop satu baris, tinggi sekitar 89 px, margin nilai 13 px, Poppins, Lucide, nopol, filter 40 px dengan font 12 px, dan navigasi responsif terverifikasi. Live search, filter, pagination, dialog detail/riwayat/preview, pembatalan, fokus keyboard, error, pemulihan, konteks usang, dan penyegaran setelah konfirmasi lulus. |
+| Regresi lintas modul | **PASS**. Seluruh 21 suite existing melalui `tests/authentication.mjs`, skenario baru `--phase10`, dan pemeriksaan fokus standalone keluar 0. Cakupan meliputi autentikasi/CSRF, empat master, persediaan dan FIFO, harga, Transaction Engine dan kedua POS, Payment Engine/UI, pembatalan dan refund/UI, idempotensi, nota 58 mm, Riwayat Servis, penjadwalan, KPI, Reminder Engine, Reminder Management UI dan WhatsApp. |
+| Database dan fondasi | **PASS**. Migration 001–004 cocok pada kedua skema dengan 16 tabel InnoDB, 130 atribut, 24 FK dan 24 CHECK aktif. `tests/migrations.php` lulus untuk instalasi baru, upgrade, dan drift. `tests/database.php` lulus untuk constraint, FK, histori, pembayaran, FIFO, locking dan rollback. Audit akhir transaksi dan persediaan keluar 0 pada kedua skema. Pengembangan dan skema uji setelah pembersihan memiliki nol transaksi, jadwal, riwayat pengingat, kunci idempotensi dan SKU. Verifikasi dengan data bisnis dilakukan pada fixture. Audit nopol lokal melaporkan nol konflik dan nol format invalid. |
+| Build, lint dan smoke | **PASS**. Environment 9/9, lint 198 file PHP dan 62 file JavaScript, `npm.cmd run check:js`, dan Tailwind build keluar 0. Laragon memberi 302 untuk root dan halaman pengingat tamu, 200 untuk login, CSS dan JS, 401 untuk keempat rute WhatsApp JSON tamu, serta 404 untuk berkas privat via vhost dan 403 via `localhost` port 80 dan 443. |
+
+Log runner, status keluar dan audit agregat tersimpan di `storage/ui-testing/phase10-4/`. Bukti browser fixture ada di `storage/ui-testing/reminders/`. Printer thermal, barcode scanner dan perangkat mobile fisik, pembaca layar, browser selain Chrome, dan Click to Chat nyata masih perlu diverifikasi. [Register teknis](DECISIONS.md#phase-104--integrasi-audit-dan-pengujian)
+
+### Perintah reproduksi
+
+Jalankan suite penulisan secara bergantian agar checksum sebelum dan sesudah pengujian dapat dibandingkan.
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+npm.cmd run build
+npm.cmd run check:js
+node tests/authentication.mjs --browser
+foreach ($tmsSuite in @('customers', 'vehicles', 'spareparts', 'service-items', 'inventory', 'inventory-integration', 'prices',
+    'transactions', 'service-pos', 'retail-pos', 'payments', 'payment-ui', 'cancellations', 'cancellation-ui',
+    'receipts', 'service-history', 'service-scheduling', 'kpi', 'phase09', 'phase10', 'reminders')) {
+    node tests/authentication.mjs "--$tmsSuite" --browser
+}
+node tests/field-focus-browser.mjs --standalone
+& $tmsPhp tests/environment.php
+rg --files -g '*.php' -g '!storage/**' -g '!node_modules/**' | ForEach-Object { & $tmsPhp -l $_ }
+rg --files tests public/assets/js frontend -g '*.mjs' -g '*.js' -g '!**/vendor/**' | ForEach-Object { node --check $_ }
+$env:APP_ENV = 'test'
+& $tmsPhp tests/migrations.php
+& $tmsPhp tests/database.php
+foreach ($tmsEnv in @('test', 'local')) {
+    $env:APP_ENV = $tmsEnv
+    & $tmsPhp database/migrate.php --verify
+    & $tmsPhp database/audit-transactions.php
+    & $tmsPhp database/audit-inventory.php
+}
+$env:APP_ENV = 'local'
+& $tmsPhp database/audit-license-plates.php --dry-run
+```
+
+Periksa `information_schema` untuk hitungan tabel InnoDB, atribut, FK dan CHECK aktif. Smoke HTTP menggunakan `curl.exe --noproxy '*'` pada vhost aplikasi dan listener `localhost`, termasuk POST dengan header `Accept: application/json` pada keempat endpoint WhatsApp. URL dan profil server mengikuti README. [Smoke Laragon](../README.md#documentroot-dan-perlindungan-localhost)

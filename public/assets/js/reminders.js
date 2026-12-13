@@ -280,6 +280,10 @@ function renderConfirmation(recovered = false) {
         fragment.querySelector('[data-whatsapp-instruction]').textContent =
             'Lanjutkan hanya jika pesan telah dikirim. Gunakan keterangan yang sama dengan percobaan sebelumnya.';
     }
+    const note = fragment.querySelector('[name="keterangan"]');
+    note.addEventListener('input', () => {
+        note.setCustomValidity([...note.value].length > 500 ? 'Keterangan maksimal 500 karakter.' : '');
+    });
     dialogContent.replaceChildren(fragment);
     dialogContent.closest('.dialog-body').scrollTop = 0;
     dialogContent.querySelector('[name="dikirim"]').focus();

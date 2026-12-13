@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Services\CustomerService;
 use PDO;
 
 final class TransactionAuditRepository
@@ -19,6 +20,7 @@ final class TransactionAuditRepository
             (SELECT COUNT(*) FROM transaksi_detail) AS transaction_details,
             (SELECT COUNT(*) FROM pembayaran) AS payment_rows,
             (SELECT COUNT(*) FROM jadwal_servis) AS schedule_rows,
+            (SELECT COUNT(*) FROM riwayat_pengingat) AS reminder_rows,
             (SELECT COUNT(*) FROM idempotency_keys) AS idempotency_rows
             FROM transaksi")->fetch();
     }
@@ -154,7 +156,56 @@ final class TransactionAuditRepository
                         AND (i.result->>'$.jadwal.status' <=> 'aktif')
                     ))
             ) AS idempotency_schedule_receipt_mismatches
-            SQL)->fetch() + $this->orphans();
+            SQL)->fetch() + $this->orphans() + $this->reminderDiscrepancies();
+    }
+
+    private function reminderDiscrepancies(): array
+    {
+        $checks = $this->pdo->query(<<<'SQL'
+            WITH receipts AS (
+                SELECT i.result, i.id_transaksi, i.id_user, i.created_at,
+                    CASE WHEN JSON_TYPE(JSON_EXTRACT(i.result, '$.id_pengingat')) = 'INTEGER'
+                    THEN JSON_VALUE(i.result, '$.id_pengingat' RETURNING SIGNED NULL ON ERROR)
+                    END AS history_id
+                FROM idempotency_keys i
+                WHERE i.operation = 'pengingat.konfirmasi' AND i.fingerprint IS NOT NULL
+            )
+            SELECT (
+                SELECT COUNT(*) FROM riwayat_pengingat r LEFT JOIN jadwal_servis j USING (id_jadwal)
+                LEFT JOIN users u ON u.id_user = r.id_user
+                WHERE j.id_jadwal IS NULL OR u.id_user IS NULL
+            ) AS reminder_orphan_references, (
+                SELECT COUNT(*) FROM riwayat_pengingat WHERE NOT REGEXP_LIKE(pesan, '[^[:space:]]')
+            ) AS invalid_reminder_messages, (
+                SELECT COUNT(*) FROM riwayat_pengingat WHERE CHAR_LENGTH(keterangan) > 500
+            ) AS invalid_reminder_notes, (
+                SELECT COUNT(*) FROM riwayat_pengingat r JOIN jadwal_servis j USING (id_jadwal)
+                JOIN transaksi t USING (id_transaksi)
+                WHERE r.tanggal_kirim < t.tanggal_selesai OR r.tanggal_kirim > NOW()
+            ) AS invalid_reminder_confirmation_times, (
+                SELECT COUNT(*) FROM receipts i LEFT JOIN riwayat_pengingat r ON r.id_pengingat = i.history_id
+                LEFT JOIN jadwal_servis j ON j.id_jadwal = r.id_jadwal
+                WHERE r.id_pengingat IS NULL OR JSON_LENGTH(i.result) <> 3
+                    OR NOT (i.id_transaksi <=> j.id_transaksi)
+                    OR i.id_user <> r.id_user
+                    OR NOT (JSON_EXTRACT(i.result, '$.id_jadwal') <=> CAST(r.id_jadwal AS JSON))
+                    OR NOT (JSON_EXTRACT(i.result, '$.tanggal_kirim') <=> CAST(JSON_QUOTE(CAST(r.tanggal_kirim AS CHAR)) AS JSON))
+                    OR r.tanggal_kirim < i.created_at
+            ) AS idempotency_reminder_receipt_mismatches, (
+                SELECT COUNT(*) FROM (
+                    SELECT i.history_id FROM receipts i JOIN riwayat_pengingat r ON r.id_pengingat = i.history_id
+                    GROUP BY i.history_id HAVING COUNT(*) > 1
+                ) duplicates
+            ) AS duplicate_idempotency_reminder_results
+            SQL)->fetch();
+
+        // Historical numbers may have a display format. Validate each stored value independently.
+        $phones = $this->pdo->query('SELECT no_whatsapp FROM riwayat_pengingat');
+        $invalid = 0;
+        while (($phone = $phones->fetchColumn()) !== false) {
+            $invalid += (int) (CustomerService::normalizeWhatsApp($phone) === null);
+        }
+        return $checks + ['invalid_reminder_recipients' => $invalid];
     }
 
     private function orphans(): array

@@ -143,7 +143,7 @@ View::render('components/page-header', [
         <p data-whatsapp-instruction>Kirim pesan secara manual di WhatsApp, lalu kembali ke sini untuk mencatat konfirmasi.</p>
         <div class="field">
             <label for="reminder-confirmation-note">Keterangan (opsional)</label>
-            <textarea id="reminder-confirmation-note" name="keterangan" rows="2" maxlength="500"></textarea>
+            <textarea id="reminder-confirmation-note" name="keterangan" rows="2"></textarea>
         </div>
         <label class="choice">
             <input type="checkbox" name="dikirim" required>

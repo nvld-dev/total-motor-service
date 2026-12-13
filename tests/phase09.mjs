@@ -8,7 +8,7 @@ const history = '/riwayat-servis';
 const historyUrl = (id) => `${history}/detail?id_transaksi=${id}`;
 const transactionUrl = (id) => `/transaksi/detail?id_transaksi=${id}`;
 
-export async function phase09Tests({ base, client, login, php, root, tag }) {
+export async function phase09Tests({ base, client, login, php, root, tag, reminderLifecycle = false }) {
     function fixture(args, input) {
         const [operation, ...parameters] = args;
         const result = spawnSync(php, ['tests/transaction-fixture.php', operation, tag, ...parameters.map(String)], {
@@ -155,6 +155,79 @@ export async function phase09Tests({ base, client, login, php, root, tag }) {
         assert.match(await search(paid.header.no_nota), />Lunas<\/span>/);
         assert.match(await html(historyUrl(first)), /Sisa tagihan<\/dt><dd>Rp0<\/dd>/);
         console.log('[PASS] A: DP Rp80.000, tiga unit FIFO/HPP Rp160.000, sisa Rp210.000, jadwal Aktif dan pelunasan tanpa perubahan snapshot.');
+
+        if (reminderLifecycle) {
+            const target = probe('reminder-clock', first);
+            const schedule = (await read(first)).jadwal;
+            const id = schedule.id_jadwal;
+            assert.equal(schedule.status, 'aktif');
+            assert.equal(schedule.tanggal_servis_berikutnya, target);
+            const reminder = '/api/pengingat-servis';
+            const reminderHistory = async () => (await request(`${reminder}/riwayat?id_jadwal=${id}`, 200)).rows;
+            const start = Date.parse(`${target}T00:00:00+07:00`);
+            const day = 86400000;
+            const eligibility = (millis) => fixture(['reminder', 'eligible', JSON.stringify({ id, now: new Date(millis).toISOString() })]);
+            const beforeReads = checksum();
+            assert.equal(eligibility(start - 7 * day - 1), null);
+            for (let daysUntilDue = 7; daysUntilDue >= -1; daysUntilDue -= 1) {
+                const candidate = eligibility(start - daysUntilDue * day);
+                const category = daysUntilDue > 0 ? 'akan_jatuh_tempo' : daysUntilDue === 0 ? 'jatuh_tempo_hari_ini' : 'lewat_jatuh_tempo';
+                assert.deepEqual([candidate.id_jadwal, candidate.selisih_hari, candidate.klasifikasi, candidate.status],
+                    [id, daysUntilDue, category, 'aktif']);
+            }
+            assert.deepEqual(checksum(), beforeReads);
+            assert.deepEqual(await reminderHistory(), []);
+            const recipient = '6281234567840';
+            const message = `Halo ${historicalName}, kami dari Total Motor Service 2 mengingatkan jadwal servis kendaraan ${formattedPlate} pada ${target.split('-').reverse().join('/')}. Terima kasih.`;
+            const note = '🚗'.repeat(500);
+            const { confirmLifecycleReminder } = await import('./reminder-browser.mjs');
+            const time = () => fixture(['reminder', 'wib']);
+            const before = time();
+            assert.match(await confirmLifecycleReminder({ base, cookie: agent.cookie(), id, recipient, message, note }), /WIB/);
+            const after = checksum();
+            for (const table of Object.keys(beforeReads).filter((name) => !['riwayat_pengingat', 'idempotency_keys'].includes(name))) {
+                assert.equal(after[table], beforeReads[table], table);
+            }
+            const [saved] = await reminderHistory();
+            assert.deepEqual(await reminderHistory(), [saved]);
+            assert.deepEqual([saved.no_whatsapp, saved.pesan, saved.keterangan], [recipient, message, note]);
+            assert.ok(saved.tanggal_kirim >= before && saved.tanggal_kirim <= time());
+            const listed = (await request(reminder, 200)).rows.find((row) => row.id_jadwal === id);
+            assert.deepEqual(listed.riwayat.terakhir, { id_pengingat: saved.id_pengingat, tanggal_kirim: saved.tanggal_kirim });
+            console.log('[PASS] Phase 10: servis HTTP, FIFO dua batch, pembayaran, H-8 sampai overdue, preview, wa.me terintersep, 500 karakter, satu riwayat dan checksum tabel bisnis identik.');
+
+            await revise('/pelanggan', owner, { nama_pelanggan: currentName, no_whatsapp: '081234567842' });
+            await revise('/kendaraan', vehicle, { ...vehicleFields, no_polisi: newPlate });
+            const replacement = await service();
+            await operation('selesai', await updated(replacement, { interval_bulan: 3 }));
+            assert.equal((await read(first)).jadwal.status, 'digantikan');
+            await status('/kendaraan', vehicle, false);
+            await status('/pelanggan', owner, false);
+            await transfer(other);
+            assert.equal((await read(replacement)).jadwal.status, 'nonaktif');
+            const newAdmin = 'Admin Dummy Diperbarui';
+            try {
+                assert.equal(probe('rename-reminder-admin', newAdmin), 1);
+                assert.deepEqual(await reminderHistory(), [{ ...saved, nama_admin: newAdmin }]);
+                const panel = await html(historyUrl(first));
+                assert.match(panel, new RegExp(`href="/pengingat-servis\\?riwayat=${id}"`));
+                const snapshot = checksum();
+                const audit = probe('reminder-audit-probe', first, replacement);
+                assert.ok(Object.values(audit.before).every((count) => count === 0), JSON.stringify(audit.before));
+                assert.deepEqual(audit.invalid, { ...audit.before, invalid_reminder_recipients: 1, invalid_reminder_messages: 1,
+                    invalid_reminder_notes: 1, invalid_reminder_confirmation_times: 1, idempotency_reminder_receipt_mismatches: 1 });
+                assert.equal(audit.early.invalid_reminder_confirmation_times, 1);
+                assert.deepEqual(audit.receipts, [1, 1, 1, 1, 1, 1]);
+                assert.deepEqual(audit.duplicate, { ...audit.before, duplicate_idempotency_reminder_results: 1 });
+                assert.deepEqual(audit.orphans, { ...audit.before, reminder_orphan_references: 2 });
+                assert.deepEqual(audit.after, audit.before);
+                assert.deepEqual(checksum(), snapshot);
+            } finally {
+                probe('rename-reminder-admin', saved.nama_admin);
+            }
+            console.log('[PASS] Phase 10: histori tetap setelah edit master, supersesi, status nonaktif dan transfer; nama admin terkini, tautan riwayat dan probe audit lulus.');
+            return;
+        }
 
         await delay(1050);
         const blank = await service();

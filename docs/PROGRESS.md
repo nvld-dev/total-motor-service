@@ -37,7 +37,15 @@
 | 10.1 — Reminder Engine dan Query Data | Fondasi backend, kontrak JSON baca-saja, uji khusus, lima regresi terarah, dan audit lulus. Siap ditinjau pengguna. |
 | 10.2 — Reminder Management UI | Halaman pengingat, akses riwayat dari detail Riwayat Servis, dan pemeriksaan teknis selesai. Siap ditinjau pengguna. |
 | 10.3 — Klik WhatsApp dan riwayat konfirmasi | Implementasi, uji integrasi, matriks Chrome, regresi terarah dan audit baca-saja lulus. Siap ditinjau pengguna. |
-| 10 — Pengingat WhatsApp | Menunggu review Phase 10.3 sebelum integrasi akhir Phase 10.4. |
+| 10.4 — Integrasi, audit, dan pengujian | Selesai secara teknis. Integrasi, audit baca-saja, konkurensi, Chrome dan regresi menyeluruh lulus. |
+| 10 — Pengingat WhatsApp | Definition of Done teknis terpenuhi. Siap ditinjau pengguna sebelum Phase 11. |
+
+## Penutupan Phase 10.4
+
+- Dari checkpoint `a90defd`, alur pelanggan, kendaraan, penerimaan, servis, pembayaran, FIFO dan jadwal diverifikasi sampai preview WhatsApp terintersep dan konfirmasi tersimpan. Konfirmasi mempertahankan checksum jadwal, transaksi, stok, alokasi, HPP dan pembayaran. Histori tetap terbaca dari Riwayat Servis setelah edit master, supersesi, penonaktifan dan transfer.
+- Audit baca-saja diperluas untuk memeriksa snapshot dan hubungan riwayat dengan hasil idempotensi. Probe positif dan negatif lulus. Kedua skema sesuai migration 001–004 dengan 16 tabel InnoDB, 130 atribut, 24 FK dan 24 CHECK. Snapshot pengembangan dan skema uji yang telah dibersihkan melaporkan nol selisih.
+- Validasi keterangan browser memakai hitungan karakter Unicode agar selaras dengan batas server. Kelayakan H-7 hingga terlewat, preview 30 menit, pembatalan, konfirmasi manual, pengiriman ulang, konkurensi, rollback, replay dan pemulihan lintas sesi lulus. Matriks Chrome empat viewport dan dua tema, seluruh regresi, lint, build serta smoke HTTP lulus. [Hasil dan perintah pengujian](TESTING.md#phase-104--integrasi-audit-dan-pengujian)
+- Seluruh deliverable teknis Phase 10 siap direview. Kontrak bisnis untuk Phase 11 sudah tersedia. Verifikasi fisik dan aksesibilitas, browser lain, Click to Chat nyata, skala query kandidat dan pekerjaan sebelum produksi tercatat dalam register. [Panduan review](../README.md#review-integrasi-phase-104) · [Keputusan dan register teknis](DECISIONS.md#phase-104--integrasi-audit-dan-pengujian)
 
 ## Perubahan Phase 10.3
 

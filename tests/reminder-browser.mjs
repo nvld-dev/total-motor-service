@@ -9,6 +9,97 @@ const dimensions = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const order = ['old', ...Array.from({ length: 10 }, (_, index) => 'page' + (index + 1)), 'overdue', 'today', 'h1', 'h7'];
 const screenshotDirectory = new URL('../storage/ui-testing/reminders/', import.meta.url);
 
+async function launchChrome() {
+    const library = process.env.TMS_PLAYWRIGHT_PATH ? pathToFileURL(process.env.TMS_PLAYWRIGHT_PATH)
+        : new URL('../storage/ui-testing/node_modules/playwright-core/index.mjs', import.meta.url);
+    const { chromium } = await import(library.href);
+    return chromium.launch({
+        executablePath: process.env.TMS_CHROME_PATH
+            ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
+        headless: true, args: ['--no-proxy-server', '--disable-background-networking'],
+    });
+}
+
+async function withReminderPage(browser, base, cookie, width, height, theme, run) {
+    const [name, value] = cookie.split('=');
+    const context = await browser.newContext({
+        viewport: { width, height }, colorScheme: theme, isMobile: width === 390, hasTouch: width < 1024,
+    });
+    const errors = [];
+    try {
+        await context.addCookies([{ name, value, url: base }]);
+        const page = await context.newPage();
+        page.on('pageerror', (error) => errors.push(error.message));
+        const outbound = [];
+        await context.route('https://wa.me/**', async (request) => {
+            outbound.push(request.request().url());
+            await request.fulfill({ contentType: 'text/plain', body: 'Dummy WhatsApp' });
+        });
+        const result = await run(page, outbound);
+        assert.deepEqual(errors, []);
+        return result;
+    } finally {
+        await context.close();
+    }
+}
+
+export async function confirmLifecycleReminder({ base, cookie, id, recipient, message, note }) {
+    const browser = await launchChrome();
+    try {
+        return await withReminderPage(browser, base, cookie, 1366, 768, 'light', async (page, outbound) => {
+            const internalActions = [];
+            page.on('request', (request) => {
+                const url = new URL(request.url());
+                if (url.origin === base && url.pathname.startsWith(api + '/') && request.method() === 'POST') {
+                    internalActions.push(url);
+                }
+            });
+            await page.goto(base + route);
+            const row = page.locator(`.data-table [data-schedule-id="${id}"]`);
+            const action = row.getByRole('button', { name: 'WhatsApp', exact: true });
+            await action.waitFor();
+            assert.equal(outbound.length, 0);
+            await action.click();
+            const preview = page.getByRole('dialog', { name: 'Preview WhatsApp' });
+            const open = preview.getByRole('button', { name: 'Buka WhatsApp' });
+            await open.waitFor();
+            assert.equal(await preview.locator('[data-field="phone"]').innerText(), recipient);
+            assert.equal(await preview.locator('[data-field="message"]').innerText(), message);
+            assert.equal(outbound.length, 0);
+            const popped = page.waitForEvent('popup');
+            await open.click();
+            const popup = await popped;
+            await popup.waitForURL('https://wa.me/**');
+            assert.equal(outbound.length, 1);
+            const url = new URL(outbound[0]);
+            assert.equal(url.origin, 'https://wa.me');
+            assert.equal(url.pathname, '/' + recipient);
+            assert.deepEqual([...url.searchParams], [['text', message]]);
+            await popup.close();
+            const dialog = page.getByRole('dialog', { name: 'Konfirmasi Pengiriman' });
+            await dialog.getByRole('checkbox').check();
+            const field = dialog.getByLabel('Keterangan (opsional)');
+            await field.focus();
+            await page.keyboard.insertText(note + '🚗');
+            assert.equal(await field.inputValue(), note + '🚗');
+            assert.equal(await field.evaluate((element) => element.checkValidity()), false);
+            await field.fill(note);
+            assert.equal(await field.evaluate((element) => element.checkValidity()), true);
+            await dialog.getByRole('button', { name: 'Konfirmasi Pengiriman' }).click();
+            const history = page.getByRole('dialog', { name: 'Riwayat Pengingat' });
+            await history.getByText('Riwayat konfirmasi pengiriman telah disimpan.', { exact: true }).waitFor();
+            assert.equal(await history.locator('[data-field="note"]').innerText(), note);
+            assert.deepEqual(internalActions.map(({ pathname }) => pathname), ['preview', 'buka-whatsapp', 'konfirmasi'].map((path) => api + '/' + path));
+            assert.ok(internalActions.every(({ search }) => search === ''));
+            const confirmation = row.locator('[data-field="confirmation"]');
+            await confirmation.getByText(/WIB/).waitFor();
+            return confirmation.innerText();
+        });
+    } finally {
+        await browser.close();
+    }
+}
+
 export async function reminderBrowserTests({ base, client, login, php, root, tag }) {
     const agent = client(base);
     const guest = client(base);
@@ -30,35 +121,8 @@ export async function reminderBrowserTests({ base, client, login, php, root, tag
         return JSON.parse(result.stdout || 'null');
     }
 
-    const library = process.env.TMS_PLAYWRIGHT_PATH ? pathToFileURL(process.env.TMS_PLAYWRIGHT_PATH)
-        : new URL('../storage/ui-testing/node_modules/playwright-core/index.mjs', import.meta.url);
-    const { chromium } = await import(library.href);
-    const browser = await chromium.launch({
-        executablePath: process.env.TMS_CHROME_PATH
-            ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
-        headless: true, args: ['--no-proxy-server', '--disable-background-networking'],
-    });
-    const [name, value] = agent.cookie().split('=');
-    const withPage = async (width, height, theme, run) => {
-        const context = await browser.newContext({
-            viewport: { width, height }, colorScheme: theme, isMobile: width === 390, hasTouch: width < 1024,
-        });
-        const errors = [];
-        try {
-            await context.addCookies([{ name, value, url: base }]);
-            const page = await context.newPage();
-            page.on('pageerror', (error) => errors.push(error.message));
-            const outbound = [];
-            await context.route('https://wa.me/**', async (request) => {
-                outbound.push(request.request().url());
-                await request.fulfill({ contentType: 'text/plain', body: 'Dummy WhatsApp' });
-            });
-            await run(page, outbound);
-            assert.deepEqual(errors, []);
-        } finally {
-            await context.close();
-        }
-    };
+    const browser = await launchChrome();
+    const withPage = (width, height, theme, run) => withReminderPage(browser, base, agent.cookie(), width, height, theme, run);
     console.log('Chrome ' + browser.version());
     await mkdir(screenshotDirectory, { recursive: true });
     try {
@@ -175,6 +239,8 @@ async function verifyLayout(page, width) {
         const cards = [...document.querySelectorAll('[data-reminder-summary] .kpi')];
         const table = document.querySelector('.reminder-list .table-wrap');
         return {
+            family: getComputedStyle(controls[0]).fontFamily,
+            lucide: cards.every((card) => !!card.querySelector('use[href^="/assets/icons/lucide.svg#"]')),
             overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
             tableOverflow: table.scrollWidth > table.clientWidth,
             paginationOverflow: bounds(document.querySelector('[data-pagination]')).right > innerWidth,
@@ -189,6 +255,8 @@ async function verifyLayout(page, width) {
             }) : [],
         };
     }, width >= 1024);
+    assert.match(layout.family, /Poppins/);
+    assert.equal(layout.lucide, true);
     assert.equal(layout.overflow || layout.tableOverflow || layout.paginationOverflow, false);
     assert.deepEqual(layout.heights, [40, 40, width >= 1024 ? 40 : 44]);
     assert.deepEqual(layout.fonts, ['12px', '12px']);

@@ -510,6 +510,16 @@ Template hanya-baca untuk ketiga klasifikasi berbunyi “Halo [nama], kami dari 
 
 Click to Chat membuka aplikasi atau layanan WhatsApp dengan nomor dan pesan yang disiapkan. Administrator bertanggung jawab mengirim pesan dan menyatakan pengiriman. Riwayat memakai waktu konfirmasi server. Informasi pengiriman aktual, penyampaian ke perangkat, dan tanda baca pesan berada di luar jangkauan aplikasi. Uji otomatis mencegat URL eksternal. Pengujian perangkat fisik belum dilakukan. [Keputusan teknis](docs/DECISIONS.md#phase-103--whatsapp-dan-riwayat-konfirmasi) · [Hasil uji](docs/TESTING.md#phase-103--whatsapp-dan-riwayat-konfirmasi)
 
+## Review integrasi Phase 10.4
+
+Jalankan `node tests/authentication.mjs --phase10` dari root setelah memverifikasi skema uji. Runner membuat pelanggan, kendaraan, jasa, suku cadang, stok, transaksi, pembayaran dan jadwal dari alur aplikasi. Runner menggeser tanggal fixture agar jadwal memenuhi syarat, lalu mencegat navigasi `wa.me` di Chrome, mencatat konfirmasi serta memeriksa integritas histori dan pembersihan fixture. Jalankan `node tests/authentication.mjs --reminders --browser` secara bergantian untuk matriks tema dan viewport, kondisi konflik dan pemulihan. Keduanya memakai `total_motor_service_2_test`. [Perintah dan hasil regresi](docs/TESTING.md#phase-104--integrasi-audit-dan-pengujian)
+
+Untuk review manual, ikuti alur Phase 10.3 dengan jadwal dummy yang memenuhi syarat. Periksa tiga KPI, cari kendaraan dan pilih klasifikasi, buka preview, lalu uji **Batal** dan pastikan riwayat tetap sama. Gunakan runner dengan intersep untuk melihat hasil simulasi konfirmasi pada **Konfirmasi Terakhir** dan **Riwayat Pengingat**. Review pengiriman nyata memerlukan nomor uji yang diizinkan. Pengiriman ulang yang disengaja dimulai dari preview baru. Setelah jadwal diganti atau kendaraan ditransfer, buka **Riwayat Pengingat** dari detail transaksi asal di **Riwayat Servis** dan cocokkan snapshot.
+
+Saat administrator memilih **Buka WhatsApp**, nomor tujuan dan pesan preview diteruskan ke WhatsApp melalui URL eksternal `wa.me`. Aplikasi mencatat pernyataan pengiriman manual pada waktu server dan menyimpan isi preview. Perubahan teks di WhatsApp, pengiriman aktual, penyampaian, dan status baca berada di luar jangkauan aplikasi. Jika konteks berubah atau preview kedaluwarsa setelah pesan dikirim, konfirmasi dapat ditolak dan pengiriman tersebut dapat tidak tercatat.
+
+Jalankan `database/audit-transactions.php` dengan PHP 8.3 dan `APP_ENV=local` atau `APP_ENV=test`. Audit agregat baca-saja mencakup histori pengingat serta relasi hasil idempotensi, di samping jadwal, FIFO, HPP, pembayaran dan refund. Kode keluar 1 menandakan selisih yang perlu ditelusuri. [Keputusan audit dan register teknis](docs/DECISIONS.md#phase-104--integrasi-audit-dan-pengujian)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.
