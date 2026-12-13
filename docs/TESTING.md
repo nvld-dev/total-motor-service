@@ -1545,6 +1545,10 @@ $env:APP_ENV = 'local'
 
 Click to Chat pada perangkat fisik, pembaca layar dan rangkaian regresi menyeluruh Phase 10.4 belum dijalankan. Browser diotomasi dengan emulasi viewport dan respons WhatsApp dummy. [Panduan review](../README.md#whatsapp-dan-konfirmasi-manual-phase-103) · [Register teknis](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
 
+## Penyelarasan ikon Aksi Pengingat Servis
+
+Baseline `ff79055`. Build frontend, lint PHP template, dan `node --check tests/reminder-browser.mjs` lulus. `node tests/authentication.mjs --reminders --browser` keluar 0 pada empat viewport dalam Light dan Dark Mode. Chrome memverifikasi ikon `ellipsis` berukuran 19 px pada tabel dan kartu, termasuk fungsi menu dan fokus. Navigasi WhatsApp memakai intersep.
+
 ## Dropdown aksi Pengingat Servis
 
 Baseline `c77c598`. `npm.cmd run build`, `npm.cmd run check:js`, `node --check tests/reminder-browser.mjs`, dan lint PHP pada komponen dropdown serta template sel lulus.

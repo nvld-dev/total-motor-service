@@ -5,7 +5,7 @@ const dependencies = new URL('../node_modules/', import.meta.url);
 const icons = [
     'arrow-left', 'bell', 'calendar-clock', 'car-front', 'chart-no-axes-column-increasing', 'check', 'clock',
     'chevron-down', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
-    'code-xml', 'ellipsis', 'ellipsis-vertical', 'eye', 'eye-off', 'history', 'house', 'inbox', 'info', 'layout-dashboard', 'loader-circle', 'lock-keyhole',
+    'code-xml', 'ellipsis', 'eye', 'eye-off', 'history', 'house', 'inbox', 'info', 'layout-dashboard', 'loader-circle', 'lock-keyhole',
     'lock', 'log-out', 'menu', 'message-circle', 'minus', 'moon', 'package', 'panel-left', 'pencil', 'plus', 'printer', 'receipt-text', 'rotate-ccw',
     'search', 'sun', 'tags', 'trash-2', 'triangle-alert', 'user-round', 'users', 'wallet', 'warehouse',
     'wrench', 'x',

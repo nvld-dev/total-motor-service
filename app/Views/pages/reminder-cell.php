@@ -7,7 +7,7 @@ if ($value !== 'actions'): ?>
     <span data-field="<?= View::e($value) ?>"></span>
 <?php else: ?>
     <?php View::render('components/dropdown', [
-        'label' => 'Aksi pengingat', 'icon' => 'ellipsis-vertical', 'iconOnly' => true,
+        'label' => 'Aksi pengingat', 'icon' => 'ellipsis', 'iconOnly' => true,
         'items' => [
             ['text' => 'Preview WhatsApp', 'icon' => 'message-circle', 'controls' => ['reminder-dialog' => 'whatsapp']],
             ['text' => 'Lihat Detail', 'icon' => 'eye', 'controls' => ['reminder-dialog' => 'detail']],

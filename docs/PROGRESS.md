@@ -40,6 +40,10 @@
 | 10.4 — Integrasi, audit, dan pengujian | Selesai secara teknis. Integrasi, audit baca-saja, konkurensi, Chrome dan regresi menyeluruh lulus. |
 | 10 — Pengingat WhatsApp | Definition of Done teknis terpenuhi. Siap ditinjau pengguna sebelum Phase 11. |
 
+## Penyelarasan ikon Aksi Pengingat Servis
+
+- Dari checkpoint `ff79055`, pemicu dropdown memakai Lucide Ellipsis horizontal yang sama dengan Data Kendaraan. Tabel dan kartu menggunakan pemicu yang sama dari komponen bersama. [Bukti pengujian](TESTING.md#penyelarasan-ikon-aksi-pengingat-servis)
+
 ## Dropdown aksi Pengingat Servis
 
 - Dari checkpoint `c77c598`, tabel dan kartu memakai dropdown aksi bersama dengan ikon titik tiga vertikal. Menu mengurutkan Preview WhatsApp, Lihat Detail, lalu Riwayat Pengingat. Handler dan modal tetap memakai alur pengingat yang sudah ada. [Bukti pengujian](TESTING.md#dropdown-aksi-pengingat-servis)

@@ -30,6 +30,8 @@ async function verifyActionDropdown(page, rows) {
     const viewport = page.viewportSize();
     for (const [row, opensUp] of [[rows[0], false], [rows.at(-1), true]]) {
         const trigger = row.locator('summary');
+        assert.equal(await trigger.locator('use').getAttribute('href'), '/assets/icons/lucide.svg#ellipsis');
+        assert.equal(await trigger.locator('svg').getAttribute('width'), '19');
         await trigger.evaluate((element, up) => {
             const nav = document.querySelector('.bottom-navigation').getBoundingClientRect();
             const bottom = nav.height ? nav.top : innerHeight;
