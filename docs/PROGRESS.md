@@ -39,13 +39,21 @@
 | 10.3 — Klik WhatsApp dan riwayat konfirmasi | Implementasi, uji integrasi, matriks Chrome, regresi terarah dan audit baca-saja lulus. Siap ditinjau pengguna. |
 | 10.4 — Integrasi, audit, dan pengujian | Selesai secara teknis. Integrasi, audit baca-saja, konkurensi, Chrome dan regresi menyeluruh lulus. |
 | 10 — Pengingat WhatsApp | Selesai, termasuk penyempurnaan template WhatsApp dan UI Pengingat Servis sampai checkpoint `5b3dd15`. |
-| 11.1 — Expense Management | Implementasi Pengeluaran Operasional dan kontrak baca periode tersedia. Siap ditinjau pengguna sebelum Phase 11.2. |
+| 11.1 — Expense Management | Implementasi Pengeluaran Operasional dan kontrak baca periode selesai pada checkpoint `d52a319`. |
+| 11.2 — Financial Reporting Engine | Selesai secara teknis. Kontrak baca enam laporan, detail nota, uji cutoff, presisi dan rekonsiliasi tersedia untuk ditinjau sebelum Phase 11.3. |
+
+## Phase 11.2 — Financial Reporting Engine
+
+- Dari checkpoint `d52a319`, tersedia enam laporan keuangan dan persediaan serta daftar transaksi pendukung. Reports UI dan Dashboard dapat menggunakan service PHP atau `GET /api/laporan` dengan periode eksplisit dan detail berhalaman.
+- Laporan memakai tanggal kejadian WIB dan menghitung posisi dari ledger pembayaran serta histori alokasi FIFO sampai cutoff. Pembayaran atas transaksi Proses tersedia pada cutoff historis. Histori perubahan tagihan Proses belum tersedia pada baseline.
+- Uji engine, lint, skema, keamanan rute, commit bersamaan, presisi, audit baca-saja, dan regresi modul sumber lulus. Audit pengembangan merekonsiliasi pendapatan dan penerimaan Rp1.500.000 pada transaksi simulasi dan memverifikasi checksum 16 tabel.
+- Pemilihan periode awal dan batas rentang untuk UI menunggu keputusan sebelum diterapkan. Pengerjaan berakhir di Phase 11.2. [Kontrak](../README.md#financial-reporting-engine-phase-112) · [Formula dan keterbatasan](DECISIONS.md#phase-112--financial-reporting-engine) · [Bukti uji](TESTING.md#phase-112--financial-reporting-engine)
 
 ## Phase 11.1 — Expense Management
 
 - Dari checkpoint `5b3dd15`, halaman Pengeluaran tersedia di menu Keuangan. Administrator aktif dapat menambah dan mengedit biaya, mencari, menyaring, dan berpindah halaman. Tiga KPI menunjukkan total sepanjang waktu, total bulan berjalan WIB, dan jumlah catatan.
 - Simpan nominal baru dalam rupiah bulat dengan half-up. Edit mempertahankan nominal historis yang sama hingga dua desimal, waktu pada tanggal yang sama, dan ID administrator pencatat awal. Kunci sesi dan versi rekaman menangani submit berulang dan perubahan bersamaan.
-- Query periode membaca total dan pengelompokan dari `pengeluaran` untuk integrasi berikutnya. Skema pengembangan diaudit baca-saja dan data simulasi tetap tersedia. Phase 11.2 belum dimulai. [Keputusan](DECISIONS.md#phase-111--expense-management) · [Bukti pengujian](TESTING.md#phase-111--expense-management) · [Review manual](../README.md#pengeluaran-operasional-phase-111)
+- Query periode membaca total dan pengelompokan dari `pengeluaran` untuk integrasi laporan. Skema pengembangan diaudit baca-saja dan data simulasi tetap tersedia. [Keputusan](DECISIONS.md#phase-111--expense-management) · [Bukti pengujian](TESTING.md#phase-111--expense-management) · [Review manual](../README.md#pengeluaran-operasional-phase-111)
 
 ## Penyelarasan ikon Aksi Pengingat Servis
 

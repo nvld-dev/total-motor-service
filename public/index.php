@@ -5,6 +5,7 @@ use App\Controllers\AuthController;
 use App\Controllers\CustomerController;
 use App\Controllers\DashboardController;
 use App\Controllers\ExpenseController;
+use App\Controllers\FinancialReportController;
 use App\Controllers\InventoryController;
 use App\Controllers\PriceController;
 use App\Controllers\ReminderController;
@@ -57,6 +58,7 @@ $transactionPages = new TransactionPageController($config['name'], $environment,
 $serviceHistory = new ServiceHistoryController($config['name'], $environment, $csrf);
 $reminders = new ReminderController($config['name'], $environment, $csrf, $session);
 $expenses = new ExpenseController($config['name'], $environment, $csrf, $session);
+$financialReports = new FinancialReportController($environment, $session);
 $receipts = new ReceiptController($config, $environment, $csrf);
 $router = new WebRouter($session, new AuthMiddleware($session, $users), new GuestMiddleware(), new CsrfMiddleware($csrf));
 $router->dispatch(require $root . '/routes/web.php', $environment, $https);

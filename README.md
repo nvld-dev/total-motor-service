@@ -531,6 +531,27 @@ Masuk sebagai administrator aktif dan pilih **Keuangan → Pengeluaran** dari si
 
 Jalankan `node tests/authentication.mjs --expenses --browser` untuk pengujian dengan `total_motor_service_2_test`. Biaya operasional seperti listrik dan air dicatat di sini. Pembelian stok, refund, dan mutasi persediaan mengikuti modul sumbernya. Kontrak internal membaca total periode WIB dan subtotal kategori/metode untuk Phase 11.2. [Arsitektur, aturan dan batas idempotensi](docs/DECISIONS.md#phase-111--expense-management) · [Pengujian](docs/TESTING.md#phase-111--expense-management)
 
+## Financial Reporting Engine Phase 11.2
+
+Administrator aktif dapat membaca `GET /api/laporan?awal=2026-09-01&akhir=2026-09-30` dengan header `Accept: application/json` dan cookie sesi. Backend PHP dapat memakai `(new FinancialReportService($pdo))->read($parameter)` dengan koneksi PDO yang belum membuka transaksi. Seluruh query dalam satu hasil memakai snapshot MySQL baca-saja. Tanggal awal dan akhir wajib diisi dalam format `YYYY-MM-DD` dan inklusif dalam WIB. Laporan aktivitas memakai batas awal hingga sebelum tengah malam setelah tanggal akhir. Laporan posisi mengakumulasi histori sampai cutoff tanggal akhir.
+
+| Parameter `jenis` | Ringkasan | Pilihan parameter `detail` |
+|---|---|---|
+| `ringkasan` atau tidak diisi | Keenam laporan sekaligus untuk Reports UI dan Dashboard | Semua pilihan di bawah |
+| `pendapatan` | Omzet selesai, rincian servis dan retail, subtotal jasa dan suku cadang sebelum diskon, serta diskon | `pendapatan` |
+| `laba_rugi` | Omzet, HPP selesai, laba kotor, pengeluaran, kerugian stok, pembatalan dan laba bersih | `pendapatan`, `pembatalan` |
+| `arus_kas` | Pembayaran, pembelian, pengeluaran, refund, arus kas bersih, dan rincian Tunai/Transfer | `arus_kas` |
+| `piutang` | Piutang selesai, transaksi Proses, dan kewajiban refund pada cutoff | `piutang`, `proses`, `refund` |
+| `pengeluaran` | Total, jumlah catatan, kategori dan metode | `pengeluaran` |
+| `persediaan` | Unit dan nilai pada cutoff, mutasi menurut jenis/sumber, dan kerugian stok manual | `mutasi`, `stok`, `batch` |
+| `transaksi` | Daftar nota pendukung berdasarkan tanggal transaksi, dengan status dan pembayaran pada cutoff | `transaksi` otomatis |
+
+Respons memuat `periode`, `mata_uang`, `ringkasan` dan `definisi`. Gunakan `detail` untuk meminta satu tabel dengan `rekaman`, `jumlah_rekaman`, `page`, `last_page` dan `per_page`. Ukuran halaman 20. Halaman yang melebihi jumlah hasil dikembalikan ke halaman terakhir. Detail `transaksi` juga menerima `jenis_transaksi=servis|retail` dan `status_transaksi=proses|selesai|batal`. Filter berlaku pada tabel detail.
+
+Nominal IDR dikirim sebagai string desimal bertitik dengan dua angka pecahan, misalnya `"120.30"`. Pertahankan sebagai teks untuk pemformatan atau ubah ke `BigInt` satuan sen untuk aritmetika di JavaScript. Di PHP gunakan `Rupiah::formatDecimal()` pada lapisan presentasi. Pada posisi Proses historis, `tagihan` dan `sisa_tagihan` bernilai `null` bila ada transaksi Proses pada cutoff. Jumlah transaksi dan pembayaran hingga cutoff tersedia. Posisi hari berjalan memakai snapshot saat permintaan dibuat.
+
+Jalankan `node tests/authentication.mjs --financial-reports` untuk pengujian MySQL dan HTTP pada `total_motor_service_2_test`. Jalankan runner yang menggunakan skema uji secara bergantian. [Formula dan sumber data](docs/DECISIONS.md#phase-112--financial-reporting-engine) · [Bukti pengujian](docs/TESTING.md#phase-112--financial-reporting-engine)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.

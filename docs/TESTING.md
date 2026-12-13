@@ -1666,3 +1666,43 @@ $env:APP_ENV = 'local'
 ```
 
 Gunakan PHP 8.3 dengan `-l` untuk file PHP yang berubah. Smoke menggunakan `curl.exe --noproxy '*'` pada `/pengeluaran`, POST JSON tamu ke `/pengeluaran/formulir`, aset `/assets/js/expenses.js`, dan path privat `/app/Controllers/ExpenseController.php` melalui vhost dan prefiks proyek di `localhost`. Pengujian fisik, pembaca layar, browser selain Chrome, dan pengulangan seluruh suite Phase 11 belum dijalankan pada tahap ini. [Panduan review](../README.md#pengeluaran-operasional-phase-111) · [Batas idempotensi](DECISIONS.md#phase-111--expense-management)
+
+## Phase 11.2 — Financial Reporting Engine
+
+Checkpoint awal `d52a319`. Fixture dummy pada `total_motor_service_2_test` memakai nilai acuan yang dihitung dari tanggal kejadian, kuantitas, modal per batch dan ledger. Tes membandingkan angka yang diharapkan, hasil laporan, dan catatan sumber. Fixture mengembalikan checksum semua tabel ke keadaan awal pada akhir pengujian.
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Pendapatan | **PASS**. Omzet Februari 2024 sebesar Rp331,45, terdiri dari servis Rp170,55 dan retail Rp160,90. Subtotal jasa Rp120,25, suku cadang Rp241,20, diskon Rp30,00, empat transaksi termasuk retail Rp0. Servis dengan DP Januari diakui pada 29 Februari dan pelunasan 1 Maret tidak menambah omzet. Retail anonim lunas, retail teridentifikasi belum lunas, dan retail Proses dengan DP diuji. |
+| HPP dan laba rugi | **PASS**. FIFO selesai Rp163,70, termasuk retail dua batch Rp92,15. Laba kotor Rp167,75 − pengeluaran Rp39,40 − kerugian manual Rp50,50 + dana ditahan Rp40,40 − HPP batal neto Rp40,80 = laba bersih Rp77,45. Kas refund senilai Rp10,10 pada Februari serta Rp32,50 pada Maret tidak mengurangi laba lagi. Laba Januari −Rp8,80. |
+| Arus kas | **PASS**. Kas Februari masuk Rp238,70 dan keluar Rp200,00, terdiri dari pembelian Rp150,50, operasional Rp39,40 dan refund Rp10,10. Kas bersih Rp38,70 dengan Tunai Rp175,15 dan Transfer −Rp136,45. DP Januari Rp50,25 mengecualikan kembalian Tunai Rp10,00. Kas Januari bersih −Rp80,95. Pelunasan Maret Rp120,30. |
+| Piutang dan refund | **PASS**. Pada akhir Februari piutang Rp160,80 (2 transaksi) dan kewajiban refund Rp45,50 (kesepakatan Rp55,60 − realisasi Rp10,10). Dua transaksi masih Proses dengan pembayaran Rp22,30 dan saldo tagihan historis tidak tersedia. Setelah peristiwa 1–3 Maret, piutang Rp40,50 dan kewajiban refund Rp25,25. Uji mencakup batal tanpa bayar, kesepakatan sebagian dan penuh, refund belum dibayar dan lintas periode, serta filter transaksi berdasarkan status cutoff. |
+| Persediaan historis | **PASS**. 31 Desember 2023 memiliki 10 unit/Rp102,50. 31 Januari memiliki 15 unit/Rp205,15. Pada 6 Februari sebelum retur 7 unit/Rp161,50, lalu 8 unit/Rp181,90 setelah retur. Akhir Februari 6 unit/Rp131,40, termasuk dua unit SKU nonaktif Rp11,00. Fixture mencakup stok awal, pembelian Tunai dan Transfer, master yang mengikuti pembelian baru, FIFO multibatch, retur ke batch asal, dan keluar manual. |
+| Pengeluaran | **PASS**. Februari tiga entri, kategori Air Rp3,30 dan Listrik Rp36,10, metode Tunai Rp28,25 dan Transfer Rp11,15. Edit melalui ExpenseService mengubah Rp11,15 menjadi Rp13,00 dan tanggalnya ke Maret. Snapshot berikutnya menghasilkan biaya Februari Rp28,25, laba Februari Rp88,60 dan kas bersih Februari Rp49,85. |
+| Rekonsiliasi dan presisi | **PASS**. Omzet, HPP, pembayaran, refund, biaya operasional, pembelian dan nilai stok akhir sesuai query independen ke kolom sumber. Audit transaksi dan persediaan melaporkan nol selisih. Angka piutang, kewajiban refund, arus kas dan laba cocok dengan hitungan fixture. Agregat 1.025 pengeluaran `10239999999999989.77` dan 64 transaksi `639999999999999.36` dikirim dengan dua desimal utuh. JSON berhasil dibaca sebagai string dan tetap tepat saat dikonversi ke `BigInt` dalam satuan sen. |
+| Kalender, konsistensi, dan performa | **PASS**. Periode kosong, satu hari, akhir bulan, tengah malam WIB, ganti tahun, dan 29 Februari tervalidasi. Alokasi dan pembayaran multibaris tidak menggandakan total. MySQL menolak UPDATE (1792) dari koneksi laporan. Commit dari koneksi terpisah terjadi setelah query pertama, dan seluruh hasil awal memakai snapshot sebelum edit. Checksum seluruh 16 tabel sama sebelum/sesudah baca. Dua laporan pada fixture beban selesai dalam 38 ms pada percobaan final lokal. `EXPLAIN` lokal menunjukkan penggunaan indeks status/tanggal selesai dan batal, tanggal transaksi, ledger per transaksi, tanggal mutasi serta indeks relasi batch/alokasi sesuai query. Kinerja pada volume produksi belum diukur. |
+| Akses, lint, dan skema | **PASS**. GET/HEAD aktif, JSON tanpa sesi mendapat 401, sesi yang dicabut tidak dapat membaca, mutasi mendapat 405 dan respons `no-store`. GET/HEAD mengikuti pengecualian CSRF untuk metode baca router. Periode, tipe, bentuk array, filter tidak dikenal dan paginasi invalid mendapat 422. Lint PHP 8.3 untuk 7 file serta pemeriksaan sintaks 2 file JavaScript lulus. `tests/database.php` dan verifikasi skema kedua profil lulus dengan 16 tabel InnoDB, 130 atribut, 24 FK dan 24 CHECK. Smoke vhost memberi 401 untuk GET tamu, 405 untuk POST, 404 untuk path privat. Path privat dengan prefiks proyek di `localhost` memberi 403. |
+| Regresi dan audit pengembangan | **PASS**. Transaction Engine, Payment Engine, Cancellation & Refund, FIFO, persediaan, pengeluaran, dan autentikasi lulus. Audit pengembangan sesi baca-saja pada 16 September 2026 menemukan satu transaksi servis simulasi, satu pembayaran, satu jadwal dan satu pengingat. Tagihan, omzet, laba bersih dan kas bersih masing-masing Rp1.500.000. HPP, piutang, pengeluaran dan nilai stok Rp0. Audit transaksi dan persediaan tanpa selisih dan checksum 16 tabel sama. |
+
+### Perintah reproduksi
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+node tests/authentication.mjs --financial-reports
+node tests/authentication.mjs --transactions
+node tests/authentication.mjs --payments
+node tests/authentication.mjs --cancellations
+node tests/authentication.mjs --inventory-integration
+node tests/authentication.mjs --inventory
+node tests/authentication.mjs --expenses
+node tests/authentication.mjs
+$env:APP_ENV = 'test'
+& $tmsPhp tests/database.php
+& $tmsPhp database/migrate.php --verify
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+```
+
+Jalankan `php -l` dengan PHP 8.3 untuk file PHP yang berubah dan `node --check` untuk `tests/authentication.mjs` serta `tests/financial-reports.mjs`. Smoke memakai `curl.exe --noproxy '*'` dengan header `Accept: application/json` terhadap `/api/laporan` dan mengecek path pengendali privat. Uji Reports UI, browser dan regresi menyeluruh Phase 11 belum dijalankan pada tahap backend ini. [Kontrak](../README.md#financial-reporting-engine-phase-112) · [Keputusan](DECISIONS.md#phase-112--financial-reporting-engine)

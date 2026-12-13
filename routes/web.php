@@ -192,6 +192,9 @@ return [
     '/pengeluaran/rekaman' => [
         'methods' => ['PATCH' => $expenses->update(...)],
     ],
+    '/api/laporan' => [
+        'methods' => ['GET' => $financialReports->index(...), 'HEAD' => $financialReports->index(...)],
+    ],
     '/transaksi' => [
         'methods' => ['GET' => $transactionPages->index(...), 'HEAD' => $transactionPages->index(...)],
     ],
