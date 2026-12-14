@@ -1974,3 +1974,7 @@ Smoke HTTP memakai `curl.exe --noproxy '*'` pada root, login, Dashboard, API, du
 3. Buka tautan perhatian, detail nota, **Lihat Semua**, dan **Transaksi Baru**. Periksa kembali lewat tema terang/gelap, kedua keadaan sidebar desktop, dan navigasi bawah pada perangkat kecil.
 
 Perangkat fisik dan browser lain belum diuji pada tahap ini. Koordinat grafik bersifat aproksimasi IEEE 754. Regresi penuh menjadi bagian Phase 12.3 setelah review pengguna. [Keputusan](DECISIONS.md#phase-122--dashboard-ui--data-visualization)
+
+### Koreksi pemilih periode Dashboard
+
+Dari checkpoint `14c08df`, `npm.cmd run build`, `npm.cmd run check:js`, lint PHP view Dashboard, dan `node tests/authentication.mjs --dashboard --browser` lulus. Chrome 158 menguji empat viewport standar dalam kedua tema dan kedua posisi sidebar desktop. Empat segmen sama lebar dan satu baris tanpa overflow. Uji mencakup warna aktif, pilihan dengan tombol panah, tanggal panjang termasuk tanggal tunggal, input kustom seimbang, tooltip Muat Ulang, batas tanggal, retry, dan respons usang. Checksum fixture tetap identik selama pembacaan. Screenshot tersedia di `storage/ui-testing/phase12-2/period-selector/`.

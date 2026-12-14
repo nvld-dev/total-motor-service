@@ -3,10 +3,10 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 const output = new URL('../public/assets/', import.meta.url);
 const dependencies = new URL('../node_modules/', import.meta.url);
 const icons = [
-    'arrow-down-left', 'arrow-left', 'arrow-left-right', 'arrow-up-right', 'bell', 'boxes', 'calendar-clock', 'car-front', 'chart-no-axes-column-increasing', 'check', 'clock',
+    'arrow-down-left', 'arrow-left', 'arrow-left-right', 'arrow-up-right', 'bell', 'boxes', 'calendar-clock', 'calendar-days', 'car-front', 'chart-no-axes-column-increasing', 'check', 'clock',
     'chevron-down', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check', 'circle-dollar-sign',
     'code-xml', 'ellipsis', 'eye', 'eye-off', 'history', 'house', 'inbox', 'info', 'layout-dashboard', 'loader-circle', 'lock-keyhole',
-    'lock', 'log-out', 'menu', 'message-circle', 'minus', 'moon', 'package', 'panel-left', 'pencil', 'plus', 'printer', 'receipt-text', 'rotate-ccw',
+    'lock', 'log-out', 'menu', 'message-circle', 'minus', 'moon', 'package', 'panel-left', 'pencil', 'plus', 'printer', 'receipt-text', 'refresh-cw', 'rotate-ccw',
     'search', 'sun', 'tags', 'trash-2', 'triangle-alert', 'user-round', 'users', 'wallet', 'warehouse',
     'wrench', 'x',
 ];

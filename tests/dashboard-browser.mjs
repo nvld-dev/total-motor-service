@@ -3,13 +3,16 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const screenshots = new URL('../storage/ui-testing/phase12-2/', import.meta.url);
+const screenshots = new URL('../storage/ui-testing/phase12-2/period-selector/', import.meta.url);
 const dimensions = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const api = '**/api/dashboard?*';
 const month = ['2024-02-01', '2024-02-29'];
 const scope = '[data-dashboard-range]';
 const expectedKpi = ['Rp331,45', 'Rp77,45', 'Rp238,70', 'Rp160,80', '1', '4'];
-const date = (iso) => iso.split('-').reverse().join('/');
+const longDate = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+const rangeText = ([first, last]) => [...new Set([first, last])].map((value) => longDate.format(new Date(value))).join(' – ');
+const periodInput = (page, value) => page.locator(`#dashboard-period input[value="${value}"]`);
+const choosePeriod = (page, value) => periodInput(page, value).locator('..').click();
 const positive = 'Rp10.239.999.999.999.989,77';
 const negative = '−' + positive;
 const metrics = (page) => page.locator('.dashboard-kpis .kpi-value');
@@ -17,12 +20,11 @@ const metrics = (page) => page.locator('.dashboard-kpis .kpi-value');
 async function waitPeriod(page, [first, last]) {
     await page.waitForFunction(([selector, expected]) =>
         document.querySelector(selector)?.textContent === expected && Object.keys(globalThis.Chart.instances).length >= 2,
-    [scope, `${date(first)} – ${date(last)} WIB`]);
+    [scope, rangeText([first, last])]);
 }
 
 async function setPeriod(page, first, last) {
-    const period = page.locator('#dashboard-period');
-    if (await period.inputValue() !== 'kustom') await period.selectOption('kustom');
+    if (!await periodInput(page, 'kustom').isChecked()) await choosePeriod(page, 'kustom');
     // Set both inputs together, as a user completing the second date would submit the draft.
     await page.evaluate(([start, end]) => {
         document.querySelector('#dashboard-awal').value = start;
@@ -46,7 +48,8 @@ async function layout(page, desktop) {
     const result = await page.evaluate(() => {
         const rect = (el) => el.getBoundingClientRect();
         const cards = [...document.querySelectorAll('.dashboard-kpis .kpi')];
-        const filter = [...document.querySelectorAll('.dashboard-filter :is(input, select, button)')];
+        const filter = [...document.querySelectorAll('.dashboard-segments label > span')];
+        const dateInputs = [...document.querySelectorAll('.dashboard-dates input')];
         return {
             page: document.documentElement.scrollWidth,
             viewport: document.documentElement.clientWidth,
@@ -54,7 +57,10 @@ async function layout(page, desktop) {
             heights: cards.map((card) => rect(card).height),
             indent: getComputedStyle(cards[0].querySelector('.kpi-value')).marginLeft,
             filterBottom: new Set(filter.map((control) => rect(control).bottom)).size,
-            filterSize: filter.every((control) => rect(control).height === 40 && getComputedStyle(control).fontSize === '12px'),
+            filterSize: filter.every((control) => rect(control).height === 40 && getComputedStyle(control).fontSize === '12px'
+                && Math.abs(rect(control).width - rect(filter[0]).width) < 1),
+            activeColor: getComputedStyle(document.querySelector('.dashboard-segments input:checked + span')).backgroundColor,
+            dateWidths: dateInputs.map((input) => rect(input).width),
             canvases: [...document.querySelectorAll('.dashboard-plot:not([hidden]) canvas')].every((canvas) =>
                 rect(canvas).width > 0 && rect(canvas).width <= rect(canvas.parentElement).width + 1),
             kpiFits: cards.every((card) => card.scrollWidth <= card.clientWidth + 1),
@@ -65,8 +71,10 @@ async function layout(page, desktop) {
     assert.ok(result.heights.every((height) => height >= 89));
     if (desktop) {
         assert.equal(result.rows, 1, 'Enam KPI dalam satu baris');
-        assert.equal(result.filterBottom, 1, 'Kontrol filter desktop sejajar');
     }
+    assert.equal(result.filterBottom, 1, 'Empat segmen satu baris');
+    assert.equal(result.activeColor, 'rgb(194, 65, 12)');
+    assert.ok(Math.abs(result.dateWidths[0] - result.dateWidths[1]) < 1);
     assert.ok(result.filterSize && result.canvases && result.kpiFits, JSON.stringify(result));
 }
 
@@ -90,17 +98,16 @@ async function tooltip(page, group, bucket) {
 }
 
 async function testPeriods(page, base, today) {
-    const period = page.locator('#dashboard-period');
-    await period.selectOption('hari_ini');
+    await choosePeriod(page, 'hari_ini');
     await waitPeriod(page, [today, today]);
     const monday = new Date(today);
     monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
-    await period.selectOption('minggu');
+    await choosePeriod(page, 'minggu');
     await waitPeriod(page, [monday.toISOString().slice(0, 10), today]);
-    await period.selectOption('bulan');
+    await choosePeriod(page, 'bulan');
     await waitPeriod(page, [today.slice(0, 8) + '01', today]);
     assert.equal(await metrics(page).nth(3).textContent(), 'Rp40,50');
-    await period.selectOption('kustom');
+    await choosePeriod(page, 'kustom');
     await page.locator('#dashboard-akhir').fill('');
     await page.locator('#dashboard-awal').fill(month[0]);
     assert.equal(await page.locator('#dashboard-date-error').isVisible(), true);
@@ -190,17 +197,17 @@ async function requestsAndRetry(page, today, context, base) {
         };
     });
     try {
-        await page.locator('#dashboard-period').selectOption('hari_ini');
+        await choosePeriod(page, 'hari_ini');
         await page.locator('[data-dashboard-loading]').waitFor();
         assert.equal(await page.locator('[data-dashboard-loading]').isVisible(), true);
         assert.equal(await page.locator('[data-dashboard-content]').isVisible(), false);
-        await page.locator('#dashboard-period').selectOption('bulan');
+        await choosePeriod(page, 'bulan');
         const current = [today.slice(0, 8) + '01', today];
         await waitPeriod(page, current);
         release();
         await page.waitForFunction(() => document.documentElement.dataset.deliveredPeriod === 'hari_ini');
         const currentRange = await page.locator(scope).textContent();
-        assert.equal(currentRange, `${date(current[0])} – ${date(current[1])} WIB`);
+        assert.equal(currentRange, rangeText(current));
     } finally {
         release();
         await page.unroute(api);
@@ -298,10 +305,14 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag }) {
                     }
                     const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', dateStyle: 'short' }).format(new Date());
                     await waitPeriod(page, [today.slice(0, 8) + '01', today]);
-                    assert.equal(await page.locator('#dashboard-period').inputValue(), 'bulan');
+                    assert.equal(await periodInput(page, 'bulan').isChecked(), true);
+                    assert.equal(await page.locator('.page-header').getByRole('button', { name: 'Muat Ulang' }).count(), 1);
                     assert.equal(await page.locator('#dashboard-akhir').getAttribute('max'), today);
                     assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
                     assert.equal(await page.locator('.bottom-navigation').isVisible(), !desktop);
+                    if (width === 390) {
+                        await page.screenshot({ path: fileURLToPath(new URL(`390-${theme}-bulan.png`, screenshots)) });
+                    }
 
                     await setPeriod(page, ...month);
                     await waitPeriod(page, month);
@@ -334,11 +345,20 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag }) {
                         await layout(page, true);
                         await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}-collapsed.png`, screenshots)), fullPage: true });
                         await page.locator('#sidebar-toggle').click();
-                        await page.locator('#dashboard-period').focus();
+                        await page.getByRole('button', { name: 'Muat Ulang' }).hover();
+                        assert.ok(await page.locator('.dashboard-refresh-tooltip').isVisible());
+                        await periodInput(page, 'kustom').focus();
+                        await page.keyboard.press('ArrowLeft');
+                        assert.ok(await periodInput(page, 'bulan').isChecked());
+                        await page.keyboard.press('ArrowRight');
+                        await waitPeriod(page, month);
                         await page.keyboard.press('Tab');
                         assert.equal(await page.locator(':focus').getAttribute('id'), 'dashboard-awal');
-                        await page.locator('[data-dashboard-refresh]').focus();
-                        await page.keyboard.press('Tab');
+                        await page.locator('#dashboard-akhir').focus();
+                        for (let step = 0; step < 5; step++) {
+                            await page.keyboard.press('Tab');
+                            if (await page.locator('.kpi-icon:focus').count()) break;
+                        }
                         assert.equal(await page.locator(':focus').getAttribute('aria-expanded'), 'true');
                         await page.keyboard.press('Escape');
                         assert.equal(await page.locator(':focus').getAttribute('aria-expanded'), 'false');

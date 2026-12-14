@@ -51,6 +51,7 @@
 - Dari checkpoint `d071fb2`, Dashboard menampilkan enam KPI, periode WIB, grafik kinerja keuangan dan arus kas, komposisi Selesai, perhatian, dan lima nota terbaru dari Dashboard Engine. Transaksi Baru, Lihat Semua, nomor nota, dan perhatian menuju rute modul yang sudah tersedia.
 - Chrome menguji empat viewport, dua tema, sidebar desktop terbuka/ringkas, dan interaksi sentuh. Skenario data mencakup angka fixture independen, batas periode, presisi sampai Rp10.239.999.999.999.989,77, respons tertunda, retry, dan sesi berakhir. Audit pengembangan mencocokkan relasi simulasi dan checksum 16 tabel.
 - Review pengguna menjadi gerbang Phase 12.3. Regresi penuh dan audit integrasi akhir dijadwalkan pada tahap itu. [Panduan Dashboard](../README.md#dashboard-ui-phase-122) · [Keputusan](DECISIONS.md#phase-122--dashboard-ui--data-visualization) · [Bukti pengujian](TESTING.md#phase-122--dashboard-ui--data-visualization)
+- Koreksi dari `14c08df` menerapkan pemilih periode empat segmen, rentang tanggal panjang, dan ikon Muat Ulang pada header. Build, lint, dan matriks Chrome terarah lulus. [Desain](DESIGN.md#dashboard) · [Bukti pengujian](TESTING.md#koreksi-pemilih-periode-dashboard)
 
 ## Phase 12.1 — Dashboard Engine & Data Integration
 

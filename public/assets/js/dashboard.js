@@ -7,6 +7,7 @@ const count = (value) => formatReportValue(value, 'count');
 const date = (value) => formatReportValue(value, 'date');
 const countMetrics = new Set(['servis_proses', 'transaksi_selesai']);
 const dayMs = 86_400_000;
+const longDate = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 
 function renderMetrics(root, { kpi, definisi, periode, tanggal_acuan }) {
     const range = `${date(periode.awal)} – ${date(periode.akhir)} WIB`;
@@ -90,7 +91,7 @@ const first = root.querySelector('#dashboard-awal');
 const last = root.querySelector('#dashboard-akhir');
 const dateError = root.querySelector('#dashboard-date-error');
 const range = root.querySelector('[data-dashboard-range]');
-const refresh = root.querySelector('[data-dashboard-refresh]');
+const refresh = document.querySelector('[data-dashboard-refresh]');
 const loading = root.querySelector('[data-dashboard-loading]');
 const error = root.querySelector('[data-dashboard-error]');
 const content = root.querySelector('[data-dashboard-content]');
@@ -102,6 +103,7 @@ function resetDisplay() {
     chart.clear();
     content.hidden = error.hidden = loading.hidden = dateError.hidden = true;
     range.textContent = '';
+    range.parentElement.hidden = true;
     first.removeAttribute('aria-invalid');
     last.removeAttribute('aria-invalid');
     mode.removeAttribute('aria-invalid');
@@ -115,8 +117,9 @@ function invalidDate(message, field) {
 }
 
 function periodParameters() {
-    const parameters = new URLSearchParams({ periode: mode.value });
-    if (mode.value !== 'kustom') return parameters;
+    const selected = mode.querySelector(':checked').value;
+    const parameters = new URLSearchParams({ periode: selected });
+    if (selected !== 'kustom') return parameters;
     if (!first.value || !last.value) {
         return invalidDate('Isi tanggal awal dan tanggal akhir untuk menerapkan periode.', !first.value ? first : last);
     }
@@ -167,7 +170,9 @@ async function loadDashboard() {
         renderMetrics(root, data);
         renderAttention(root, data);
         renderRecent(root, data);
-        range.textContent = `${date(data.periode.awal)} – ${date(data.periode.akhir)} WIB`;
+        const { awal, akhir } = data.periode;
+        range.textContent = [awal, ...(awal === akhir ? [] : [akhir])].map((value) => longDate.format(new Date(value))).join(' – ');
+        range.parentElement.hidden = false;
         loading.hidden = true;
         content.hidden = false;
         chart.render(data.grafik);
@@ -179,8 +184,8 @@ async function loadDashboard() {
     }
 }
 
-mode.addEventListener('change', () => {
-    dates.hidden = mode.value !== 'kustom';
+mode.addEventListener('change', (event) => {
+    dates.hidden = event.target.value !== 'kustom';
     loadDashboard();
 });
 for (const input of [first, last]) input.addEventListener('change', loadDashboard);

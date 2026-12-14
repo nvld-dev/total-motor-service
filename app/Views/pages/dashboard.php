@@ -20,37 +20,42 @@ $attention = [
 ];
 $columns = ['Nota', 'Tanggal (WIB)', 'Jenis', 'Pelanggan / No. Polisi', 'Total', 'Transaksi', 'Pembayaran'];
 
-View::render('components/page-header', [
-    'title' => 'Dashboard',
-    'action' => ['label' => 'Transaksi Baru', 'icon' => 'plus', 'href' => '/transaksi/baru'],
-]);
 ?>
+<header class="page-header dashboard-header">
+    <div><h1>Dashboard</h1></div>
+    <div class="page-header-actions">
+        <div class="dashboard-refresh">
+            <?php View::render('components/button', ['label' => 'Muat Ulang', 'icon' => 'refresh-cw',
+                'variant' => 'icon', 'disabled' => true, 'controls' => ['dashboard-refresh' => '']]); ?>
+            <span class="dashboard-refresh-tooltip" aria-hidden="true">Muat Ulang</span>
+        </div>
+        <?php View::render('components/button', ['label' => 'Transaksi Baru', 'icon' => 'plus', 'href' => '/transaksi/baru']); ?>
+    </div>
+</header>
 <div class="dashboard" data-dashboard>
     <section class="card dashboard-period" aria-label="Filter periode Dashboard">
-        <div class="dashboard-filter">
-            <div class="field">
-                <label for="dashboard-period">Periode Dashboard</label>
-                <select id="dashboard-period" disabled>
-                    <option value="hari_ini">Hari Ini</option>
-                    <option value="minggu">Minggu</option>
-                    <option value="bulan" selected>Bulan</option>
-                    <option value="kustom">Periode</option>
-                </select>
-            </div>
-            <div class="dashboard-dates" hidden>
-                <?php foreach (['awal' => 'Tanggal Awal', 'akhir' => 'Tanggal Akhir'] as $key => $label): ?>
-                    <div class="field">
-                        <label for="dashboard-<?= $key ?>"><?= $label ?></label>
-                        <input id="dashboard-<?= $key ?>" type="date" min="1000-01-01"
-                            aria-describedby="dashboard-date-error" required>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-            <?php View::render('components/button', ['label' => 'Muat Ulang', 'icon' => 'rotate-ccw',
-                'variant' => 'secondary', 'disabled' => true, 'controls' => ['dashboard-refresh' => '']]); ?>
-            <p class="caption dashboard-range" data-dashboard-range role="status"></p>
+        <fieldset class="dashboard-segments" id="dashboard-period" aria-label="Periode Dashboard" disabled>
+            <?php foreach (['hari_ini' => 'Hari Ini', 'minggu' => 'Minggu', 'bulan' => 'Bulan', 'kustom' => 'Periode'] as $key => $label): ?>
+                <label>
+                    <input class="sr-only" type="radio" name="dashboard-period" value="<?= $key ?>" <?= $key === 'bulan' ? 'checked' : '' ?>>
+                    <span><?= $label ?></span>
+                </label>
+            <?php endforeach; ?>
+        </fieldset>
+        <div class="dashboard-dates" hidden>
+            <?php foreach (['awal' => 'Tanggal Awal', 'akhir' => 'Tanggal Akhir'] as $key => $label): ?>
+                <div class="field">
+                    <label for="dashboard-<?= $key ?>"><?= $label ?></label>
+                    <input id="dashboard-<?= $key ?>" type="date" min="1000-01-01"
+                        aria-describedby="dashboard-date-error" required>
+                </div>
+            <?php endforeach; ?>
         </div>
         <p class="field-error" id="dashboard-date-error" role="alert" hidden></p>
+        <p class="caption dashboard-range" hidden>
+            <?php View::icon('calendar-days', 16); ?>
+            <span data-dashboard-range role="status"></span>
+        </p>
     </section>
     <div data-dashboard-loading>
         <?php View::render('components/data-state', ['state' => 'loading', 'title' => 'Memuat Dashboard']); ?>
