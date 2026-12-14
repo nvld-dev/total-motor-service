@@ -1,0 +1,386 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const screenshots = new URL('../storage/ui-testing/phase12-2/', import.meta.url);
+const dimensions = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
+const api = '**/api/dashboard?*';
+const month = ['2024-02-01', '2024-02-29'];
+const scope = '[data-dashboard-range]';
+const expectedKpi = ['Rp331,45', 'Rp77,45', 'Rp238,70', 'Rp160,80', '1', '4'];
+const date = (iso) => iso.split('-').reverse().join('/');
+const positive = 'Rp10.239.999.999.999.989,77';
+const negative = '−' + positive;
+const metrics = (page) => page.locator('.dashboard-kpis .kpi-value');
+
+async function waitPeriod(page, [first, last]) {
+    await page.waitForFunction(([selector, expected]) =>
+        document.querySelector(selector)?.textContent === expected && Object.keys(globalThis.Chart.instances).length >= 2,
+    [scope, `${date(first)} – ${date(last)} WIB`]);
+}
+
+async function setPeriod(page, first, last) {
+    const period = page.locator('#dashboard-period');
+    if (await period.inputValue() !== 'kustom') await period.selectOption('kustom');
+    // Set both inputs together, as a user completing the second date would submit the draft.
+    await page.evaluate(([start, end]) => {
+        document.querySelector('#dashboard-awal').value = start;
+        const input = document.querySelector('#dashboard-akhir');
+        input.value = end;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, [first, last]);
+}
+
+async function composition(page, [servis, retail]) {
+    assert.equal(await page.locator('[data-composition-total]').textContent(), String(servis + retail));
+    assert.equal(await page.locator('[data-composition-servis]').textContent(), String(servis));
+    assert.equal(await page.locator('[data-composition-retail]').textContent(), String(retail));
+    const active = await page.evaluate(() => Object.keys(Chart.instances).length);
+    assert.equal(active, servis + retail ? 3 : 2);
+    assert.equal(await page.locator('[data-composition-empty]').isVisible(), servis + retail === 0);
+}
+
+async function layout(page, desktop) {
+    await page.evaluate(() => document.fonts.ready);
+    const result = await page.evaluate(() => {
+        const rect = (el) => el.getBoundingClientRect();
+        const cards = [...document.querySelectorAll('.dashboard-kpis .kpi')];
+        const filter = [...document.querySelectorAll('.dashboard-filter :is(input, select, button)')];
+        return {
+            page: document.documentElement.scrollWidth,
+            viewport: document.documentElement.clientWidth,
+            rows: new Set(cards.map((card) => rect(card).top)).size,
+            heights: cards.map((card) => rect(card).height),
+            indent: getComputedStyle(cards[0].querySelector('.kpi-value')).marginLeft,
+            filterBottom: new Set(filter.map((control) => rect(control).bottom)).size,
+            filterSize: filter.every((control) => rect(control).height === 40 && getComputedStyle(control).fontSize === '12px'),
+            canvases: [...document.querySelectorAll('.dashboard-plot:not([hidden]) canvas')].every((canvas) =>
+                rect(canvas).width > 0 && rect(canvas).width <= rect(canvas.parentElement).width + 1),
+            kpiFits: cards.every((card) => card.scrollWidth <= card.clientWidth + 1),
+        };
+    });
+    assert.equal(result.page, result.viewport, 'Tidak ada overflow dokumen');
+    assert.equal(result.indent, '13px');
+    assert.ok(result.heights.every((height) => height >= 89));
+    if (desktop) {
+        assert.equal(result.rows, 1, 'Enam KPI dalam satu baris');
+        assert.equal(result.filterBottom, 1, 'Kontrol filter desktop sejajar');
+    }
+    assert.ok(result.filterSize && result.canvases && result.kpiFits, JSON.stringify(result));
+}
+
+async function tooltip(page, group, bucket) {
+    const canvas = page.locator(`[data-dashboard-financial="${group}"] canvas`);
+    await canvas.scrollIntoViewIfNeeded();
+    const point = await canvas.evaluate((el, index) => {
+        const chart = Chart.getChart(el);
+        return { x: chart.scales.x.getPixelForValue(index), y: chart.chartArea.top + 12 };
+    }, bucket);
+    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+        await canvas.tap({ position: point });
+    } else {
+        await canvas.hover({ position: point });
+    }
+    await page.waitForFunction(([key, index]) => {
+        const chart = Chart.getChart(document.querySelector(`[data-dashboard-financial="${key}"] canvas`));
+        return chart.tooltip?.dataPoints?.[0]?.dataIndex === index && chart.tooltip.opacity > 0;
+    }, [group, bucket]);
+    return canvas.evaluate((el) => Chart.getChart(el).tooltip.body.flatMap(({ lines }) => lines));
+}
+
+async function testPeriods(page, base, today) {
+    const period = page.locator('#dashboard-period');
+    await period.selectOption('hari_ini');
+    await waitPeriod(page, [today, today]);
+    const monday = new Date(today);
+    monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+    await period.selectOption('minggu');
+    await waitPeriod(page, [monday.toISOString().slice(0, 10), today]);
+    await period.selectOption('bulan');
+    await waitPeriod(page, [today.slice(0, 8) + '01', today]);
+    assert.equal(await metrics(page).nth(3).textContent(), 'Rp40,50');
+    await period.selectOption('kustom');
+    await page.locator('#dashboard-akhir').fill('');
+    await page.locator('#dashboard-awal').fill(month[0]);
+    assert.equal(await page.locator('#dashboard-date-error').isVisible(), true);
+    await page.locator('#dashboard-akhir').fill(month[1]);
+    await waitPeriod(page, month);
+    const cases = [
+        ['2024-01-01', '2024-01-31', 'harian', 31, [0, 0]],
+        ['2024-01-01', '2024-02-01', 'bulanan', 2, [0, 0]],
+        ['2023-12-20', '2024-12-19', 'bulanan', 13, [1, 3]],
+        ['2024-02-02', '2024-02-02', 'harian', 1, [0, 1]],
+        ['2024-02-29', '2024-02-29', 'harian', 1, [1, 0]],
+        ['2020-02-01', '2020-02-29', 'harian', 29, [0, 0]],
+    ];
+    for (const [first, last, granularity, buckets, breakdown] of cases) {
+        await setPeriod(page, first, last);
+        await waitPeriod(page, [first, last]);
+        assert.match(await page.locator('[data-bucket-caption]').first().textContent(), new RegExp(granularity));
+        assert.equal(await page.locator('#dashboard-performance-bucket option').count(), buckets);
+        await composition(page, breakdown);
+    }
+    assert.deepEqual(await metrics(page).allTextContents(), ['Rp0', 'Rp0', 'Rp0', 'Rp0', '1', '0']);
+    assert.equal(await page.locator('.dashboard-note:visible').count(), 5);
+
+    const requests = [];
+    const capture = (request) => { if (request.url().startsWith(base + '/api/dashboard?')) requests.push(request.url()); };
+    page.on('request', capture);
+    const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+    for (const [first, last, message] of [
+        ['2023-12-20', '2024-12-20', /366 hari/],
+        ['2024-02-02', '2024-02-01', /sejak tanggal awal/],
+        [today, tomorrow, /sampai hari ini/],
+    ]) {
+        await setPeriod(page, first, last);
+        assert.match(await page.locator('#dashboard-date-error').textContent(), message);
+        assert.equal(await page.locator('[data-dashboard-content]').isVisible(), false);
+        assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), 0);
+    }
+    assert.deepEqual(requests, []);
+    page.off('request', capture);
+
+    await setPeriod(page, '2025-01-01', '2025-02-01');
+    await waitPeriod(page, ['2025-01-01', '2025-02-01']);
+    assert.equal(await metrics(page).nth(1).textContent().then((value) => value.startsWith('−')), true);
+    await setPeriod(page, '2025-01-01', '2025-01-01');
+    await waitPeriod(page, ['2025-01-01', '2025-01-01']);
+    assert.equal(await metrics(page).nth(1).textContent(), negative);
+    assert.ok((await tooltip(page, 'performance', 0)).includes('Laba Bersih Sederhana: ' + negative));
+    assert.ok((await tooltip(page, 'cash', 0)).includes('Biaya Operasional: ' + positive));
+    await page.locator('[data-dashboard-financial="cash"] summary').click();
+    assert.ok((await page.locator('[data-dashboard-financial="cash"] dl').textContent()).includes(positive));
+    await page.locator('[data-dashboard-financial="cash"] summary').click();
+
+    await setPeriod(page, ...month);
+    await waitPeriod(page, month);
+    const sums = await page.evaluate(() => [...document.querySelectorAll('[data-dashboard-financial] canvas')].flatMap((canvas) =>
+        Chart.getChart(canvas).data.datasets.map(({ decimals }) => decimals.reduce((sum, value) =>
+            sum + BigInt(value.replace('.', '')), 0n).toString())));
+    assert.deepEqual(sums, ['33145', '16370', '7745', '23870', '3940', '20000']);
+    const zeros = await tooltip(page, 'performance', 16);
+    assert.deepEqual(zeros, ['Omzet: Rp0', 'HPP: Rp0', 'Laba Bersih Sederhana: Rp0']);
+    const comparison = await page.evaluate(async () => {
+        const response = await fetch('/api/laporan?awal=2024-02-01&akhir=2024-02-29', { headers: { Accept: 'application/json' } });
+        const { ringkasan: r } = await response.json();
+        return [r.pendapatan.total, r.laba_rugi.laba_bersih, r.arus_kas.kas_masuk, r.piutang.piutang.saldo];
+    });
+    assert.deepEqual(comparison, ['331.45', '77.45', '238.70', '160.80']);
+}
+
+async function requestsAndRetry(page, today, context, base) {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    await page.route(api, async (route) => {
+        if (!route.request().url().includes('periode=hari_ini')) return route.continue();
+        const response = await route.fetch();
+        await gate;
+        await route.fulfill({ response });
+    });
+    // Simulate a response that arrives despite cancellation.
+    await page.evaluate(() => {
+        const original = window.fetch;
+        window.fetch = async (url, options) => {
+            if (!String(url).includes('periode=hari_ini')) return original(url, options);
+            const response = await original(url, { ...options, signal: undefined });
+            await response.clone().json();
+            document.documentElement.dataset.deliveredPeriod = 'hari_ini';
+            return response;
+        };
+    });
+    try {
+        await page.locator('#dashboard-period').selectOption('hari_ini');
+        await page.locator('[data-dashboard-loading]').waitFor();
+        assert.equal(await page.locator('[data-dashboard-loading]').isVisible(), true);
+        assert.equal(await page.locator('[data-dashboard-content]').isVisible(), false);
+        await page.locator('#dashboard-period').selectOption('bulan');
+        const current = [today.slice(0, 8) + '01', today];
+        await waitPeriod(page, current);
+        release();
+        await page.waitForFunction(() => document.documentElement.dataset.deliveredPeriod === 'hari_ini');
+        const currentRange = await page.locator(scope).textContent();
+        assert.equal(currentRange, `${date(current[0])} – ${date(current[1])} WIB`);
+    } finally {
+        release();
+        await page.unroute(api);
+    }
+
+    await setPeriod(page, ...month);
+    await waitPeriod(page, month);
+    await page.route(api, (route) => route.fulfill({ status: 503, body: 'Uji layanan gagal' }), { times: 1 });
+    await page.locator('[data-dashboard-refresh]').click();
+    await page.locator('[data-dashboard-error]').waitFor();
+    assert.equal(await page.locator('[data-dashboard-content]').isVisible(), false);
+    assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), 0);
+    const retry = page.waitForRequest((request) => request.url().includes('awal=2024-02-01&akhir=2024-02-29'));
+    await page.locator('[data-dashboard-retry]').click();
+    await retry;
+    await waitPeriod(page, month);
+    assert.deepEqual(await metrics(page).allTextContents(), expectedKpi);
+    await page.route(api, async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        data.transaksi_terbaru = [];
+        await route.fulfill({ response, json: data });
+    }, { times: 1 });
+    await page.locator('[data-dashboard-refresh]').click();
+    await page.locator('[data-dashboard-recent-empty]').waitFor();
+    assert.equal(await page.locator('.dashboard-note:visible').count(), 0);
+    await waitPeriod(page, month);
+    await context.clearCookies();
+    await page.locator('[data-dashboard-refresh]').click();
+    await page.waitForURL(base + '/login');
+}
+
+export async function dashboardBrowserTests({ base, cookie, php, root, tag }) {
+    const fixture = spawn(php, ['tests/dashboard.php', tag, '--browser'], {
+        cwd: root, env: { ...process.env, APP_ENV: 'test' }, windowsHide: true,
+    });
+    let output = '';
+    let errors = '';
+    const exited = new Promise((resolve, reject) => {
+        fixture.once('error', reject);
+        fixture.once('close', resolve);
+    });
+    const ready = new Promise((resolve) => fixture.stdout.on('data', (data) => {
+        output += data;
+        const match = output.match(/^READY (.+)\r?\n/m);
+        if (match) resolve(JSON.parse(match[1]));
+    }));
+    fixture.stderr.on('data', (data) => { errors += data; });
+    let browser;
+    try {
+        const ids = await Promise.race([ready, exited.then(() => { throw new Error(errors || 'Fixture berhenti sebelum siap.'); })]);
+        const library = process.env.TMS_PLAYWRIGHT_PATH ? pathToFileURL(process.env.TMS_PLAYWRIGHT_PATH)
+            : new URL('../storage/ui-testing/node_modules/playwright-core/index.mjs', import.meta.url);
+        const { chromium } = await import(library.href);
+        browser = await chromium.launch({
+            executablePath: process.env.TMS_CHROME_PATH
+                ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
+            headless: true, args: ['--no-proxy-server', '--disable-background-networking'],
+        });
+        await mkdir(screenshots, { recursive: true });
+        console.log(`[Chrome] ${browser.version()}`);
+        for (const [width, height] of dimensions) {
+            for (const theme of ['light', 'dark']) {
+                const desktop = width >= 1024;
+                const context = await browser.newContext({
+                    viewport: { width, height }, colorScheme: theme, isMobile: width === 390,
+                    hasTouch: !desktop, timezoneId: 'Pacific/Honolulu',
+                });
+                try {
+                    const delimiter = cookie.indexOf('=');
+                    await context.addCookies([{ name: cookie.slice(0, delimiter), value: cookie.slice(delimiter + 1), url: base }]);
+                    const page = await context.newPage();
+                    page.setDefaultTimeout(12_000);
+                    const failures = [];
+                    page.on('pageerror', (error) => failures.push(error.message));
+                    page.on('console', (message) => {
+                        if (message.type() === 'error' && !/status of (?:401|503)/.test(message.text())) failures.push(message.text());
+                    });
+                    if (width === 1440 && theme === 'light') {
+                        let release;
+                        const gate = new Promise((resolve) => { release = resolve; });
+                        await page.route(api, async (route) => {
+                            await gate;
+                            await route.continue();
+                        }, { times: 1 });
+                        try {
+                            await page.goto(base + '/dashboard');
+                            await page.locator('[data-dashboard-loading]').waitFor();
+                            assert.equal(await page.locator('[data-dashboard-content]').isVisible(), false);
+                        } finally {
+                            release();
+                        }
+                    } else {
+                        await page.goto(base + '/dashboard');
+                    }
+                    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', dateStyle: 'short' }).format(new Date());
+                    await waitPeriod(page, [today.slice(0, 8) + '01', today]);
+                    assert.equal(await page.locator('#dashboard-period').inputValue(), 'bulan');
+                    assert.equal(await page.locator('#dashboard-akhir').getAttribute('max'), today);
+                    assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+                    assert.equal(await page.locator('.bottom-navigation').isVisible(), !desktop);
+
+                    await setPeriod(page, ...month);
+                    await waitPeriod(page, month);
+                    assert.deepEqual(await metrics(page).allTextContents(), expectedKpi);
+                    await composition(page, [1, 3]);
+                    const recent = page.locator('.dashboard-note:visible');
+                    assert.equal(await recent.count(), 5);
+                    for (const [index, id] of ids.entries()) {
+                        assert.equal(await recent.nth(index).getAttribute('href'), `/transaksi/detail?id_transaksi=${id}`);
+                    }
+                    assert.match(await page.locator('[data-field="customer"]:visible').first().textContent(), /Dummy snapshot/);
+                    assert.match(await page.locator('[data-field="plate"]:visible').first().textContent(), /BM 0 ZZ/);
+                    assert.match(await page.locator('[data-field="total"]:visible').first().textContent(), /Rp20,25/);
+                    assert.equal(await page.locator('[data-field="customer"]:visible').nth(1).textContent(), 'Tanpa Pelanggan');
+                    assert.deepEqual((await page.locator('[data-field="status"]:visible').allTextContents()).map((v) => v.trim()),
+                        ['Proses', 'Selesai', 'Batal', 'Proses', 'Proses']);
+                    assert.equal((await page.locator('[data-field="payment"]:visible').first().textContent()).trim(), 'Belum Bayar');
+                    assert.deepEqual(await page.locator('.dashboard-attention strong').allTextContents(),
+                        ['1 nota', '1 SKU', '2 SKU', '3 jadwal', '2 nota · Rp160,80']);
+                    assert.match(await page.locator('[data-attention="piutang"] small').textContent(), /29\/02\/2024/);
+                    assert.match(await page.locator('[data-attention="pengingat_servis"] small').textContent(), /1 H-7.*1 hari ini.*1 lewat/);
+                    assert.deepEqual(await page.locator('.dashboard-attention a').evaluateAll((links) => links.map((link) => link.pathname)),
+                        ['/transaksi', '/suku-cadang', '/suku-cadang', '/pengingat-servis', '/laporan']);
+                    assert.equal(await page.locator('[data-dashboard-all]').getAttribute('href'), '/transaksi');
+                    assert.equal(await page.locator('.page-header a').getAttribute('href'), '/transaksi/baru');
+                    await layout(page, desktop);
+                    await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}${desktop ? '-expanded' : ''}.png`, screenshots)), fullPage: true });
+                    if (desktop) {
+                        await page.locator('#sidebar-toggle').click();
+                        await layout(page, true);
+                        await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}-collapsed.png`, screenshots)), fullPage: true });
+                        await page.locator('#sidebar-toggle').click();
+                        await page.locator('#dashboard-period').focus();
+                        await page.keyboard.press('Tab');
+                        assert.equal(await page.locator(':focus').getAttribute('id'), 'dashboard-awal');
+                        await page.locator('[data-dashboard-refresh]').focus();
+                        await page.keyboard.press('Tab');
+                        assert.equal(await page.locator(':focus').getAttribute('aria-expanded'), 'true');
+                        await page.keyboard.press('Escape');
+                        assert.equal(await page.locator(':focus').getAttribute('aria-expanded'), 'false');
+                    }
+                    assert.ok((await tooltip(page, 'performance', 28)).includes('Omzet: Rp170,55'));
+                    if (theme === 'light') {
+                        await setPeriod(page, '2025-01-01', '2025-01-01');
+                        await waitPeriod(page, ['2025-01-01', '2025-01-01']);
+                        assert.equal(await metrics(page).nth(1).textContent(), negative);
+                        await layout(page, desktop);
+                    }
+                    if (width === 1440 && theme === 'light') {
+                        await testPeriods(page, base, today);
+                        const previous = await page.evaluate(() => Object.keys(Chart.instances));
+                        await page.locator('#theme-toggle').click();
+                        assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+                        await page.waitForFunction((ids) => Object.keys(Chart.instances).every((id) => !ids.includes(id)), previous);
+                        await composition(page, [1, 3]);
+                        await page.setViewportSize({ width: 1130, height: 900 });
+                        await page.waitForFunction(() => {
+                            const canvas = document.querySelector('[data-dashboard-financial] canvas');
+                            return Math.abs(Chart.getChart(canvas).width - canvas.parentElement.clientWidth) < 2;
+                        });
+                        await composition(page, [1, 3]);
+                        const detail = await page.request.get(base + await recent.first().getAttribute('href'));
+                        assert.equal(detail.status(), 200);
+                        await requestsAndRetry(page, today, context, base);
+                    }
+                    assert.deepEqual(failures, []);
+                    console.log(`[PASS] Dashboard ${width}×${height} ${theme}${desktop ? ' sidebar expanded/collapsed' : ' kartu dan navigasi mobile'}`);
+                } finally {
+                    await context.close();
+                }
+            }
+        }
+    } finally {
+        try {
+            await browser?.close();
+        } finally {
+            fixture.stdin.end('\n');
+            assert.equal(await exited, 0, errors || output);
+            console.log(output.split(/\r?\n/).filter((line) => line.startsWith('[PASS]')).join('\n'));
+        }
+    }
+}

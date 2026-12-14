@@ -23,7 +23,7 @@ export async function dashboardTests({ base, client, login, fixture, server, php
     assert.equal((await login(agent)).status, 303);
     const page = await agent.request('/dashboard');
     assert.equal(page.status, 200);
-    assert.match(page.body, /Dashboard operasional belum tersedia/);
+    assert.match(page.body, /data-dashboard-content/);
     const response = await agent.request(route, { headers });
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /^application\/json/);

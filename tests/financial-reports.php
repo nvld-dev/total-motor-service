@@ -145,8 +145,9 @@ final class FinancialReportFixture
         }
     }
 
-    public function prepareDashboardOperations(): array
+    public function prepareDashboardOperations(?DateTimeImmutable $today = null): array
     {
+        $today ??= new DateTimeImmutable('2026-12-14', new DateTimeZone('Asia/Jakarta'));
         $this->part('EMPTY-', '0.00', 0, 1);
         $this->part('LOW-', '0.00', 5, 1);
         $this->part('INACTIVE-', '0.00', 0, 0);
@@ -161,7 +162,8 @@ final class FinancialReportFixture
                 'id_kendaraan' => $vehicle, 'no_polisi' => $plate, 'status_transaksi' => 'selesai',
                 'tanggal_selesai' => '2026-11-01 11:00:00',
             ]);
-            $target = ['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-22', '2026-12-20', '2026-12-12', '2026-12-11'][$index];
+            $offset = ['-7 days', '+0 days', '+7 days', '+8 days', '+6 days', '-2 days', '-3 days'][$index];
+            $target = $today->modify($offset)->format('Y-m-d');
             $this->insert('jadwal_servis', ['id_transaksi' => $source, 'interval_bulan' => 1,
                 'tanggal_servis_berikutnya' => $target, 'status' => $index === 5 ? 'nonaktif' : 'aktif']);
             if ($index === 6) {

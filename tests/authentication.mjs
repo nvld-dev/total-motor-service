@@ -203,7 +203,7 @@ async function requestTests(base) {
     assert.equal(dashboard.status, 200);
     assert.equal(dashboard.headers.get('cache-control'), 'no-store');
     bodyIncludes(dashboard, 'Admin Dummy &lt;TMS&gt;');
-    bodyIncludes(dashboard, 'Dashboard operasional belum tersedia');
+    bodyIncludes(dashboard, 'data-dashboard-content');
     const logoutToken = token(dashboard);
     check(logoutToken !== csrf && !dashboard.body.includes(password), 'Token dirotasi dan password tidak dirender.');
     pass('Login aktif dari MySQL, trim username, password utuh, regenerasi sesi, redirect tetap, dashboard terlindungi');
@@ -336,6 +336,12 @@ try {
     if (process.argv.includes('--dashboard')) {
         const { dashboardTests } = await import('./dashboard.mjs');
         await dashboardTests({ base, client, login, fixture, server, php, root, tag, password });
+        if (process.argv.includes('--browser')) {
+            const { dashboardBrowserTests } = await import('./dashboard-browser.mjs');
+            const agent = client(base);
+            check((await login(agent)).status === 303, 'Sesi aktif untuk Chrome.');
+            await dashboardBrowserTests({ base, cookie: agent.cookie(), php, root, tag });
+        }
     } else if (process.argv.includes('--financial-integration')) {
         const { financialIntegrationTests } = await import('./financial-integration.mjs');
         await financialIntegrationTests({ base, client, login, php, root, tag, password });

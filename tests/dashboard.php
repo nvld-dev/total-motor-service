@@ -42,14 +42,26 @@ $now = new DateTimeImmutable('2026-12-13 17:00:00', new DateTimeZone('UTC'));
 $dashboard = new DashboardService($pdo);
 $read = static fn (string $first, string $last): array => $dashboard->read(['periode' => 'kustom', 'awal' => $first, 'akhir' => $last], $now);
 $reports = new FinancialReportService($pdo);
+$browser = in_array('--browser', $argv, true);
 
 try {
     $pdo->beginTransaction();
     $ids = $fixture->prepare();
-    $recentIds = $fixture->prepareDashboardOperations();
-    $fixture->prepareInventoryLoad();
+    $recentIds = $fixture->prepareDashboardOperations($browser
+        ? new DateTimeImmutable('today', new DateTimeZone('Asia/Jakarta')) : null);
+    if (!$browser) {
+        $fixture->prepareInventoryLoad();
+    }
     $pdo->commit();
     $before = checksumReport($pdo);
+    if ($browser) {
+        echo 'READY ' . json_encode(array_slice($recentIds, 0, 5), JSON_THROW_ON_ERROR) . PHP_EOL;
+        fflush(STDOUT);
+        fgets(STDIN);
+        equalReport(checksumReport($pdo), $before, 'UI Dashboard hanya membaca seluruh tabel');
+        echo "[PASS] Checksum tabel tetap sama selama uji Dashboard UI\n";
+        return;
+    }
 
     $default = $dashboard->read([], $now);
     equalReport($default['tanggal_acuan'], '2026-12-14', 'Batas tengah malam WIB');

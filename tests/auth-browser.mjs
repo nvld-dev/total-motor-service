@@ -133,10 +133,10 @@ async function reviewLogin(context, base, credentials, theme, width, height, scr
     await password.fill(credentials.password);
     await button.click();
     await page.waitForURL('**/dashboard');
-    await page.getByText('Dashboard operasional belum tersedia').waitFor();
+    await page.locator('[data-dashboard-content]').waitFor();
     assert.equal(await root.getAttribute('data-theme'), theme);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-    assert.equal(await page.locator('.kpi-grid').count(), 0);
+    assert.equal(await page.locator('.dashboard-kpis .kpi').count(), 6);
     const account = page.locator('.topbar summary');
     assert.equal(await account.getAttribute('aria-label'), 'Admin Dummy <TMS>');
     await account.click();

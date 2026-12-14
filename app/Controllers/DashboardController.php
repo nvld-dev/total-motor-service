@@ -28,6 +28,7 @@ final class DashboardController
             'appName' => $this->appName,
             'navigation' => require dirname(__DIR__, 2) . '/config/navigation.php',
             'active' => 'dashboard',
+            'script' => '/assets/js/dashboard.js',
             'navigationUrls' => ['dashboard' => '/dashboard', 'pelanggan' => '/pelanggan', 'kendaraan' => '/kendaraan', 'suku-cadang' => '/suku-cadang', 'jasa-servis' => '/jasa-servis', 'persediaan' => '/persediaan'],
             'page' => 'pages/dashboard',
             'accountName' => $account['nama'],

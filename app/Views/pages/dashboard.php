@@ -3,9 +3,167 @@ declare(strict_types=1);
 
 use App\Helpers\View;
 
-View::render('components/page-header', ['title' => 'Dashboard', 'description' => 'Halaman internal administrator.']);
-View::render('components/alert', [
-    'tone' => 'info',
-    'title' => 'Dashboard operasional belum tersedia',
-    'message' => 'Ringkasan dan data operasional bengkel akan tersedia pada tahap integrasi dashboard.',
+$metrics = [
+    'pendapatan' => ['Pendapatan', 'circle-dollar-sign', 'brand'],
+    'laba_bersih' => ['Laba Bersih Sederhana', 'chart-no-axes-column-increasing', 'success'],
+    'kas_masuk' => ['Kas Masuk', 'arrow-down-left', 'success'],
+    'piutang' => ['Piutang', 'wallet', 'warning'],
+    'servis_proses' => ['Servis Proses', 'wrench', 'neutral'],
+    'transaksi_selesai' => ['Transaksi Selesai', 'receipt-text', 'neutral'],
+];
+$attention = [
+    'servis_proses' => ['Servis Proses', 'wrench'],
+    'stok_habis' => ['Stok Habis', 'package'],
+    'stok_menipis' => ['Stok Menipis', 'boxes'],
+    'pengingat_servis' => ['Pengingat Servis', 'calendar-clock'],
+    'piutang' => ['Piutang', 'wallet'],
+];
+$columns = ['Nota', 'Tanggal (WIB)', 'Jenis', 'Pelanggan / No. Polisi', 'Total', 'Transaksi', 'Pembayaran'];
+
+View::render('components/page-header', [
+    'title' => 'Dashboard',
+    'action' => ['label' => 'Transaksi Baru', 'icon' => 'plus', 'href' => '/transaksi/baru'],
 ]);
+?>
+<div class="dashboard" data-dashboard>
+    <section class="card dashboard-period" aria-label="Filter periode Dashboard">
+        <div class="dashboard-filter">
+            <div class="field">
+                <label for="dashboard-period">Periode Dashboard</label>
+                <select id="dashboard-period" disabled>
+                    <option value="hari_ini">Hari Ini</option>
+                    <option value="minggu">Minggu</option>
+                    <option value="bulan" selected>Bulan</option>
+                    <option value="kustom">Periode</option>
+                </select>
+            </div>
+            <div class="dashboard-dates" hidden>
+                <?php foreach (['awal' => 'Tanggal Awal', 'akhir' => 'Tanggal Akhir'] as $key => $label): ?>
+                    <div class="field">
+                        <label for="dashboard-<?= $key ?>"><?= $label ?></label>
+                        <input id="dashboard-<?= $key ?>" type="date" min="1000-01-01"
+                            aria-describedby="dashboard-date-error" required>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <?php View::render('components/button', ['label' => 'Muat Ulang', 'icon' => 'rotate-ccw',
+                'variant' => 'secondary', 'disabled' => true, 'controls' => ['dashboard-refresh' => '']]); ?>
+            <p class="caption dashboard-range" data-dashboard-range role="status"></p>
+        </div>
+        <p class="field-error" id="dashboard-date-error" role="alert" hidden></p>
+    </section>
+    <div data-dashboard-loading>
+        <?php View::render('components/data-state', ['state' => 'loading', 'title' => 'Memuat Dashboard']); ?>
+    </div>
+    <div class="card" data-dashboard-error hidden>
+        <?php View::render('components/data-state', ['state' => 'error', 'title' => 'Dashboard gagal dimuat',
+            'message' => 'Muat ulang data untuk periode yang dipilih.', 'action' => [
+                'label' => 'Coba Lagi', 'icon' => 'rotate-ccw', 'variant' => 'secondary',
+                'controls' => ['dashboard-retry' => ''],
+            ]]); ?>
+    </div>
+    <noscript><p>Aktifkan JavaScript untuk melihat ringkasan Dashboard.</p></noscript>
+    <div class="dashboard-content" data-dashboard-content hidden>
+        <section class="kpi-grid dashboard-kpis" aria-label="Ringkasan Dashboard">
+            <?php foreach ($metrics as $key => [$label, $icon, $tone]): ?>
+                <div data-dashboard-kpi="<?= $key ?>">
+                    <?php View::render('components/kpi', compact('label', 'icon', 'tone') + [
+                        'value' => '—', 'caption' => 'Definisi metrik',
+                    ]); ?>
+                </div>
+            <?php endforeach; ?>
+        </section>
+        <div class="dashboard-financial">
+            <?php foreach (['performance' => 'Kinerja Keuangan', 'cash' => 'Arus Kas'] as $key => $label): ?>
+                <section class="card dashboard-panel" aria-labelledby="dashboard-<?= $key ?>-title" data-dashboard-financial="<?= $key ?>">
+                    <h2 id="dashboard-<?= $key ?>-title"><?= $label ?></h2>
+                    <p class="caption" data-bucket-caption></p>
+                    <div class="dashboard-plot"><canvas aria-hidden="true"></canvas></div>
+                    <details>
+                        <summary>Rincian <?= $label ?></summary>
+                        <div class="field">
+                            <label for="dashboard-<?= $key ?>-bucket">Tanggal atau Bulan (WIB)</label>
+                            <select id="dashboard-<?= $key ?>-bucket"></select>
+                        </div>
+                        <dl data-bucket-values aria-live="polite"></dl>
+                    </details>
+                </section>
+            <?php endforeach; ?>
+        </div>
+        <div class="dashboard-operations">
+            <section class="card dashboard-panel" aria-labelledby="dashboard-composition-title">
+                <h2 id="dashboard-composition-title">Komposisi Transaksi</h2>
+                <p class="caption">Transaksi selesai pada periode aktif</p>
+                <div class="dashboard-composition">
+                    <div class="dashboard-plot"><canvas id="dashboard-composition" aria-hidden="true"></canvas></div>
+                    <div>
+                        <p class="dashboard-composition-total"><strong data-composition-total></strong> nota selesai</p>
+                        <p class="caption" data-composition-empty hidden>Belum ada transaksi selesai pada periode ini.</p>
+                        <dl class="dashboard-breakdown">
+                            <div><dt>Servis</dt><dd data-composition-servis></dd></div>
+                            <div><dt>Retail</dt><dd data-composition-retail></dd></div>
+                        </dl>
+                    </div>
+                </div>
+            </section>
+            <section class="card dashboard-panel" aria-labelledby="dashboard-attention-title">
+                <h2 id="dashboard-attention-title">Perhatian Operasional</h2>
+                <p class="caption" data-dashboard-current></p>
+                <ul class="dashboard-attention">
+                    <?php foreach ($attention as $key => [$label, $icon]): ?>
+                        <li data-attention="<?= $key ?>">
+                            <a>
+                                <?php View::icon($icon, 17); ?>
+                                <span><?= $label ?><small></small></span>
+                                <strong></strong>
+                            </a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        </div>
+        <section class="card" aria-labelledby="dashboard-recent-title">
+            <div class="dashboard-panel dashboard-recent-header">
+                <div>
+                    <h2 id="dashboard-recent-title">Transaksi Terbaru</h2>
+                    <p class="caption">Lima nota terakhir berdasarkan waktu pembuatan</p>
+                </div>
+                <a class="button button--secondary" data-dashboard-all>Lihat Semua</a>
+            </div>
+            <div class="table-wrap dashboard-recent-table">
+                <table class="data-table" aria-labelledby="dashboard-recent-title">
+                    <thead><tr><?php foreach ($columns as $column): ?><th scope="col"><?= $column ?></th><?php endforeach; ?></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="record-cards dashboard-recent-cards"></div>
+            <div data-dashboard-recent-empty hidden>
+                <?php View::render('components/data-state', ['state' => 'empty', 'title' => 'Belum ada transaksi']); ?>
+            </div>
+        </section>
+    </div>
+    <?php foreach (['servis', 'retail', 'proses', 'selesai', 'batal', 'belum_bayar', 'sebagian', 'lunas'] as $status): ?>
+        <template data-dashboard-badge="<?= $status ?>"><?php View::render('components/badge', compact('status')); ?></template>
+    <?php endforeach; ?>
+    <template data-dashboard-row>
+        <tr>
+            <td><a class="dashboard-note"></a></td><td data-field="date"></td><td data-field="kind"></td>
+            <td><span data-field="customer"></span><small class="caption" data-field="plate"></small></td>
+            <td data-field="total"></td><td data-field="status"></td><td data-field="payment"></td>
+        </tr>
+    </template>
+    <template data-dashboard-record>
+        <article class="record-card">
+            <h3><a class="dashboard-note"></a></h3>
+            <dl>
+                <div><dt>Tanggal (WIB)</dt><dd data-field="date"></dd></div>
+                <div><dt>Jenis</dt><dd data-field="kind"></dd></div>
+                <div><dt>Pelanggan</dt><dd data-field="customer"></dd></div>
+                <div><dt>No. Polisi</dt><dd data-field="plate"></dd></div>
+                <div><dt>Total</dt><dd data-field="total"></dd></div>
+                <div><dt>Transaksi</dt><dd data-field="status"></dd></div>
+                <div><dt>Pembayaran</dt><dd data-field="payment"></dd></div>
+            </dl>
+        </article>
+    </template>
+</div>

@@ -103,7 +103,7 @@ Fixture regresi database di-rollback. Pengujian HTTP autentikasi membuat akun du
 ## Autentikasi administrator
 
 - `GET /login` menampilkan formulir untuk pengunjung. `POST /login` memeriksa CSRF, validasi input, batas percobaan, status akun dan hash password. Jika lolos, ID sesi dan token CSRF diperbarui lalu browser diarahkan ke `/dashboard`. Kesalahan kredensial memakai pesan yang sama untuk username yang tidak dikenal, password salah, dan akun nonaktif.
-- `GET /dashboard` memeriksa sesi dan status akun melalui tabel `users`. Shell menggunakan nama administrator dari database dan menampilkan pemberitahuan bahwa dashboard operasional masih dalam pengembangan.
+- `GET /dashboard` memeriksa sesi dan status akun melalui tabel `users`. Shell menggunakan nama administrator dari database dan memuat ringkasan Dashboard melalui `GET /api/dashboard`.
 - Tombol **Keluar** pada sidebar, drawer dan dropdown akun meminta konfirmasi lalu mengirim `POST /logout`. Server memeriksa token CSRF, menghapus sesi dan cookie, lalu mengarahkan browser ke `/login`.
 - `routes/web.php` mendefinisikan metode HTTP dan akses. Akses bawaan rute baru adalah sesi aktif. Tentukan `access => 'guest'` untuk rute tamu. Router memeriksa CSRF pada metode mutasi. `/dev/ui` adalah rute publik khusus `APP_ENV=local` yang merender fixture demo tanpa mengakses database pengguna.
 
@@ -641,6 +641,17 @@ Hasil yang diharapkan adalah `302` pada root, `200` pada login dan CSS vhost khu
 - `transaksi_terbaru` memuat maksimal lima nota terkini dari seluruh jenis dan status dengan urutan `tanggal DESC, id_transaksi DESC`. Setiap entri berisi `id_transaksi`, `no_nota`, `tanggal`, `jenis`, snapshot `nama_pelanggan` dan `no_polisi`, `total` setelah diskon, `status_transaksi`, `status_pembayaran`, serta `url` menuju detail. Nilai snapshot yang memang kosong berbentuk `null`. `tautan` menyediakan akses ke transaksi baru, daftar transaksi, dan laporan.
 
 Nominal pada KPI, ringkasan, perhatian, grafik dan nota adalah string desimal dua digit. Komponen yang merender grafik dapat memakai representasi numerik khusus plotting dan mempertahankan string sumber untuk label nominal serta tooltip. `DashboardService` membungkus satu snapshot baca-saja bersama engine finansial, modul transaksi, suku cadang dan pengingat. [Keputusan Phase 12.1](docs/DECISIONS.md#phase-121--dashboard-engine--data-integration) · [Bukti pengujian](docs/TESTING.md#phase-121--dashboard-engine--data-integration)
+
+## Dashboard UI Phase 12.2
+
+Buka `/dashboard` setelah masuk. Enam kartu KPI mengikuti definisi Dashboard Engine. Pendapatan, laba bersih sederhana, kas masuk, dan transaksi selesai mengikuti periode aktif. Piutang menunjukkan nominal pada tanggal akhir. Servis Proses mengikuti kondisi terkini. Ikon pada kartu membuka definisi dan cakupan tanggal.
+
+- Pilih **Hari Ini**, **Minggu**, **Bulan**, atau **Periode**. Bulan berjalan adalah default. Minggu berjalan dimulai Senin. Periode kustom langsung diterapkan saat kedua tanggal valid, maksimum 366 hari inklusif sampai hari ini WIB menurut server. **Muat Ulang** dan **Coba Lagi** memakai periode yang dipilih.
+- **Kinerja Keuangan** menyajikan Omzet, HPP, dan Laba Bersih Sederhana. **Arus Kas** menyajikan Kas Masuk, Biaya Operasional, dan Total Kas Keluar. Backend menentukan apakah bucket harian (1–31 hari) atau bulanan (32–366 hari). Arahkan pointer atau ketuk kolom grafik untuk melihat nominal, atau buka **Rincian** dan pilih bucket melalui keyboard.
+- **Komposisi Transaksi** menghitung nota Servis dan Retail Selesai. **Perhatian Operasional** menautkan Servis Proses, kondisi stok, dan pengingat yang eligible ke modul terkait. Piutang menampilkan jumlah nota bersaldo, nominal, dan tanggal cutoff. Nilai persediaan dan kewajiban refund tersedia di Laporan.
+- **Transaksi Terbaru** menampilkan sampai lima nota termasuk Batal, dengan snapshot pelanggan dan nomor polisi, total setelah diskon, serta dua status terpisah. Klik nomor nota untuk detail atau **Lihat Semua** untuk daftar. **Transaksi Baru** membuka POS.
+
+`npm run build` menyiapkan Chart.js 4.5.1 dari npm beserta lisensi lokal. Nominal KPI, tabel, rincian, dan tooltip diformat dari string desimal melalui formatter Rupiah berbasis BigInt. Grafik memakai `Number` untuk koordinat dan label sumbu ringkas, sehingga selisih kecil pada nominal yang sangat besar dapat jatuh pada koordinat yang sama. [Implementasi dan batas presisi](docs/DECISIONS.md#phase-122--dashboard-ui--data-visualization) · [Reproduksi uji dan panduan review](docs/TESTING.md#phase-122--dashboard-ui--data-visualization)
 
 ## Dokumen proyek
 

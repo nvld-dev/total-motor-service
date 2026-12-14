@@ -324,7 +324,7 @@ foreach ($tmsPath in @('docs/PRD.md', 'storage/auth/local/sessions/')) {
 
 1. Buat akun dengan prompt privat dari [README](../README.md#membuat-administrator-awal). Buka `/dashboard` melalui jendela privat di `http://total-motor-service-2.test` dan pastikan formulir login tampil.
 2. Coba form kosong, password salah, dan tampilkan/sembunyikan password. Periksa fokus, pesan inline, dan indikator loading di kedua tema. Buka halaman pada perangkat mobile untuk memeriksa keterbacaan ketika keyboard tampil.
-3. Masuk dengan akun aktif. Pastikan shell menampilkan nama pada tabel `users` dan pemberitahuan dashboard sementara. Pilih **Keluar** lewat dropdown atau sidebar, batalkan sekali, lalu konfirmasi. Buka kembali `/dashboard` dan gunakan tombol Back untuk memastikan browser kembali ke login.
+3. Masuk dengan akun aktif dan pastikan shell menampilkan nama pada tabel `users`. Pada Dashboard Phase 12.2, tunggu ringkasan enam KPI. Pilih **Keluar** lewat dropdown atau sidebar, batalkan sekali, lalu konfirmasi. Buka kembali `/dashboard` dan gunakan tombol Back untuk memastikan browser kembali ke login.
 4. Tinjau `/dev/ui` dalam mode `local` untuk memeriksa komponen Phase 03. Gunakan runner untuk skenario rate limit dan timeout supaya percobaan uji terpisah dari akun Laragon.
 
 Tangkapan layar delapan kombinasi viewport/tema tersimpan lokal di `storage/ui-testing/phase04/`. Pemeriksaan cookie Secure memakai sinyal server yang disimulasikan. TLS deployment, perangkat fisik, dan pembaca layar belum diuji pada Phase 04.
@@ -1921,3 +1921,56 @@ $env:APP_ENV = 'local'
 ```
 
 Matriks browser khusus Dashboard dijadwalkan untuk Phase 12.2. Regresi penuh dijadwalkan untuk penutupan Phase 12. [Kontrak](../README.md#dashboard-engine-phase-121) · [Keputusan](DECISIONS.md#phase-121--dashboard-engine--data-integration)
+
+## Phase 12.2 — Dashboard UI & Data Visualization
+
+Pengujian 14 Desember 2026 WIB, dari checkpoint `d071fb2`. PHP 8.3.37, Node 24.18.0, MySQL 8.0.30, Chart.js 4.5.1, dan Chrome headless 158.0.8127.108. Fixture menggunakan `total_motor_service_2_test`.
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Dashboard Engine dan smoke HTTP | **PASS**. GET/HEAD, 401, 405, 422, `no-store`, rute detail/modul, rekonsiliasi finansial, snapshot konsisten saat commit bersamaan, dan penolakan UPDATE pada snapshot baca-saja. |
+| Periode dan scope | **PASS**. Default Bulan, Hari Ini, Senin untuk Minggu, dan Periode yang diterapkan dari input tanggal. Rentang 31/32 dan 366/367, akhir sebelum awal, tanggal masa depan, serta zona perangkat Honolulu teruji. Piutang 2 nota dengan Rp160,80 pada cutoff Februari dan Rp40,50 pada cutoff terkini. Servis Proses, stok, pengingat dan nota terbaru tetap mengikuti snapshot terkini. |
+| Angka fixture dan visualisasi | **PASS**. KPI Februari Rp331,45, Rp77,45, Rp238,70, Rp160,80, 1 servis proses, 4 selesai. Enam seri berjumlah Rp331,45, Rp163,70, Rp77,45, Rp238,70, Rp39,40, dan Rp200. Uji mencakup harian, bulanan, bucket nol, komposisi kosong/servis/retail/campuran, angka negatif, detail keyboard, dan tooltip. Nominal presisi positif dan negatif `Rp10.239.999.999.999.989,77` tampil utuh pada nilai yang relevan. |
+| Operasional dan transaksi | **PASS**. Servis Proses 1, stok habis 1 SKU, stok menipis 2 SKU, pengingat 3 (H-7, hari H, lewat). Lima ID nota dalam urutan fixture, mencakup Batal, snapshot nama dan nopol setelah master berubah, total setelah diskon, pelanggan anonim dan badge transaksi/pembayaran. Tautan detail, daftar, perhatian dan Transaksi Baru memakai rute existing. |
+| Keadaan dan siklus grafik | **PASS**. Loading awal, kosong, error HTTP 503, retry periode aktif, respons lama yang tiba setelah periode baru, sesi tanpa cookie menuju Login, tema tanpa reload dan perubahan ukuran. Instance grafik berjumlah dua ketika komposisi kosong dan tiga ketika terisi. Tidak ada JavaScript page error atau console error tak terduga. |
+| Matriks Chrome | **PASS**. 12 kombinasi. 1440 × 1024 dan 1366 × 768 dengan sidebar expanded/collapsed pada kedua tema, plus 768 × 1024 dan 390 × 844 pada kedua tema. Filter 40 px dan 12 px, enam KPI satu baris pada desktop yang diuji, focus keyboard, tooltip sentuh, kartu nota dan navigasi mobile, serta tanpa overflow halaman. Screenshot tersimpan di `storage/ui-testing/phase12-2/`. |
+| Regresi terarah, lint dan build | **PASS**. Financial Reporting Engine dan Reports UI, Integrasi Keuangan, Authentication dan browser Authentication, serta matriks KPI. PHP lint untuk empat file, pemeriksaan sintaks JS, build Tailwind/aset, dan environment 9/9. |
+| Skema dan audit baca-saja | **PASS**. Migration 001–004 cocok di kedua skema, dengan 16 tabel InnoDB, 130 atribut, 24 FK, 24 CHECK aktif. Checksum 16 tabel pengembangan identik selama audit. Simulasi yang diminta memiliki satu transaksi servis, satu detail, satu pembayaran, satu jadwal, dan satu riwayat pengingat. Dashboard 16 September 2026 cocok dengan catatan Phase 12.1. Audit transaksi, FIFO dan rekonsiliasi finansial melaporkan nol selisih. Checksum fixture UI juga identik selama pembacaan. |
+| Smoke Laragon | **PASS untuk HTTP**. Root, Dashboard dan Dashboard API tamu 302, API dengan `Accept: application/json` tanpa sesi 401, Login dan aset Dashboard 200, path privat 404 pada vhost, dan prefiks proyek 403 melalui HTTP localhost port 80/443. TLS lokal belum aktif sesuai Phase 01. Percobaan HTTPS gagal saat handshake. |
+
+### Reproduksi
+
+```powershell
+npm.cmd run build
+npm.cmd run check:js
+node tests/authentication.mjs --dashboard --browser
+node tests/authentication.mjs --financial-reports --browser
+node tests/authentication.mjs --financial-integration
+node tests/authentication.mjs --browser
+node tests/authentication.mjs --kpi
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+foreach ($tmsFile in @('app/Controllers/DashboardController.php', 'app/Views/pages/dashboard.php', 'tests/dashboard.php', 'tests/financial-reports.php')) {
+    & $tmsPhp -l $tmsFile
+}
+& $tmsPhp tests/environment.php
+foreach ($tmsProfile in @('test', 'local')) {
+    $env:APP_ENV = $tmsProfile
+    & $tmsPhp database/migrate.php --verify
+}
+$env:APP_ENV = 'local'
+& $tmsPhp tests/financial-reconciliation.php --checksum
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+& $tmsPhp tests/financial-reconciliation.php 2026-09-16 2026-09-16
+& $tmsPhp tests/financial-reconciliation.php --checksum
+```
+
+Smoke HTTP memakai `curl.exe --noproxy '*'` pada root, login, Dashboard, API, dua modul JavaScript Dashboard, vendor Chart.js, path privat, serta URL prefiks proyek pada localhost port 80/443. [Panduan DocumentRoot](../README.md#documentroot-dan-perlindungan-localhost)
+
+### Review manual
+
+1. Masuk melalui vhost Laragon, buka **Dashboard**, dan periksa bulan berjalan. Pilih **Hari Ini**, **Minggu**, lalu **Periode**. Gunakan 16 September 2026 pada data simulasi pengembangan untuk mencocokkan pendapatan dan kas masuk Rp1.500.000 dengan Laporan. Tekan **Muat Ulang** dan periksa rentang yang sama.
+2. Buka tooltip KPI untuk memeriksa cakupan. Arahkan pointer atau ketuk grafik dan bandingkan dengan **Rincian** pada bucket yang sama. Gunakan rentang historis kosong untuk melihat komposisi nol.
+3. Buka tautan perhatian, detail nota, **Lihat Semua**, dan **Transaksi Baru**. Periksa kembali lewat tema terang/gelap, kedua keadaan sidebar desktop, dan navigasi bawah pada perangkat kecil.
+
+Perangkat fisik dan browser lain belum diuji pada tahap ini. Koordinat grafik bersifat aproksimasi IEEE 754. Regresi penuh menjadi bagian Phase 12.3 setelah review pengguna. [Keputusan](DECISIONS.md#phase-122--dashboard-ui--data-visualization)

@@ -78,7 +78,8 @@ async function runMatrix({ base, showcase, username, password }) {
                     await page.locator('#username').fill(username);
                     await page.locator('#password').fill(password);
                     await Promise.all([page.waitForURL('**/dashboard'), page.getByRole('button', { name: 'Masuk', exact: true }).click()]);
-                    assert.equal(await page.locator('.kpi-grid').count(), 0);
+                    await page.locator('[data-dashboard-content]').waitFor();
+                    assert.equal(await page.locator('.dashboard-kpis .kpi').count(), 6);
                     for (const [route, count, tablet, mobile] of routes) {
                         const columns = width >= 1024 ? count : width === 768 ? tablet : mobile;
                         const response = await page.goto((route === '/dev/ui' ? showcase : base) + route);

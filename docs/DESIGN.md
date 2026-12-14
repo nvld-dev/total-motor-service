@@ -147,6 +147,10 @@ Checklist target 72 tampilan/kondisi (termasuk modal, bukan semuanya halaman man
 
 Filter hari ini/minggu/bulan/periode; KPI pendapatan (omzet selesai), laba bersih sederhana, kas masuk, piutang, servis proses, transaksi selesai. Grafik pendapatan/keuangan, komposisi servis-retail, transaksi terbaru, pengingat H-7/overdue, stok menipis. Definisi periode piutang dan laporan mengikuti PRD; tampilkan periode eksplisit. Aksi cepat transaksi baru dan tautan ke daftar terkait.
 
+- Enam KPI memakai satu baris mulai lebar 1200 px, tiga kolom pada tablet, dan dua kolom pada ponsel. Kontrol periode pada desktop 1366 dan 1440 px satu baris dengan tinggi 40 px dan isi 12 px.
+- Grafik batang berkelompok menampilkan Omzet, HPP, dan Laba Bersih Sederhana pada Kinerja Keuangan serta Kas Masuk, Biaya Operasional, dan Total Kas Keluar pada Arus Kas. Tooltip dan rincian bucket menampilkan nominal penuh. Doughnut menampilkan jumlah Servis dan Retail Selesai dengan breakdown dan total nota. Jika total nol, tampilkan keadaan kosong.
+- Perhatian Operasional menampilkan Servis Proses, stok habis dan menipis, pengingat eligible, serta jumlah dan nominal piutang dengan tanggal cutoff tersendiri. Tautan menuju daftar modul. Klik nomor nota pada Transaksi Terbaru untuk membuka detail. Daftar berubah menjadi kartu pada lebar hingga 900 px.
+
 ### Data master
 
 Header, deskripsi, tombol tambah, pencarian, filter aktif/nonaktif, compact table, menu aksi, pagination, empty/loading/error. Modal tambah/edit dengan validasi inline, label wajib, simpan/batal. Mobile modal hampir fullscreen. Pelanggan: nama, WA, alamat; detail kendaraan terkait. Kendaraan: pemilik, nopol, merek, model, tahun; aksi pindah pemilik dengan konfirmasi. Sparepart: kode, nama, kategori, satuan, harga beli terbaru dan jual, stok, status; stok berubah melalui persediaan, bukan edit master. Jasa: nama, tarif, status. Data bersejarah dinonaktifkan, bukan dihapus permanen.
