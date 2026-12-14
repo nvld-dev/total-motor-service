@@ -52,25 +52,26 @@ final class ServiceScheduleRepository
         return (int) $this->pdo->lastInsertId();
     }
 
-    public function reminderCandidates(string $through, ?int $scheduleId = null): array
+    public function reminderCandidates(string $through, ?int $scheduleId = null, bool $summary = false): iterable
     {
         $scheduleCondition = $scheduleId === null ? '' : ' AND j.id_jadwal = ?';
         $parameters = $scheduleId === null ? [$through] : [$through, $scheduleId];
-        return $this->query("SELECT j.id_jadwal, j.id_transaksi, t.id_kendaraan, t.id_pelanggan,
+        $columns = $summary ? 'j.tanggal_servis_berikutnya, p.no_whatsapp' : "j.id_jadwal, j.id_transaksi, t.id_kendaraan, t.id_pelanggan,
             t.nama_pelanggan, t.no_polisi AS no_polisi_historis, p.is_active AS pelanggan_historis_aktif,
             v.id_pelanggan AS id_pemilik_sekarang, p.nama_pelanggan AS nama_pemilik_sekarang,
             p.no_whatsapp, v.no_polisi, v.merek, v.model, v.is_active AS kendaraan_aktif,
             p.is_active AS pemilik_sekarang_aktif, t.tanggal_selesai,
             (SELECT MAX(s.tanggal_selesai) FROM transaksi s WHERE s.id_kendaraan = t.id_kendaraan
                 AND s.jenis = 'servis' AND s.status_transaksi = 'selesai') AS tanggal_servis_terakhir,
-            j.interval_bulan, j.tanggal_servis_berikutnya, j.status
+            j.interval_bulan, j.tanggal_servis_berikutnya, j.status";
+        $order = $summary ? '' : 'ORDER BY j.tanggal_servis_berikutnya, j.id_jadwal';
+        yield from $this->query("SELECT $columns
             FROM jadwal_servis j JOIN transaksi t ON t.id_transaksi = j.id_transaksi
             JOIN kendaraan v ON v.id_kendaraan = t.id_kendaraan
             JOIN pelanggan p ON p.id_pelanggan = v.id_pelanggan AND p.id_pelanggan = t.id_pelanggan
             WHERE j.status = 'aktif' AND j.tanggal_servis_berikutnya <= ?
                 AND t.jenis = 'servis' AND t.status_transaksi = 'selesai' AND v.is_active = 1 AND p.is_active = 1
-                {$scheduleCondition}
-            ORDER BY j.tanggal_servis_berikutnya, j.id_jadwal", $parameters)->fetchAll();
+                $scheduleCondition $order", $parameters);
     }
 
     private function query(string $sql, array $parameters): PDOStatement

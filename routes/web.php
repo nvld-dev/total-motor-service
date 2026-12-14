@@ -24,6 +24,9 @@ return [
     '/dashboard' => [
         'methods' => ['GET' => $dashboard->show(...), 'HEAD' => $dashboard->show(...)],
     ],
+    '/api/dashboard' => [
+        'methods' => ['GET' => $dashboard->index(...), 'HEAD' => $dashboard->index(...)],
+    ],
     '/pelanggan' => [
         'methods' => ['GET' => $customers->index(...), 'HEAD' => $customers->index(...), 'POST' => $customers->create(...)],
     ],

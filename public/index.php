@@ -46,7 +46,7 @@ $limiter = new LoginRateLimiter(
 );
 $csrf = new Csrf($session);
 $authController = new AuthController($config['name'], $session, new AuthService($users, $limiter), $csrf);
-$dashboard = new DashboardController($config['name'], $csrf);
+$dashboard = new DashboardController($config['name'], $csrf, $environment, $session);
 $customers = new CustomerController($config['name'], $environment, $csrf, $session);
 $vehicles = new VehicleController($config['name'], $environment, $csrf, $session);
 $spareparts = new SparepartController($config['name'], $environment, $csrf, $session);

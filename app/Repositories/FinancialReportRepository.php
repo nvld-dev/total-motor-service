@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Models\FinancialBucket;
 use PDO;
 use PDOStatement;
 
@@ -12,25 +13,27 @@ final class FinancialReportRepository
     {
     }
 
-    public function recognition(string $start, string $end): array
+    public function recognition(string $start, string $end, ?FinancialBucket $bucket = null): array
     {
         [$sql, $params] = $this->recognizedEntries($start, $end, ['selesai', 'batal']);
-        return $this->query("SELECT status_transaksi, jenis, COUNT(*) AS jumlah_transaksi,
+        [$column, $group] = self::bucketColumns($bucket, 'tanggal_pengakuan');
+        return $this->query("SELECT $column status_transaksi, jenis, COUNT(*) AS jumlah_transaksi,
             SUM(subtotal_jasa) AS subtotal_jasa, SUM(subtotal_sparepart) AS subtotal_sparepart,
             SUM(diskon) AS diskon, SUM(total) AS total, SUM(hpp) AS hpp,
             SUM(pembayaran_sebelum_batal) AS pembayaran_sebelum_batal, SUM(refund_disepakati) AS refund_disepakati,
             SUM(dana_ditahan) AS dana_ditahan FROM ($sql) pengakuan
-            GROUP BY status_transaksi, jenis ORDER BY status_transaksi, jenis", $params)->fetchAll();
+            GROUP BY $group status_transaksi, jenis ORDER BY $group status_transaksi, jenis", $params)->fetchAll();
     }
 
-    public function cashSources(string $start, string $end): array
+    public function cashSources(string $start, string $end, ?FinancialBucket $bucket = null): array
     {
-        return $this->query(<<<'SQL'
-            SELECT jenis AS sumber, metode, SUM(jumlah) AS nominal FROM pembayaran
-            WHERE tanggal >= ? AND tanggal < ? GROUP BY jenis, metode
+        [$column, $group] = self::bucketColumns($bucket, 'tanggal');
+        return $this->query(<<<SQL
+            SELECT $column jenis AS sumber, metode, SUM(jumlah) AS nominal FROM pembayaran
+            WHERE tanggal >= ? AND tanggal < ? GROUP BY $group jenis, metode
             UNION ALL
-            SELECT 'pembelian', metode_pembayaran, SUM(jumlah * harga_beli) FROM persediaan
-            WHERE sumber_mutasi = 'pembelian' AND tanggal >= ? AND tanggal < ? GROUP BY metode_pembayaran
+            SELECT $column 'pembelian', metode_pembayaran, SUM(jumlah * harga_beli) FROM persediaan
+            WHERE sumber_mutasi = 'pembelian' AND tanggal >= ? AND tanggal < ? GROUP BY $group metode_pembayaran
             SQL, [$start, $end, $start, $end])->fetchAll();
     }
 
@@ -40,7 +43,7 @@ final class FinancialReportRepository
         return $this->query("SELECT status_transaksi, COUNT(*) AS jumlah_transaksi,
             SUM(total) AS total, SUM(pembayaran) AS pembayaran, SUM(refund_aktual) AS refund_aktual,
             SUM(refund_disepakati) AS refund_disepakati, SUM(sisa_refund) AS sisa_refund,
-            SUM(sisa_tagihan) AS sisa_tagihan,
+            SUM(sisa_tagihan) AS sisa_tagihan, COUNT(CASE WHEN sisa_refund > 0 THEN 1 END) AS jumlah_refund_tertunda,
             COUNT(CASE WHEN sisa_tagihan > 0 THEN 1 END) AS jumlah_bersaldo,
             COALESCE(SUM(CASE WHEN sisa_tagihan > 0 THEN sisa_tagihan END), 0.00) AS saldo_positif,
             SUM(anomali_ledger) AS jumlah_anomali_ledger FROM ($sql) posisi
@@ -55,12 +58,18 @@ final class FinancialReportRepository
             FROM ($sql) posisi", [$end, $end])->fetch();
     }
 
-    public function inventoryMovements(string $start, string $end): array
+    public function inventoryMovements(string $start, string $end, ?FinancialBucket $bucket = null): array
     {
         $sql = $this->movementEntries();
-        return $this->query("SELECT jenis, sumber_mutasi, COUNT(*) AS jumlah_mutasi, SUM(jumlah_unit) AS jumlah_unit,
-            SUM(nilai) AS nilai FROM ($sql) mutasi GROUP BY jenis, sumber_mutasi ORDER BY jenis, sumber_mutasi",
+        [$column, $group] = self::bucketColumns($bucket, 'tanggal');
+        return $this->query("SELECT $column jenis, sumber_mutasi, COUNT(*) AS jumlah_mutasi, SUM(jumlah_unit) AS jumlah_unit,
+            SUM(nilai) AS nilai FROM ($sql) mutasi GROUP BY $group jenis, sumber_mutasi ORDER BY $group jenis, sumber_mutasi",
             [$start, $end])->fetchAll();
+    }
+
+    private static function bucketColumns(?FinancialBucket $bucket, string $date): array
+    {
+        return $bucket === null ? ['', ''] : [$bucket->sqlDate($date) . ' AS bucket,', 'bucket,'];
     }
 
     public function detail(string $detail, string $start, string $end, bool $currentDay, array $filters, int $page, int $size): array

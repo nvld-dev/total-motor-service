@@ -43,6 +43,12 @@
 | 11.2 — Financial Reporting Engine | Selesai secara teknis. Kontrak baca enam laporan, detail nota, uji cutoff, presisi dan rekonsiliasi tersedia untuk ditinjau sebelum Phase 11.3. |
 | 11.3 — Financial Reports UI | Selesai secara teknis. Delapan tab, browser, regresi terarah, skema dan audit baca-saja lulus. Siap ditinjau pengguna sebelum Phase 11.4. |
 | 11.4 — Integrasi, audit finansial, dan pengujian | Phase 11 selesai secara teknis dan siap ditinjau. Integrasi, audit finansial, Chrome, regresi penuh serta checksum pengembangan lulus. |
+| 12.1 — Dashboard Engine & Data Integration | Kriteria teknis backend terpenuhi dan siap ditinjau. Kontrak API, rekonsiliasi, agregasi grafik, keamanan, regresi terarah, audit pengembangan, dan verifikasi skema lulus. |
+
+## Phase 12.1 — Dashboard Engine & Data Integration
+
+- Dari checkpoint `c071d7d`, `GET /api/dashboard` menyediakan enam KPI, ringkasan keuangan dan operasional, data grafik, perhatian, dan lima nota terkini dalam satu snapshot baca-saja. Dashboard dan Laporan memakai sumber serta formula Phase 11 yang sama. Saldo finansial berposisi pada cutoff, sedangkan antrean servis, kondisi stok, pengingat, dan nota terbaru bersifat terkini.
+- Pengguna menyetujui bulan berjalan sebagai default, minggu mulai Senin, maksimum 366 hari, serta grafik harian sampai 31 hari dan bulanan untuk rentang yang lebih panjang. Kontrak dan hasil uji siap dipakai pada Phase 12.2 setelah review. Regresi penuh masuk penutupan Phase 12. [Kontrak](../README.md#dashboard-engine-phase-121) · [Keputusan](DECISIONS.md#phase-121--dashboard-engine--data-integration) · [Bukti pengujian](TESTING.md#phase-121--dashboard-engine--data-integration)
 
 ## Phase 11.4 — Integrasi, audit finansial, dan pengujian
 

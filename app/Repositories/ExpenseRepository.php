@@ -3,11 +3,14 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Models\FinancialBucket;
 use PDO;
 use PDOStatement;
 
 final class ExpenseRepository
 {
+    private const PERIOD_EXPENSES = 'SELECT tanggal, kategori, metode, jumlah FROM pengeluaran WHERE tanggal >= ? AND tanggal < ?';
+
     private const FIELDS = 'p.id_pengeluaran, p.id_user, p.tanggal, p.kategori, p.nama_pengeluaran,
         p.jumlah, p.metode, p.keterangan';
 
@@ -86,9 +89,7 @@ final class ExpenseRepository
     public function periodSummary(string $start, string $end): array
     {
         $groups = $this->query(
-            "WITH periode AS (
-                SELECT kategori, metode, jumlah FROM pengeluaran WHERE tanggal >= ? AND tanggal < ?
-            )
+            'WITH periode AS (' . self::PERIOD_EXPENSES . ")
             SELECT 'total' AS grup, NULL AS label, COUNT(*) AS jumlah_entri,
                 COALESCE(SUM(jumlah), 0.00) AS nominal FROM periode
             UNION ALL
@@ -115,6 +116,13 @@ final class ExpenseRepository
         }
 
         return $result;
+    }
+
+    public function periodByBucket(string $start, string $end, FinancialBucket $bucket): array
+    {
+        $date = $bucket->sqlDate('tanggal');
+        return $this->query("SELECT $date AS bucket, metode, SUM(jumlah) AS nominal FROM ("
+            . self::PERIOD_EXPENSES . ') periode GROUP BY bucket, metode', [$start, $end])->fetchAll();
     }
 
     private function conditions(array $filters): array

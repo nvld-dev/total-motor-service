@@ -1867,3 +1867,57 @@ $env:APP_ENV = 'local'
 ```
 
 Lint PHP 8.3 mencakup sumber PHP di luar dependensi dan penyimpanan runtime. Periksa sintaks `.mjs` dan `.js` dalam `tests`, `frontend` dan `public/assets/js` di luar vendor. Smoke Laragon memakai `curl.exe --noproxy '*'` pada vhost aplikasi dan URL privat yang memakai prefiks proyek melalui `localhost` port 80 dan 443. [Panduan DocumentRoot](../README.md#documentroot-dan-perlindungan-localhost)
+
+## Phase 12.1 — Dashboard Engine & Data Integration
+
+Checkpoint awal `c071d7d`. Pengujian pada 14 Desember 2026 WIB memakai PHP 8.3.37, Node.js 24.18.0, MySQL 8.0.30, dan `total_motor_service_2_test` untuk fixture. Kriteria mengikuti KF-02, PRD §5.7, DESIGN, dan keputusan periode Phase 12.1.
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Keuangan | **PASS**. Dashboard dan Laporan sama pada periode harian, bulanan, kosong, historis dan lintas tahun. Februari dummy menghasilkan omzet Rp331,45, HPP Rp163,70, laba kotor Rp167,75, laba bersih Rp77,45, biaya Rp39,40, kas masuk Rp238,70, kas keluar Rp200,00, kas bersih Rp38,70, piutang Rp160,80 dan persediaan Rp131,40. DP Januari Rp50,25 menambah kas Januari. Penyelesaian Rp170,55 masuk omzet Februari dan pelunasan Rp120,30 masuk kas Maret. |
+| Operasional | **PASS**. Hitungan Servis Proses 1, dengan Retail Proses, Selesai dan Batal di luar hitungan. Stok habis 1 dan menipis 2. SKU nonaktif diabaikan pada perhatian stok. Pengingat 1 H-7, 1 hari H dan 1 overdue. H-8, nomor invalid, jadwal nonaktif dan kepemilikan yang berubah dikecualikan. Piutang 2 nota senilai Rp160,80 dan refund 2 nota senilai Rp45,50. |
+| Grafik dan presisi | **PASS**. Bucket tersusun kronologis, tanpa duplikasi, diisi nol pada hari kosong, dan terpotong sesuai periode. Uji mencakup 29 Februari, pergantian bulan/tahun, batas 31/32 hari, rentang 366 hari dengan 13 bulan kalender, dan kejadian 23.59.59/00.00.00 WIB. Jumlah bucket cocok dengan seluruh seri periode. Laba negatif dan nol terjaga. JSON mempertahankan `10239999999999989.77` untuk biaya dan `-10239999999999989.77` untuk laba pada bucket terkait. |
+| Transaksi terbaru | **PASS**. Lima dari sembilan nota dengan waktu yang sama dipilih berdasarkan ID menurun, di luar periode historis terpilih. Cakupan Servis, Retail, Proses, Selesai, Batal, snapshot nama dan pelat setelah master berubah, pelat `null`, status bayar, total `20.25` setelah diskon, nomor nota dan URL detail. |
+| Keamanan dan snapshot | **PASS**. GET/HEAD aktif, tamu dan admin nonaktif 401 dengan Accept JSON, penonaktifan mencabut akses sesi lama, metode lain 405, parameter invalid termasuk teks menyerupai SQL 422, serta kegagalan koneksi 500 generik dan `no-store`. Commit dari koneksi lain mengubah biaya dan snapshot nama pada fixture uji. Pembacaan pertama tetap konsisten antara KPI, grafik dan nota; pembacaan berikutnya melihat commit. MySQL menolak UPDATE dengan 1792. Checksum 16 tabel identik setelah pembacaan dan pulih setelah cleanup. |
+| Lingkungan dan skema | **PASS**. Environment 9/9, lint PHP dan pemeriksaan sintaks JS pada file terkait, serta verifikasi migration 001–004 pada skema uji/pengembangan. MySQL melaporkan 16 tabel InnoDB, 130 atribut, 24 FK, 24 CHECK aktif pada kedua skema. |
+| Regresi terarah | **PASS**, 11 suite. Laporan Keuangan, Integrasi Keuangan, Pengeluaran, Transaksi, Persediaan/FIFO, Integrasi Persediaan, Pengingat, Integrasi Phase 10, Penjadwalan, Riwayat Servis, dan Autentikasi. Log lokal tersedia di `storage/ui-testing/phase12-1/`. |
+| Smoke Laragon | **PASS**. Halaman dan API tanpa `Accept` JSON memberi 302 untuk tamu, API dengan `Accept: application/json` memberi 401 dan POST memberi 405. Path privat vhost 404 serta path privat berprefiks `localhost` port 80 dan port 443 melalui HTTP 403. Listener lokal port 443 memakai HTTP, sehingga percobaan TLS melaporkan kegagalan handshake sesuai konfigurasi lokal yang tercatat. |
+| Audit pengembangan | **PASS**. Checksum 16 tabel sebelum/sesudah identik. Simulasi pelanggan dan kendaraan yang diminta memiliki satu servis, satu detail, satu pembayaran, satu jadwal dan satu riwayat pengingat. Dashboard dan rekonsiliasi untuk 16 September 2026 menunjukkan omzet, laba kotor, laba bersih, kas masuk dan kas bersih Rp1.500.000. HPP, pengeluaran, kas keluar, piutang, refund dan persediaan Rp0. Audit transaksi, FIFO dan rekonsiliasi memiliki nol selisih. |
+
+Percobaan awal fixture menggunakan diskon pecahan pada kolom yang mensyaratkan pembulatan diskon ke rupiah utuh. Fixture disesuaikan agar total historis tetap pecahan dengan diskon valid. Probe performa juga memverifikasi jumlah aktual sepuluh SELECT, termasuk kueri khusus Servis Proses.
+
+### Performa lokal
+
+Fixture mencakup 89 transaksi, 74 pembayaran/refund, 1.029 pengeluaran, 651 mutasi, 388 batch, 393 alokasi, 133 SKU, dan 7 jadwal. Pengukuran melalui `DashboardService` di luar HTTP, koneksi, autentikasi dan `EXPLAIN`.
+
+| Skenario | Durasi satu eksekusi | SELECT | Bucket |
+|---|---:|---:|---:|
+| Februari 2024 | 24,6 ms | 10 | 29 harian |
+| Januari 2025–1 Januari 2026 | 27,0 ms | 10 | 13 bulanan |
+
+Enam SELECT finansial membaca empat kelompok aktivitas dan dua posisi cutoff. Empat SELECT operasional membaca suku cadang, Servis Proses, kandidat pengingat dan nota terbaru. Grafik dan KPI memakai hasil kelompok aktivitas yang sama. Jumlah query tetap saat jumlah bucket berubah. `EXPLAIN` memakai antara lain indeks penyelesaian transaksi, tanggal ledger, tanggal pengeluaran, batch FIFO, rentang jadwal, dan urutan tanggal transaksi terbaru. Optimizer memilih scan pada beberapa kelompok dan histori cutoff. Validasi nomor pengingat berbagi fungsi modul Pengingat dan tetap linear terhadap kandidat. Hasil ini mengukur fixture lokal. Volume dan latensi produksi belum terukur.
+
+### Reproduksi
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+node tests/authentication.mjs --dashboard
+foreach ($tmsSuite in @('financial-reports', 'financial-integration', 'expenses', 'transactions',
+    'inventory', 'inventory-integration', 'reminders', 'phase10', 'service-scheduling', 'service-history')) {
+    node tests/authentication.mjs "--$tmsSuite"
+}
+node tests/authentication.mjs
+& $tmsPhp tests/environment.php
+foreach ($tmsProfile in @('test', 'local')) {
+    $env:APP_ENV = $tmsProfile
+    & $tmsPhp database/migrate.php --verify
+}
+$env:APP_ENV = 'local'
+& $tmsPhp tests/financial-reconciliation.php --checksum
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+& $tmsPhp tests/financial-reconciliation.php 2026-09-16 2026-09-16
+& $tmsPhp tests/financial-reconciliation.php --checksum
+```
+
+Matriks browser khusus Dashboard dijadwalkan untuk Phase 12.2. Regresi penuh dijadwalkan untuk penutupan Phase 12. [Kontrak](../README.md#dashboard-engine-phase-121) · [Keputusan](DECISIONS.md#phase-121--dashboard-engine--data-integration)

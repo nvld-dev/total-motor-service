@@ -93,19 +93,33 @@ final class ServiceScheduleService
     /** Active, eligible schedules from H-7 WIB through all overdue dates, optionally for one schedule. */
     public function eligibleReminders(?DateTimeImmutable $now = null, ?int $scheduleId = null): array
     {
+        $eligible = [];
+        foreach ($this->eligibleCandidates($now, $scheduleId) as $schedule) {
+            $schedule['no_polisi'] = LicensePlate::format($schedule['no_polisi']);
+            $schedule['no_polisi_historis'] = LicensePlate::format($schedule['no_polisi_historis']);
+            $eligible[] = $schedule;
+        }
+        return $eligible;
+    }
+
+    public function eligibleReminderDates(DateTimeImmutable $now): iterable
+    {
+        foreach ($this->eligibleCandidates($now, summary: true) as $schedule) {
+            yield $schedule['tanggal_servis_berikutnya'];
+        }
+    }
+
+    private function eligibleCandidates(?DateTimeImmutable $now, ?int $scheduleId = null, bool $summary = false): iterable
+    {
         $zone = new DateTimeZone(self::TIMEZONE);
         $through = ($now ?? new DateTimeImmutable('now', $zone))->setTimezone($zone)->modify('+7 days')->format('Y-m-d');
-        $eligible = [];
-        foreach ($this->schedules->reminderCandidates($through, $scheduleId) as $schedule) {
+        foreach ($this->schedules->reminderCandidates($through, $scheduleId, $summary) as $schedule) {
             $phone = CustomerService::normalizeWhatsApp($schedule['no_whatsapp']);
             if ($phone !== null) {
                 $schedule['no_whatsapp'] = $phone;
-                $schedule['no_polisi'] = LicensePlate::format($schedule['no_polisi']);
-                $schedule['no_polisi_historis'] = LicensePlate::format($schedule['no_polisi_historis']);
-                $eligible[] = $schedule;
+                yield $schedule;
             }
         }
-        return $eligible;
     }
 
     private function requireTransaction(): void

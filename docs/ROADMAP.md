@@ -20,3 +20,11 @@ Urutan ini memecah tahap fondasi pada PRD §9 menjadi beberapa phase. Acuan pene
 | 13 | Testing & Bug Fixing | Uji penerimaan dan regresi lintas modul, keamanan, responsive, cetak, dan backup/restore pada lingkungan yang relevan tercatat. |
 | 14 | Deployment | D10 terverifikasi. Konfigurasi, backup, akses, HTTPS, dan smoke test lingkungan target tervalidasi. |
 | 15 | Dokumentasi Implementasi KP | Dokumen dan bukti pengujian konsisten dengan implementasi aktual serta membedakan rancangan, data dummy, dan hasil aktual. |
+
+### Phase 12 — Dashboard Integration
+
+| Subphase | Tahap | Kriteria keluar |
+|---|---|---|
+| 12.1 | Dashboard Engine & Data Integration | API baca-saja, kontrak periode dan cutoff, integrasi sumber, rekonsiliasi grafik, regresi terarah, serta audit baca-saja lulus. |
+| 12.2 | Dashboard UI & Data Visualization | Dashboard memakai data API, menyajikan periode dan nilai presisi, serta memenuhi DESIGN pada desktop dan mobile. |
+| 12.3 | Integration, Audit & Testing | Tautan dan alur lintas modul terverifikasi, audit akhir serta regresi penuh lulus, dan hasil siap ditinjau. |

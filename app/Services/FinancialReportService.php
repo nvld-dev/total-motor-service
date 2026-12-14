@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Helpers\ReadSnapshot;
 use App\Helpers\Rupiah;
+use App\Models\FinancialBucket;
 use App\Repositories\ExpenseRepository;
 use App\Repositories\FinancialReportRepository;
 use DateTimeImmutable;
@@ -95,9 +97,7 @@ final class FinancialReportService
         }
         $currentDay = $last === (new DateTimeImmutable('today', $timezone))->format('Y-m-d');
 
-        $this->pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-        $this->pdo->beginTransaction();
-        try {
+        return ReadSnapshot::run($this->pdo, function () use ($type, $detail, $filters, $page, $first, $last, $start, $end, $currentDay): array {
             $reports = match ($type) {
                 'ringkasan' => array_keys(self::REPORTS),
                 'transaksi' => [],
@@ -116,13 +116,74 @@ final class FinancialReportService
                 $data['detail'] = ['jenis' => $detail, 'filter' => (object) $filters]
                     + $this->repository->detail($detail, $start, $end, $currentDay, $filters, $page, self::PAGE_SIZE);
             }
-            $this->pdo->commit();
             return $data;
-        } finally {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
+        });
+    }
+
+    /** Financial activity and end positions on the read snapshot owned by the caller. */
+    public function activityAndPositions(string $start, string $end, bool $currentDay, FinancialBucket $bucket): array
+    {
+        $recognition = self::byBucket($this->repository->recognition($start, $end, $bucket));
+        $cashSources = self::byBucket($this->repository->cashSources($start, $end, $bucket));
+        $expenses = self::byBucket($this->expenses->periodByBucket($start, $end, $bucket));
+        $movements = self::byBucket($this->repository->inventoryMovements($start, $end, $bucket));
+        $keys = array_keys($recognition + $cashSources + $expenses + $movements);
+
+        $empty = self::activity([], [], [], []);
+        $activity = [];
+        foreach ($keys as $key) {
+            $activity[$key] = self::activity($recognition[$key] ?? [], $cashSources[$key] ?? [], $expenses[$key] ?? [], $movements[$key] ?? []);
         }
+        $totals = [];
+        foreach ($empty as $field => $zero) {
+            $values = array_column($activity, $field);
+            $totals[$field] = is_int($zero) ? array_sum($values) : Rupiah::sumDecimals(...$values);
+        }
+
+        $positions = $this->repository->positions($end, $currentDay);
+        $receivables = self::receivableTotals($positions, $currentDay);
+        return [
+            'activity' => $activity,
+            'empty' => $empty,
+            'totals' => $totals,
+            'piutang' => $receivables['piutang'],
+            'refund' => [
+                'jumlah_transaksi' => $positions['batal']['jumlah_refund_tertunda'] ?? 0,
+                'saldo' => $receivables['refund']['kewajiban'],
+            ],
+            'persediaan' => $this->repository->inventoryPosition($end),
+            'definisi' => array_intersect_key(self::DEFINITIONS, self::REPORTS),
+        ];
+    }
+
+    private static function byBucket(array $rows): array
+    {
+        $groups = [];
+        foreach ($rows as $row) {
+            $groups[$row['bucket']][] = $row;
+        }
+        return $groups;
+    }
+
+    private static function activity(array $recognized, array $cashSources, array $expenses, array $movements): array
+    {
+        $revenue = self::revenue($recognized);
+        $expense = Rupiah::sumDecimals(...array_column($expenses, 'nominal'));
+        $profit = self::profit($recognized, $expense, self::manualLoss($movements));
+        $cash = self::cash($cashSources, $expenses);
+        return [
+            'pendapatan' => $revenue['total'],
+            'hpp_selesai' => $profit['hpp_selesai'],
+            'laba_kotor' => $profit['laba_kotor'],
+            'laba_bersih' => $profit['laba_bersih'],
+            'pengeluaran_operasional' => $expense,
+            'kas_masuk' => $cash['kas_masuk'],
+            'kas_keluar' => $cash['kas_keluar'],
+            'arus_kas_bersih' => $cash['arus_kas_bersih'],
+            'transaksi_selesai' => $revenue['jumlah_transaksi'],
+            'servis_selesai' => $revenue['per_jenis']['servis']['jumlah_transaksi'],
+            'retail_selesai' => $revenue['per_jenis']['retail']['jumlah_transaksi'],
+        ];
     }
 
     private function detailType(string $type, array $input): ?string
@@ -168,19 +229,24 @@ final class FinancialReportService
             ? $this->expenses->periodSummary($start, $end) : [];
         $movements = isset($selection['persediaan']) || isset($selection['laba_rugi'])
             ? $this->repository->inventoryMovements($start, $end) : [];
-        $manualLoss = array_column($movements, 'nilai', 'sumber_mutasi')['pengeluaran_manual'] ?? self::ZERO;
+        $manualLoss = self::manualLoss($movements);
         $result = [];
         foreach ($reports as $report) {
             $result[$report] = match ($report) {
                 'pendapatan' => self::revenue($recognized),
                 'laba_rugi' => self::profit($recognized, $expenses['nominal'], $manualLoss),
-                'arus_kas' => $this->cash($start, $end, $expenses),
-                'piutang' => $this->receivables($end, $currentDay),
+                'arus_kas' => self::cash($this->repository->cashSources($start, $end), $expenses['metode']),
+                'piutang' => self::receivableTotals($this->repository->positions($end, $currentDay), $currentDay),
                 'pengeluaran' => $expenses,
                 'persediaan' => $this->inventory($end, $movements, $manualLoss),
             };
         }
         return $result;
+    }
+
+    private static function manualLoss(array $movements): string
+    {
+        return array_column($movements, 'nilai', 'sumber_mutasi')['pengeluaran_manual'] ?? self::ZERO;
     }
 
     private function inventory(string $end, array $movements, string $manualLoss): array
@@ -248,14 +314,14 @@ final class FinancialReportService
         ];
     }
 
-    private function cash(string $start, string $end, array $expenses): array
+    private static function cash(array $cashSources, array $expensesByMethod): array
     {
         $zeros = array_fill_keys(['pembayaran', 'pembelian', 'pengeluaran', 'refund'], self::ZERO);
         $byMethod = array_fill_keys(array_keys(ExpenseService::METHODS), $zeros);
-        foreach ($this->repository->cashSources($start, $end) as $row) {
+        foreach ($cashSources as $row) {
             $byMethod[$row['metode']][$row['sumber']] = $row['nominal'];
         }
-        foreach ($expenses['metode'] as $row) {
+        foreach ($expensesByMethod as $row) {
             $byMethod[$row['metode']]['pengeluaran'] = $row['nominal'];
         }
         $totals = [];
@@ -273,9 +339,8 @@ final class FinancialReportService
             + $sources;
     }
 
-    private function receivables(string $end, bool $currentDay): array
+    private static function receivableTotals(array $positions, bool $currentDay): array
     {
-        $positions = $this->repository->positions($end, $currentDay);
         $completed = $positions['selesai'] ?? [];
         $working = $positions['proses'] ?? [];
         $cancelled = $positions['batal'] ?? [];

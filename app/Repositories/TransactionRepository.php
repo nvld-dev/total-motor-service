@@ -8,6 +8,9 @@ use PDOStatement;
 
 final class TransactionRepository
 {
+    private const LIST_COLUMNS = 'id_transaksi, no_nota, tanggal, jenis, nama_pelanggan, no_polisi, total,
+        status_transaksi, status_pembayaran';
+    private const RECENT_ORDER = ' ORDER BY tanggal DESC, id_transaksi DESC';
     private const PAGE_SIZE = 20;
     public const SCREEN_PAGE_SIZE = 10;
 
@@ -167,10 +170,14 @@ final class TransactionRepository
             EXISTS(SELECT 1 FROM transaksi_detail d WHERE d.id_transaksi = t.id_transaksi AND d.tipe = 'sparepart'
                 AND d.qty > (SELECT COALESCE(SUM(CASE WHEN p.jenis = 'keluar' THEN p.jumlah ELSE -p.jumlah END), 0)
                     FROM persediaan p WHERE p.id_detail = d.id_detail)) AS ada_sisa" : '';
-        $rows = $this->query('SELECT id_transaksi, no_nota, tanggal, jenis, nama_pelanggan, no_polisi, total,
-            status_transaksi, status_pembayaran' . $flags . ' FROM transaksi t' . $where . ' ORDER BY tanggal DESC, id_transaksi DESC LIMIT ? OFFSET ?',
+        $rows = $this->query('SELECT ' . self::LIST_COLUMNS . $flags . ' FROM transaksi t' . $where . self::RECENT_ORDER . ' LIMIT ? OFFSET ?',
             [...$parameters, $limit, ($page - 1) * $limit])->fetchAll();
         return ['transaksi' => $rows, 'halaman' => $page, 'jumlah_halaman' => $pages, 'jumlah_hasil' => $count];
+    }
+
+    public function recent(int $limit): array
+    {
+        return $this->query('SELECT ' . self::LIST_COLUMNS . ' FROM transaksi' . self::RECENT_ORDER . ' LIMIT ?', [$limit])->fetchAll();
     }
 
     private function moneyParams(array $totals, ?string $paymentStatus = null): array

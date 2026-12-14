@@ -88,6 +88,18 @@ final class ReminderService
         });
     }
 
+    /** Count eligible schedules on the caller's read snapshot, without loading detail or history. */
+    public function eligibleCounts(DateTimeImmutable $now): array
+    {
+        $today = self::today($now);
+        $date = $today->format('Y-m-d');
+        $counts = [self::UPCOMING => 0, self::TODAY => 0, self::OVERDUE => 0];
+        foreach ($this->schedules->eligibleReminderDates($today) as $target) {
+            $counts[self::classification($target <=> $date)]++;
+        }
+        return $counts;
+    }
+
     public function history(mixed $scheduleId): array
     {
         $id = TransactionInput::positiveInt($scheduleId, 'id_jadwal');
@@ -147,13 +159,18 @@ final class ReminderService
             'interval_bulan' => (int) $row['interval_bulan'],
             'tanggal_servis_berikutnya' => $row['tanggal_servis_berikutnya'],
             'selisih_hari' => $days,
-            'klasifikasi' => match ($days <=> 0) {
-                1 => self::UPCOMING,
-                0 => self::TODAY,
-                -1 => self::OVERDUE,
-            },
+            'klasifikasi' => self::classification($days <=> 0),
             'status' => $row['status'],
         ];
+    }
+
+    private static function classification(int $direction): string
+    {
+        return match ($direction) {
+            1 => self::UPCOMING,
+            0 => self::TODAY,
+            -1 => self::OVERDUE,
+        };
     }
 
     private function read(Closure $operation): array

@@ -15,16 +15,10 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-$config = require dirname(__DIR__) . '/app/bootstrap.php';
-$tag = $argv[1] ?? '';
-if ($config['environment'] !== 'test' || !preg_match('/\A[a-f0-9]{24}\z/', $tag)) {
-    throw new RuntimeException('Fixture laporan memerlukan APP_ENV=test dan tag acak.');
-}
-
 final class FinancialReportFixture
 {
     private const KEYS = [
-        'pengeluaran' => 'id_pengeluaran', 'pembayaran' => 'id_pembayaran', 'alokasi_stok' => 'id_alokasi',
+        'jadwal_servis' => 'id_jadwal', 'pengeluaran' => 'id_pengeluaran', 'pembayaran' => 'id_pembayaran', 'alokasi_stok' => 'id_alokasi',
         'batch_stok' => 'id_batch', 'persediaan' => 'id_persediaan', 'riwayat_harga' => 'id_riwayat',
         'transaksi_detail' => 'id_detail', 'transaksi' => 'id_transaksi', 'jasa' => 'id_jasa',
         'sparepart' => 'id_sparepart', 'kendaraan' => 'id_kendaraan', 'pelanggan' => 'id_pelanggan',
@@ -151,6 +145,48 @@ final class FinancialReportFixture
         }
     }
 
+    public function prepareDashboardOperations(): array
+    {
+        $this->part('EMPTY-', '0.00', 0, 1);
+        $this->part('LOW-', '0.00', 5, 1);
+        $this->part('INACTIVE-', '0.00', 0, 0);
+        foreach (['07', '11', '12', '13', '14', '15', '16'] as $index => $suffix) {
+            $customer = $this->insert('pelanggan', ['nama_pelanggan' => 'Dummy dashboard',
+                'no_whatsapp' => $index === 4 ? '62000' : '62812345678' . $suffix]);
+            $plate = 'BM 1' . $suffix . ' QA';
+            $vehicle = $this->insert('kendaraan', ['id_pelanggan' => $customer, 'no_polisi' => $plate,
+                'merek' => 'Dummy', 'model' => 'Dummy']);
+            $source = $this->transaction('D' . $suffix, '2026-11-01 10:00:00', '0.00', '0.00', 'lunas', [
+                'jenis' => 'servis', 'id_pelanggan' => $customer, 'nama_pelanggan' => 'Dummy dashboard',
+                'id_kendaraan' => $vehicle, 'no_polisi' => $plate, 'status_transaksi' => 'selesai',
+                'tanggal_selesai' => '2026-11-01 11:00:00',
+            ]);
+            $target = ['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-22', '2026-12-20', '2026-12-12', '2026-12-11'][$index];
+            $this->insert('jadwal_servis', ['id_transaksi' => $source, 'interval_bulan' => 1,
+                'tanggal_servis_berikutnya' => $target, 'status' => $index === 5 ? 'nonaktif' : 'aktif']);
+            if ($index === 6) {
+                $this->query('UPDATE kendaraan SET id_pelanggan = ? WHERE id_kendaraan = ?', [$this->customer, $vehicle]);
+            }
+        }
+
+        $date = '2026-12-13 10:00:00';
+        $recent = [];
+        for ($i = 0; $i < 6; $i++) {
+            $recent[] = $this->transaction('Q' . $i, $date, '0.00', '0.00', 'lunas');
+        }
+        $recent[] = $this->transaction('QC', $date, '0.00', '0.00', 'lunas', ['status_transaksi' => 'batal',
+            'tanggal_batal' => $date, 'alasan_batal' => 'Dummy']);
+        $recent[] = $this->transaction('QS', $date, '0.00', '0.00', 'lunas', ['status_transaksi' => 'selesai', 'tanggal_selesai' => $date]);
+        $recent[] = $this->transaction('QP', $date, '25.25', '20.25', 'belum_bayar', [
+            'jenis' => 'servis', 'id_pelanggan' => $this->customer, 'nama_pelanggan' => 'Dummy snapshot',
+            'id_kendaraan' => $this->vehicle, 'no_polisi' => 'BM 0 ZZ',
+            'tipe_diskon' => 'nominal', 'nilai_diskon' => '5.00', 'diskon' => '5.00',
+        ]);
+        $this->query('UPDATE pelanggan SET nama_pelanggan = ? WHERE id_pelanggan = ?', ['Dummy master baru', $this->customer]);
+        $this->query('UPDATE kendaraan SET no_polisi = ? WHERE id_kendaraan = ?', ['BM 5000 ZZ', $this->vehicle]);
+        return array_reverse($recent);
+    }
+
     public function prepareInventoryLoad(): void
     {
         $originalPart = $this->part;
@@ -275,7 +311,14 @@ final class ReportProbe extends PDOStatement
     public function execute(?array $params = null): bool
     {
         $result = parent::execute($params);
-        ($this->afterRead)($this->queryString, $this->bindings);
+        $bindings = $this->bindings;
+        if ($params !== null) {
+            $bindings = [];
+            foreach ($params as $index => $value) {
+                $bindings[$index + 1] = [$value, PDO::PARAM_STR];
+            }
+        }
+        ($this->afterRead)($this->queryString, $bindings);
         return $result;
     }
 }
@@ -292,6 +335,16 @@ function checksumReport(PDO $pdo): array
 {
     $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     return $pdo->query('CHECKSUM TABLE ' . implode(', ', $tables))->fetchAll();
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) {
+    return;
+}
+
+$config = require dirname(__DIR__) . '/app/bootstrap.php';
+$tag = $argv[1] ?? '';
+if ($config['environment'] !== 'test' || !preg_match('/\A[a-f0-9]{24}\z/', $tag)) {
+    throw new RuntimeException('Fixture laporan memerlukan APP_ENV=test dan tag acak.');
 }
 
 $settings = Database::settings('test');

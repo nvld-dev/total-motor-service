@@ -613,6 +613,35 @@ curl.exe --noproxy '*' -I http://localhost:443/total-motor-service-2/docs/PRD.md
 
 Hasil yang diharapkan adalah `302` pada root, `200` pada login dan CSS vhost khusus, serta `403` pada URL dengan prefiks proyek di `localhost`. Gunakan HTTP dengan `APP_ENV=local` untuk lingkungan ini. Pemeriksaan HTTPS pada Phase 01 menghasilkan kegagalan handshake karena listener 443 memakai HTTP biasa.
 
+## Dashboard Engine Phase 12.1
+
+`GET /api/dashboard` dan `HEAD /api/dashboard` memerlukan sesi administrator aktif. Kirim `Accept: application/json` untuk menerima status 401 saat sesi tidak berlaku. Respons memakai `Cache-Control: no-store`. Parameter tidak valid mengembalikan 422 dengan `message` dan `errors` per kolom.
+
+| Permintaan GET | Cakupan aktivitas (WIB, inklusif) |
+|---|---|
+| `/api/dashboard` atau `?periode=bulan` | Awal bulan berjalan sampai hari ini. |
+| `?periode=hari_ini` | Hari ini. |
+| `?periode=minggu` | Senin minggu berjalan sampai hari ini. |
+| `?periode=kustom&awal=2024-02-01&akhir=2024-02-29` | Kedua tanggal wajib. Maksimum 366 hari inklusif dengan akhir paling lambat hari ini. |
+
+`zona_waktu` adalah `Asia/Jakarta`, `mata_uang` adalah `IDR`, dan `tanggal_acuan` adalah hari pembacaan operasional terkini. `periode` memuat `jenis`, tanggal `awal`, `akhir`, `cutoff` dan `batas_akhir_eksklusif` pada pukul 00.00 WIB hari berikutnya. `definisi` mengaitkan setiap KPI dan data operasional dengan cakupan `periode`, `cutoff`, atau `terkini`. `definisi_keuangan` merujuk pada rumus Laporan Keuangan.
+
+| KPI | Cakupan | Sumber |
+|---|---|---|
+| `pendapatan` | Periode | Total setelah diskon dari nota Selesai berdasarkan tanggal selesai. |
+| `laba_bersih` | Periode | Laba bersih sederhana Phase 11 dengan HPP FIFO, biaya operasional, kerugian stok manual, dana pembatalan ditahan dan HPP pembatalan. |
+| `kas_masuk` | Periode | Ledger pembayaran reguler aktual termasuk DP dan pelunasan berdasarkan tanggal pembayaran. |
+| `piutang` | Cutoff | Saldo positif tagihan transaksi Selesai setelah pembayaran sampai batas akhir. |
+| `servis_proses` | Terkini | Hitungan transaksi Servis berstatus Proses. |
+| `transaksi_selesai` | Periode | Hitungan Servis dan Retail berdasarkan tanggal selesai. |
+
+- `ringkasan_keuangan` memuat nilai kedelapan seri grafik, `piutang` dan `kewajiban_refund` masing-masing dengan `jumlah_transaksi` dan `saldo`, serta posisi `persediaan` dengan `jumlah_sku`, `jumlah_unit`, dan `nilai`. Jumlah refund menghitung nota dengan kewajiban positif. Nilai saldo refund mengikuti Laporan Keuangan.
+- `ringkasan_operasional` memuat `servis_proses` dan `transaksi_selesai`. `perhatian` menautkan stok habis dan menipis (SKU aktif, stok 0 atau 1–5), Servis Proses, pengingat eligible (H-7, hari H, lewat jatuh tempo), piutang, dan refund ke modul terkait.
+- `grafik.keuangan` memuat `granularitas`, daftar ID `seri`, dan array `bucket` kronologis. Setiap bucket mempunyai `bucket` sebagai tanggal kunci, `awal`, `akhir`, dan objek `nilai`. Seri mencakup `pendapatan`, `hpp_selesai`, `laba_kotor`, `laba_bersih`, `kas_masuk`, `pengeluaran_operasional`, `kas_keluar`, serta `arus_kas_bersih`. Sampai 31 hari memakai bucket harian. Mulai 32 hari memakai bucket bulanan dengan tanggal kunci hari pertama bulan, sedangkan `awal` dan `akhir` menunjukkan bagian bulan yang tercakup. Nilai bucket tanpa kejadian `"0.00"`. `grafik.komposisi_selesai` memuat jumlah nota menurut `servis` dan `retail`.
+- `transaksi_terbaru` memuat maksimal lima nota terkini dari seluruh jenis dan status dengan urutan `tanggal DESC, id_transaksi DESC`. Setiap entri berisi `id_transaksi`, `no_nota`, `tanggal`, `jenis`, snapshot `nama_pelanggan` dan `no_polisi`, `total` setelah diskon, `status_transaksi`, `status_pembayaran`, serta `url` menuju detail. Nilai snapshot yang memang kosong berbentuk `null`. `tautan` menyediakan akses ke transaksi baru, daftar transaksi, dan laporan.
+
+Nominal pada KPI, ringkasan, perhatian, grafik dan nota adalah string desimal dua digit. Komponen yang merender grafik dapat memakai representasi numerik khusus plotting dan mempertahankan string sumber untuk label nominal serta tooltip. `DashboardService` membungkus satu snapshot baca-saja bersama engine finansial, modul transaksi, suku cadang dan pengingat. [Keputusan Phase 12.1](docs/DECISIONS.md#phase-121--dashboard-engine--data-integration) · [Bukti pengujian](docs/TESTING.md#phase-121--dashboard-engine--data-integration)
+
 ## Dokumen proyek
 
 - [PRD](docs/PRD.md) dan [DESIGN](docs/DESIGN.md) memuat kebutuhan, aturan bisnis, serta spesifikasi UI/UX.
