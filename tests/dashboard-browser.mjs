@@ -3,8 +3,8 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const screenshots = new URL('../storage/ui-testing/phase12-2/d3/responsive/', import.meta.url);
-const dimensions = [[1280, 800], [1920, 1080], [1440, 1024], [1366, 768], [768, 1024], [390, 844]];
+const screenshots = new URL('../storage/ui-testing/phase12-2/d3/recent-transactions/', import.meta.url);
+const dimensions = [[1280, 800], [1242, 800], [1920, 1080], [1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const api = '**/api/dashboard?*';
 const month = ['2024-02-01', '2024-02-29'];
 const scope = '[data-dashboard-range]';
@@ -123,7 +123,7 @@ async function layout(page, desktop) {
                 && attention.top >= quick.bottom + 15 && composition.top >= attention.bottom + 15,
             valuesAligned: cards.every((card) => close(rect(card.querySelector('.kpi-value')).top, rect(cards[0].querySelector('.kpi-value')).top)),
             wordsIntact: cards.every((card) => wordFits(card.querySelector('h3 span:last-child'))),
-            tableFits: !table.getClientRects().length || table.scrollWidth <= table.clientWidth + 1,
+            tableFits: !table.getClientRects().length || rect(table).right <= work.right + 1,
         };
     });
     assert.equal(result.page, result.viewport, 'Tidak ada overflow dokumen');
@@ -146,6 +146,29 @@ async function layout(page, desktop) {
     } else {
         assert.ok(result.panelFirst);
     }
+}
+
+async function recentPresentation(page, desktop) {
+    const table = page.locator('.dashboard-recent-table');
+    const cards = page.locator('.dashboard-recent-cards');
+    assert.equal(await table.isVisible(), desktop);
+    assert.equal(await cards.isVisible(), !desktop);
+    assert.equal(await page.locator('.dashboard-note:visible').count(), 5);
+    assert.ok(await page.getByRole('link', { name: 'Lihat Semua' }).isVisible());
+    if (!desktop) return;
+    assert.deepEqual(await table.locator('th').allTextContents(),
+        ['Nota', 'Tanggal (WIB)', 'Jenis', 'Pelanggan / No. Polisi', 'Total', 'Transaksi', 'Pembayaran']);
+    const scroll = await table.evaluate((wrap) => {
+        const required = wrap.scrollWidth > wrap.clientWidth + 1;
+        wrap.scrollLeft = wrap.scrollWidth;
+        const moved = wrap.scrollLeft > 0;
+        wrap.scrollLeft = 0;
+        return { required, moved, narrow: wrap.clientWidth < 720,
+            pageFits: document.documentElement.scrollWidth === document.documentElement.clientWidth };
+    });
+    assert.ok(scroll.pageFits);
+    if (scroll.narrow) assert.ok(scroll.required);
+    if (scroll.required) assert.ok(scroll.moved);
 }
 
 async function quickActions(context, base, pointer = false) {
@@ -481,11 +504,22 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                     assert.equal(await page.locator('[data-dashboard-all]').getAttribute('href'), '/transaksi');
                     assert.equal(await page.locator('.page-header a').getAttribute('href'), '/transaksi/baru');
                     await layout(page, desktop);
+                    await recentPresentation(page, desktop);
                     await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}-expanded.png`, screenshots)), fullPage: true });
                     if (desktop) {
+                        const documentStart = await page.evaluate(() => performance.timeOrigin);
                         await page.locator('#sidebar-toggle').click();
+                        assert.equal(await page.locator('html').getAttribute('data-sidebar'), 'collapsed');
                         await layout(page, true);
+                        await recentPresentation(page, true);
                         await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}-collapsed.png`, screenshots)), fullPage: true });
+                        await page.locator('#sidebar-toggle').click();
+                        assert.equal(await page.locator('html').getAttribute('data-sidebar'), 'expanded');
+                        await recentPresentation(page, true);
+                        await page.locator('#sidebar-toggle').click();
+                        assert.equal(await page.locator('html').getAttribute('data-sidebar'), 'collapsed');
+                        await recentPresentation(page, true);
+                        assert.equal(await page.evaluate(() => performance.timeOrigin), documentStart);
                         await page.locator('#sidebar-toggle').click();
                         await page.getByRole('button', { name: 'Muat Ulang' }).hover();
                         assert.ok(await page.locator('.dashboard-refresh-tooltip').isVisible());

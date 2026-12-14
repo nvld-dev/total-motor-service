@@ -55,6 +55,7 @@
 - Koreksi D3 dari `794936d` menempatkan grafik dan nota di area kerja kiri serta enam Akses Cepat, Perlu Perhatian, dan Komposisi Transaksi di panel kanan. Pada konten sempit, panel tampil lebih dulu dengan CTA dua kolom. Matriks Chrome, navigasi enam CTA dengan keyboard dan klik, serta penutupan ketiga modal lulus. Review D3 menjadi gerbang Phase 12.3. [Desain](DESIGN.md#dashboard) · [Bukti pengujian](TESTING.md#koreksi-dashboard-d3)
 - Koreksi dari `1f38684` menampilkan doughnut D3 pada periode dengan total nol melalui cincin netral dan angka 0 di tengah. [Bukti pengujian](TESTING.md#koreksi-doughnut-dashboard-d3)
 - Koreksi dari `03cc106` menyelaraskan breakpoint panel D3 dengan shell desktop, menyesuaikan lebar panel kanan, dan membungkus judul KPI antar kata. [Bukti pengujian](TESTING.md#koreksi-layout-responsif-dashboard-d3)
+- Koreksi dari `202651d` mempertahankan tabel Transaksi Terbaru saat sidebar desktop dibuka atau ditutup. Kolom kerja sempit menggunakan gulir horizontal lokal. [Bukti pengujian](TESTING.md#koreksi-tabel-transaksi-terbaru-d3)
 
 ## Phase 12.1 — Dashboard Engine & Data Integration
 

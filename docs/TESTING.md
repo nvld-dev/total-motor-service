@@ -1998,3 +1998,7 @@ Dari checkpoint `1f38684`, build frontend, lint JS dan PHP view, serta `node tes
 Dari checkpoint `03cc106`, regresi awal mereproduksi panel di atas grafik pada viewport 1280 CSS px dengan sidebar terbuka. Sidebar 256 px dan padding horizontal 48 px menyisakan 976 px, di bawah ambang kontainer lama 980 px. Uji tambahan memakai viewport efektif 1242 CSS px untuk mewakili penyempitan area akibat zoom. Uji 1366 CSS px memakai DPR 1,25 agar perubahan kepadatan piksel terpisah dari perubahan lebar CSS.
 
 `npm.cmd run build`, `npm.cmd run check:js`, dan `node tests/authentication.mjs --dashboard --browser` memeriksa enam viewport pada kedua tema dan status sidebar. Assertion desktop membandingkan bounding rectangle Akses Cepat, Arus Kas, Perlu Perhatian, Komposisi, dan Transaksi Terbaru, termasuk susunan CTA dan perataan angka KPI. Pada tablet dan ponsel, kedua preferensi sidebar memakai navigasi bawah. Screenshot tersimpan di `storage/ui-testing/phase12-2/d3/responsive/`.
+
+### Koreksi tabel Transaksi Terbaru D3
+
+Dari checkpoint `202651d`, `npm.cmd run build`, `npm.cmd run check:js`, dan `node tests/authentication.mjs --dashboard --browser` memverifikasi tabel tujuh kolom di 1920, 1440, 1366, 1280, dan 1242 CSS px dalam kedua tema. Uji membuka dan menutup sidebar berulang kali di dokumen yang sama, memeriksa tautan nota dan Lihat Semua serta memastikan gulir tabel dapat bergerak secara lokal saat lebar kurang dari 720 px. Pada 768 dan 390 px, daftar nota tetap berupa kartu. Screenshot tersimpan di `storage/ui-testing/phase12-2/d3/recent-transactions/`.
