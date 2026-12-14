@@ -566,6 +566,14 @@ Tanggal awal dan akhir wajib diisi dan inklusif dalam WIB. Periode bawaan adalah
 
 Halaman `/laporan` membaca `GET /api/laporan` menurut tab, rincian dan filter aktif. Nilai Rupiah mempertahankan string desimal dari API dan menggunakan pemformat berbasis `BigInt`, termasuk pecahan dan tanda negatif. Rincian mengikuti paginasi server. Jalankan `node tests/authentication.mjs --financial-reports --browser` untuk uji Chrome dengan skema uji dan fixture mesin laporan. [Bukti pengujian](docs/TESTING.md#phase-113--financial-reports-ui)
 
+## Review integrasi Phase 11.4
+
+Jalankan `node tests/authentication.mjs --financial-integration --browser` pada `total_motor_service_2_test`. Runner mencatat pembelian, servis, retail, pembayaran, retur, refund dan pengeluaran melalui endpoint aplikasi. Fixture mengatur timestamp kejadian untuk menguji cutoff historis lalu membersihkan data dummy. Jalankan runner penulisan pada skema uji secara bergantian.
+
+Untuk audit lokal, jalankan `database/audit-transactions.php` dan `database/audit-inventory.php` dengan `APP_ENV=local` serta PHP 8.3. Audit menampilkan jumlah selisih pada sumber, termasuk mutasi stok di luar siklus transaksi serta catatan pengeluaran tanpa kategori, nama, atau referensi administrator. `tests/financial-reconciliation.php AWAL AKHIR` membandingkan ringkasan dengan sumber yang dihitung terpisah dan memeriksa checksum. Pilih tanggal akhir yang mencakup seluruh pembayaran dan mutasi hingga keadaan batch terkini. Jalankan dengan `--checksum` untuk mengambil checksum 16 tabel sebelum dan sesudah audit. Kode keluar 1 menandakan selisih.
+
+Dashboard dapat memakai `FinancialReportService::read()` dengan periode eksplisit untuk KPI finansial. Hasil audit, perintah regresi lengkap, dan kebutuhan kontrak operasional Dashboard tercatat untuk review. [Bukti pengujian](docs/TESTING.md#phase-114--integrasi-audit-finansial-dan-pengujian) · [Keputusan](docs/DECISIONS.md#phase-114--integrasi-audit-finansial-dan-pengujian)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.

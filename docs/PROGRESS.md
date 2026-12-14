@@ -42,6 +42,14 @@
 | 11.1 — Expense Management | Implementasi Pengeluaran Operasional dan kontrak baca periode selesai pada checkpoint `d52a319`. |
 | 11.2 — Financial Reporting Engine | Selesai secara teknis. Kontrak baca enam laporan, detail nota, uji cutoff, presisi dan rekonsiliasi tersedia untuk ditinjau sebelum Phase 11.3. |
 | 11.3 — Financial Reports UI | Selesai secara teknis. Delapan tab, browser, regresi terarah, skema dan audit baca-saja lulus. Siap ditinjau pengguna sebelum Phase 11.4. |
+| 11.4 — Integrasi, audit finansial, dan pengujian | Phase 11 selesai secara teknis dan siap ditinjau. Integrasi, audit finansial, Chrome, regresi penuh serta checksum pengembangan lulus. |
+
+## Phase 11.4 — Integrasi, audit finansial, dan pengujian
+
+- Dari checkpoint `db1fcb8`, fixture endpoint bisnis merekonsiliasi omzet Rp1.050.000, HPP Rp300.000, laba bersih sederhana Rp600.000, arus kas bersih Rp400.000, serta 4 unit stok senilai Rp200.000. Pengujian lintas periode mencakup DP, penyelesaian, pelunasan, pengeluaran, batch FIFO, pembatalan dan refund. API, UI dan sumber aktual cocok dengan nilai acuan.
+- Audit transaksi menambahkan pemeriksaan tanggal mutasi terhadap siklus transaksi dan integritas sumber pengeluaran. Probe database uji mendeteksi lima anomali dan memulihkan checksum melalui rollback. Audit pengembangan baca-saja menghasilkan nol selisih dan checksum 16 tabel identik. Migration 001–004 tetap sesuai pada kedua skema.
+- Sebanyak 26 suite aplikasi serta pemeriksaan environment, migrasi, database, lint, build dan smoke Laragon lulus. Laporan dan Pengeluaran lulus matriks Chrome. Catatan benchmark mencakup jumlah query, indeks yang dipakai dan batas fixture lokal.
+- Kontrak `FinancialReportService` siap digunakan lagi untuk KPI keuangan Dashboard. Hitungan khusus Servis Proses, agregasi grafik per bucket, dan data operasional menjadi bahan review Phase 12. Review pengguna menjadi gerbang berikutnya. [Bukti pengujian](TESTING.md#phase-114--integrasi-audit-finansial-dan-pengujian) · [Keputusan dan register teknis](DECISIONS.md#phase-114--integrasi-audit-finansial-dan-pengujian)
 
 ## Phase 11.3 — Financial Reports UI
 

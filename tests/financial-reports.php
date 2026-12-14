@@ -151,6 +151,27 @@ final class FinancialReportFixture
         }
     }
 
+    public function prepareInventoryLoad(): void
+    {
+        $originalPart = $this->part;
+        $originalBatches = $this->batches;
+        try {
+            for ($i = 0; $i < 128; $i++) {
+                $this->part = $this->part('PERF-' . $i . '-', '70.00', 7, 1);
+                $this->batches = [
+                    $this->receipt($this->part, '2026-01-02 09:00:00', 4, 0, '50.00', '0.00'),
+                    $this->receipt($this->part, '2026-02-02 09:00:00', 4, 3, '60.00', '50.00', 'tunai'),
+                    $this->receipt($this->part, '2026-03-02 09:00:00', 4, 4, '70.00', '60.00', 'transfer'),
+                ];
+                $this->allocate('2026-04-02 10:00:00', null, 3, [[0, 3, '50.00', '150.00']]);
+                $this->allocate('2026-05-02 10:00:00', null, 2, [[0, 1, '50.00', '50.00'], [1, 1, '60.00', '60.00']]);
+            }
+        } finally {
+            $this->part = $originalPart;
+            $this->batches = $originalBatches;
+        }
+    }
+
     private function expense(string $date, string $category, string $amount, string $method): int
     {
         return $this->insert('pengeluaran', ['id_user' => $this->user, 'tanggal' => $date, 'kategori' => $category,
@@ -239,14 +260,22 @@ final class FinancialReportFixture
 
 final class ReportProbe extends PDOStatement
 {
+    private array $bindings = [];
+
     protected function __construct(private readonly Closure $afterRead)
     {
+    }
+
+    public function bindValue(string|int $param, mixed $value, int $type = PDO::PARAM_STR): bool
+    {
+        $this->bindings[$param] = [$value, $type];
+        return parent::bindValue($param, $value, $type);
     }
 
     public function execute(?array $params = null): bool
     {
         $result = parent::execute($params);
-        ($this->afterRead)();
+        ($this->afterRead)($this->queryString, $this->bindings);
         return $result;
     }
 }
@@ -413,6 +442,51 @@ try {
     echo "[PASS] Rekonsiliasi sumber, audit FIFO/transaksi dan checksum baca-saja\n";
 
     $writer = Database::connect($settings);
+    $pdo->beginTransaction();
+    $fixture->prepareInventoryLoad();
+    $pdo->commit();
+    $performanceBaseline = checksumReport($pdo);
+    $volume = $pdo->query('SELECT (SELECT COUNT(*) FROM transaksi) AS transaksi, (SELECT COUNT(*) FROM pembayaran) AS pembayaran,
+        (SELECT COUNT(*) FROM pengeluaran) AS pengeluaran, (SELECT COUNT(*) FROM persediaan) AS mutasi,
+        (SELECT COUNT(*) FROM batch_stok) AS batch, (SELECT COUNT(*) FROM alokasi_stok) AS alokasi')->fetch();
+    $captured = [];
+    $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ReportProbe::class, [static function (string $sql, array $bindings) use (&$captured): void {
+        $captured[] = [$sql, $bindings];
+    }]]);
+    $performance = [];
+    $scenarios = [
+        'ringkas_sebulan' => ['2024-02-01', '2024-02-29', []],
+        'ringkas_68_tahun' => ['2023-01-01', '2091-01-01', []],
+        'halaman_52_biaya' => ['2023-01-01', '2091-01-01', ['detail' => 'pengeluaran', 'page' => 52]],
+        'batch_historis' => ['2023-01-01', '2026-04-30', ['jenis' => 'persediaan', 'detail' => 'batch', 'page' => 2]],
+    ];
+    foreach ($scenarios as $label => $args) {
+        $captured = [];
+        $start = hrtime(true);
+        $payload = $read(...$args);
+        $elapsed = round((hrtime(true) - $start) / 1000000, 1);
+        $plan = [];
+        foreach ($captured as [$sql, $bindings]) {
+            $explain = $writer->prepare('EXPLAIN ' . $sql);
+            foreach ($bindings as $parameter => [$value, $type]) {
+                $explain->bindValue($parameter, $value, $type);
+            }
+            $explain->execute();
+            foreach ($explain->fetchAll() as $row) {
+                if ($row['table'] !== null) {
+                    $plan[] = $row['table'] . ':' . $row['type'] . ':' . ($row['key'] ?? '—');
+                }
+            }
+        }
+        $performance[$label] = ['ms' => $elapsed, 'queries' => count($captured),
+            'rows' => count($payload['detail']['rekaman'] ?? []), 'plan' => array_values(array_unique($plan))];
+    }
+    equalReport($performance['ringkas_68_tahun']['queries'], $performance['ringkas_sebulan']['queries'], 'Laporan tidak menambah query per rekaman');
+    equalReport($performance['halaman_52_biaya']['queries'], $performance['ringkas_68_tahun']['queries'] + 2, 'Detail memakai count dan halaman');
+    equalReport($performance['batch_historis']['rows'], 20, 'Halaman kedua batch historis');
+    equalReport(checksumReport($pdo), $performanceBaseline, 'Checksum seluruh tabel sama setelah uji performa');
+    echo '[PERF] ' . json_encode(['volume' => $volume, 'measurements' => $performance], JSON_THROW_ON_ERROR) . PHP_EOL;
+
     $changed = false;
     $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ReportProbe::class, [static function () use ($pdo, $writer, $ids, $user, &$changed): void {
         if ($changed) {

@@ -1741,3 +1741,129 @@ $env:APP_ENV = 'local'
 ```
 
 Tangkapan layar fixture ada di `storage/ui-testing/financial-reports/`. Browser selain Chrome, perangkat fisik, pembaca layar dan volume produksi belum diuji pada phase ini. Regresi menyeluruh serta audit finansial akhir dijadwalkan untuk Phase 11.4. [Review manual](../README.md#laporan-phase-113) · [Register teknis](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)
+
+## Phase 11.4 — Integrasi, audit finansial, dan pengujian
+
+Checkpoint awal `db1fcb8`. Kriteria mengikuti PRD §5.7, U23–24, U27–28 dan kontrak Phase 11.1–11.3. Runner penulisan menggunakan `total_motor_service_2_test`. Audit pengembangan menggunakan snapshot baca-saja. Tanggal bukti 14 Desember 2026 WIB.
+
+### Nilai acuan end-to-end
+
+Pembelian 10 unit × Rp50.000 membentuk satu batch senilai Rp500.000. Servis memakai empat unit × Rp150.000 dan jasa Rp175.000 dengan diskon terpisah Rp25.000. Retail memakai dua unit × Rp150.000. Sisa batch 10 − 4 − 2 = 4 unit dengan modal Rp50.000 per unit.
+
+| Metrik | Nilai acuan | Hasil API |
+|---|---:|---:|
+| Pendapatan servis | Rp750.000 | Rp750.000 |
+| Pendapatan retail | Rp300.000 | Rp300.000 |
+| Total pendapatan | Rp1.050.000 | Rp1.050.000 |
+| HPP servis + retail | Rp200.000 + Rp100.000 | Rp300.000 |
+| Laba kotor | Rp750.000 | Rp750.000 |
+| Pengeluaran operasional | Rp150.000 | Rp150.000 |
+| Laba bersih sederhana | Rp600.000 | Rp600.000 |
+| Kas masuk (DP, pelunasan, retail) | Rp250.000 + Rp500.000 + Rp300.000 | Rp1.050.000 |
+| Kas keluar (pembelian dan pengeluaran) | Rp500.000 + Rp150.000 | Rp650.000 |
+| Arus kas bersih | Rp400.000 | Rp400.000 |
+| Piutang dan kewajiban refund | Rp0 dan Rp0 | Rp0 dan Rp0 |
+| Persediaan FIFO | 4 unit, Rp200.000 | 4 unit, Rp200.000 |
+
+Chrome mencocokkan angka yang disajikan pada delapan tab, termasuk dua nota Selesai dengan pembayaran sesuai tagihan, rincian HPP dan teks pengeluaran. Rekonsiliasi independen menggunakan subtotal detail, diskon header, HPP detail, ledger, penerimaan batch dan saldo batch. Hasil skenario utama dan gabungan memiliki nol selisih.
+
+### Nilai acuan lintas periode
+
+Stok awal dua unit @Rp50.000 diterima pada Desember 2020. Pembelian lima unit @Rp60.000 terjadi pada Januari 2021. Servis bertagihan Rp255.000 menerima DP Rp100.000 pada Januari, selesai pada Februari dengan HPP Rp50.000, lalu lunas Rp155.000 pada Maret. Transaksi lain menerima DP Rp180.000 pada Januari dan memakai satu unit @Rp50.000 serta dua unit @Rp60.000 pada Februari. Retur satu unit @Rp60.000 menghasilkan HPP batal Rp110.000. Dari kesepakatan refund Rp120.000, pelanggan menerima Rp50.000 pada Februari dan Rp70.000 pada Maret. Stok keluar manual satu unit @Rp60.000 pada Februari. Pengeluaran Rp20.000 pada Maret. Pembelian April dua unit @Rp90.000 dan SKU dinonaktifkan setelah masih memiliki saldo.
+
+| Periode | Omzet | HPP selesai | Laba bersih sederhana | Kas masuk | Kas keluar | Piutang cutoff | Kewajiban refund cutoff | Saldo historis |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Desember 2020 | Rp0 | Rp0 | Rp0 | Rp0 | Rp0 | Rp0 | Rp0 | 2 unit / Rp100.000 |
+| Januari 2021 | Rp0 | Rp0 | Rp0 | Rp280.000 | Rp300.000 | Rp0 | Rp0 | 7 unit / Rp400.000 |
+| Februari 2021 | Rp255.000 | Rp50.000 | Rp95.000 | Rp0 | Rp50.000 | Rp155.000 | Rp70.000 | 3 unit / Rp180.000 |
+| Maret 2021 | Rp0 | Rp0 | −Rp20.000 | Rp155.000 | Rp90.000 | Rp0 | Rp0 | 3 unit / Rp180.000 |
+| April 2021 | Rp0 | Rp0 | Rp0 | Rp0 | Rp180.000 | Rp0 | Rp0 | 5 unit / Rp360.000 |
+
+Semua nilai aktual cocok dengan tabel. Pada akhir Januari kedua nota masih Proses. Pembayaran masing-masing Rp100.000 dan Rp180.000 tersedia, sedangkan tagihan dan sisa historis bernilai `null`. Sebelum retur terdapat 3 unit senilai Rp180.000, lalu 4 unit senilai Rp240.000 pada tanggal retur. Akhir April batch tersisa 0 @Rp50.000, 3 @Rp60.000 dan 2 @Rp90.000. Kesepakatan refund menyisakan Rp120.000 saat batal, Rp70.000 setelah refund Rp50.000 dan Rp0 setelah refund Rp70.000. Dana ditahan Rp60.000 dan HPP batal Rp110.000 tercatat pada Februari. Refund aktual memengaruhi kas pada tanggal realisasi. Pembatalan retail anonim Rp0 mempertahankan status bayar Lunas dengan ledger kosong.
+
+Edit pengeluaran Januari 2022 dari Rp150.000 Tunai ke Rp160.000 Transfer pada Februari mempertahankan administrator pencatat awal. Omzet Januari tetap Rp1.050.000. Laba bersih dan kas bersih Januari menjadi Rp750.000 dan Rp550.000. Februari mencatat beban dan kas keluar Rp160.000 sesuai metode Transfer. Pengulangan kunci pada sesi asal mengembalikan ID awal. Kunci lintas sesi dan versi edit usang mendapat 409.
+
+Probe audit mengubah subtotal/tagihan, status bayar, kesepakatan refund, tanggal mutasi dan nama pengeluaran di dalam transaksi uji. Kelima indikator terkait bertambah satu. Rollback memulihkan checksum dan indikator. Skenario valid, pembacaan API dan Chrome, serta pembersihan fixture memulihkan checksum 16 tabel uji.
+
+### Presisi, keamanan, dan Chrome
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Presisi | **PASS**. Input Rp149.999,50 tersimpan Rp150.000. Runner pengeluaran memverifikasi nol ditolak, half-up, batas DECIMAL dan pecahan lama tidak berubah saat mengedit keterangan. Laporan mempertahankan nol sah, laba/kas negatif, nilai pecahan lama dan agregat di atas satu record sebagai string dua desimal. `10239999999999989.77` tampil `Rp10.239.999.999.999.989,77` melalui `BigInt`. |
+| Snapshot dan keamanan | **PASS**. MySQL menolak UPDATE pada transaksi baca-saja dengan 1792. Commit pengeluaran dari koneksi lain terlihat pada permintaan berikutnya dan ringkasan serta rincian permintaan pertama tetap konsisten. Banyak detail, ledger dan alokasi tidak menggandakan nominal. HTTP memeriksa tamu, akun nonaktif, sesi dicabut, GET/HEAD, 405, tanggal/rute tidak valid, input SQL pada enum, 500 generik saat koneksi MySQL gagal dan `no-store`. Chrome merender markup rekaman sebagai teks. |
+| Chrome Laporan dan Pengeluaran | **PASS**. Chrome 158.0.8127.108 pada 1440×1024, 1366×768, 768×1024 dan 390×844, Light dan Dark. Pada desktop, sidebar terbuka dan ringkas, KPI dan filter satu baris, tinggi KPI standar sekitar 89 px, margin nilai 13 px dan filter 40 px dengan font 12 px. Pengeluaran memeriksa ikon Aksi horizontal 19 px, fokus, modal, keadaan data dan paginasi 10. Laporan memeriksa delapan tab, periode bawaan WIB dan reset, perubahan langsung dan retensi periode, filter status cutoff, paginasi 20, loading, empty, error/retry, respons usang, tooltip, keyboard, tabel/kartu dan nominal panjang tanpa overflow halaman. |
+| Percobaan ulang | Uji laporan pertama mengasumsikan penolakan login akun nonaktif memakai kode selain 303. Kontrak memakai 303 ke `/login`. Assertion diperbaiki untuk memeriksa tujuan redirect dan 401 pada API. Runner Laporan kemudian lulus termasuk matriks Chrome. |
+
+### Performa lokal
+
+MySQL 8.0.30 pada Laragon, dengan 73 transaksi, 74 baris pembayaran/refund, 1.029 pengeluaran, 651 mutasi, 388 batch dan 393 alokasi dummy. Angka adalah durasi satu eksekusi per skenario dari putaran final melalui `FinancialReportService`, di luar HTTP, Chrome dan pengambilan `EXPLAIN`.
+
+| Skenario | Durasi | Query SELECT | Baris detail |
+|---|---:|---:|---:|
+| Ringkasan satu bulan | 24,5 ms | 6 | — |
+| Ringkasan rentang 68 tahun | 52,5 ms | 6 | — |
+| Ringkasan + halaman 52 pengeluaran | 67,5 ms | 8 | 9 |
+| Persediaan + halaman kedua batch historis | 32,9 ms | 4 | 20 |
+
+`EXPLAIN` menunjukkan pemakaian indeks `ix_transaksi_status_selesai`, `ix_transaksi_status_batal`, indeks tanggal pengeluaran/pembayaran/persediaan dan `ix_batch_urutan_fifo` sesuai skenario. Optimizer memilih scan pada beberapa agregasi dan rentang lebar. Detail memakai query hitung dan query halaman. Jumlah query ringkasan tetap enam pada rentang sempit dan lebar. Rekonstruksi historis mengagregasi alokasi dan posisi batch sampai cutoff. Uji ini mengukur fixture lokal. Volume, konkurensi, dan latensi produksi masih perlu diukur.
+
+### Regresi penuh dan lingkungan
+
+**26 suite aplikasi lulus pada hasil akhir**, terdiri atas 25 mode `tests/authentication.mjs` dan satu runner mandiri fokus. Pemeriksaan fondasi `tests/environment.php`, `tests/migrations.php` dan `tests/database.php` juga lulus.
+
+| Runner atau mode | Status akhir | Runner atau mode | Status akhir |
+|---|---|---|---|
+| Autentikasi `--browser` | PASS | `--cancellations` | PASS |
+| `--customers` | PASS | `--cancellation-ui` | PASS |
+| `--vehicles` | PASS | `--receipts` | PASS |
+| `--spareparts` | PASS | `--service-history` | PASS |
+| `--service-items` | PASS | `--service-scheduling` | PASS |
+| `--inventory` | PASS | `--kpi` | PASS |
+| `--inventory-integration` | PASS | `--phase09` | PASS |
+| `--prices` | PASS | `--phase10` | PASS |
+| `--transactions` | PASS | `--reminders` termasuk UI dan WhatsApp dummy | PASS |
+| `--service-pos` | PASS | `--expenses` | PASS |
+| `--retail-pos` | PASS | `--financial-reports` | PASS |
+| `--payments` | PASS | `--financial-integration` | PASS |
+| `--payment-ui` | PASS | `field-focus-browser.mjs --standalone` | PASS |
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Environment, lint, build | **PASS** pada PHP 8.3.37 dan Node.js 24.18.0. Environment 9/9, lint 213 file PHP dan 70 file JavaScript, `npm.cmd run check:js`, serta Tailwind 4.3.2 sukses. |
+| Skema, migrasi dan audit | **PASS**. Kedua skema cocok dengan migration 001–004, 16 tabel InnoDB, 130 atribut, 24 FK dan 24 CHECK aktif. Uji migrasi mencakup instalasi baru, upgrade, drift dan pengulangan. Uji database mencakup constraint, locking, snapshot dan rollback. Audit transaksi dan persediaan akhir memiliki nol selisih. |
+| Laragon | **PASS**. Root, Laporan dan Pengeluaran tamu 302. Login, CSS dan JS 200. GET `/api/laporan` tanpa sesi 401 dan POST 405. Path privat vhost 404, path privat berprefiks proyek melalui `localhost` port 80 dan 443 mendapat 403. |
+| Database pengembangan | **PASS**. Simulasi pasangan pelanggan/kendaraan yang diminta memiliki satu transaksi servis, satu detail, satu pembayaran, satu jadwal dan satu riwayat pengingat. Pada 16 September 2026 omzet, laba kotor, laba bersih, kas masuk dan arus kas bersih masing-masing Rp1.500.000. HPP, biaya, kas keluar, nilai persediaan, piutang dan kewajiban refund Rp0. Rekonsiliasi tanggal tersebut dan seluruh rentang memiliki nol selisih. Checksum 16 tabel identik sebelum dan sesudah audit. |
+
+Log hasil dan query plan ada di `storage/ui-testing/phase11-4/`. Tangkapan layar Laporan dan Pengeluaran ada di `storage/ui-testing/financial-reports/` dan `storage/ui-testing/expenses/`. WhatsApp diuji dengan intersepsi Chrome dan respons dummy. Browser selain Chrome, perangkat fisik, pembaca layar, volume produksi, backup/restore dan deployment tercatat dalam register teknis. [Keputusan dan batas teknis](DECISIONS.md#phase-114--integrasi-audit-finansial-dan-pengujian)
+
+### Perintah reproduksi
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+npm.cmd run build
+npm.cmd run check:js
+& $tmsPhp tests/environment.php
+node tests/authentication.mjs --browser
+foreach ($tmsSuite in @('customers', 'vehicles', 'spareparts', 'service-items', 'inventory', 'inventory-integration', 'prices',
+    'transactions', 'service-pos', 'retail-pos', 'payments', 'payment-ui', 'cancellations', 'cancellation-ui', 'receipts',
+    'service-history', 'service-scheduling', 'kpi', 'phase09', 'phase10', 'reminders', 'expenses', 'financial-reports', 'financial-integration')) {
+    node tests/authentication.mjs "--$tmsSuite" --browser
+}
+node tests/field-focus-browser.mjs --standalone
+$env:APP_ENV = 'test'
+& $tmsPhp tests/migrations.php
+& $tmsPhp tests/database.php
+foreach ($tmsProfile in @('test', 'local')) {
+    $env:APP_ENV = $tmsProfile
+    & $tmsPhp database/migrate.php --verify
+    & $tmsPhp database/audit-transactions.php
+    & $tmsPhp database/audit-inventory.php
+}
+$env:APP_ENV = 'local'
+& $tmsPhp tests/financial-reconciliation.php --checksum
+& $tmsPhp tests/financial-reconciliation.php 2026-09-16 2026-09-16
+& $tmsPhp tests/financial-reconciliation.php 1000-01-01 9999-12-30
+& $tmsPhp tests/financial-reconciliation.php --checksum
+```
+
+Lint PHP 8.3 mencakup sumber PHP di luar dependensi dan penyimpanan runtime. Periksa sintaks `.mjs` dan `.js` dalam `tests`, `frontend` dan `public/assets/js` di luar vendor. Smoke Laragon memakai `curl.exe --noproxy '*'` pada vhost aplikasi dan URL privat yang memakai prefiks proyek melalui `localhost` port 80 dan 443. [Panduan DocumentRoot](../README.md#documentroot-dan-perlindungan-localhost)

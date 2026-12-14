@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 
-export async function financialReportTests({ base, client, login, fixture, php, root, tag, password }) {
+export async function financialReportTests({ base, client, login, fixture, server, php, root, tag, password }) {
     const run = spawnSync(php, ['tests/financial-reports.php', tag], {
         cwd: root, env: { ...process.env, APP_ENV: 'test' }, encoding: 'utf8', windowsHide: true,
     });
@@ -24,6 +24,11 @@ export async function financialReportTests({ base, client, login, fixture, php, 
     }
     assert.equal((await guest.request(route + period, { headers })).status, 401);
     assert.equal((await guest.request(route + period)).headers.get('location'), '/login');
+    const inactive = client(base);
+    const inactiveLogin = await login(inactive, { username: 'auth-' + tag + '-inactive', password });
+    assert.equal(inactiveLogin.status, 303);
+    assert.equal(inactiveLogin.headers.get('location'), '/login');
+    assert.equal((await inactive.request(route + period, { headers })).status, 401);
 
     const agent = client(base);
     assert.equal((await login(agent)).status, 303);
@@ -45,6 +50,10 @@ export async function financialReportTests({ base, client, login, fixture, php, 
     assert.equal(report.ringkasan.pendapatan.total, '0.00');
     assert.equal(report.ringkasan.arus_kas.arus_kas_bersih, '0.00');
     assert.equal((await agent.request(route + period, { headers, method: 'HEAD' })).body, '');
+    const unavailable = await client(await server({ DB_TEST_PORT: '1' }), agent.cookie()).request(route + period, { headers });
+    assert.equal(unavailable.status, 500);
+    assert.equal(unavailable.body.trim(), 'Terjadi kesalahan internal.');
+    assert.equal(unavailable.headers.get('cache-control'), 'no-store');
     for (const method of ['POST', 'PATCH', 'DELETE', 'OPTIONS']) {
         const denied = await agent.request(route + period, { headers, method });
         assert.equal(denied.status, 405);
@@ -75,5 +84,5 @@ export async function financialReportTests({ base, client, login, fixture, php, 
     fixture('revoke');
     assert.equal((await revoked.request(route + period, { headers })).status, 401);
     assert.equal((await revoked.request('/laporan')).headers.get('location'), '/login');
-    console.log('[PASS] Smoke HTTP, sesi dicabut, validasi parameter, 405, no-store dan parsing nominal JS');
+    console.log('[PASS] Smoke HTTP, sesi dicabut, admin nonaktif, validasi parameter, 405, 500 generik, no-store dan parsing nominal JS');
 }

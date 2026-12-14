@@ -156,7 +156,23 @@ final class TransactionAuditRepository
                         AND (i.result->>'$.jadwal.status' <=> 'aktif')
                     ))
             ) AS idempotency_schedule_receipt_mismatches
-            SQL)->fetch() + $this->orphans() + $this->reminderDiscrepancies();
+            SQL)->fetch() + $this->financialSourceDiscrepancies() + $this->orphans() + $this->reminderDiscrepancies();
+    }
+
+    private function financialSourceDiscrepancies(): array
+    {
+        return $this->pdo->query(<<<'SQL'
+            SELECT (
+                SELECT COUNT(*) FROM persediaan p JOIN transaksi_detail d USING (id_detail)
+                JOIN transaksi t ON t.id_transaksi = d.id_transaksi
+                WHERE p.tanggal < t.tanggal OR p.tanggal > COALESCE(t.tanggal_selesai, t.tanggal_batal)
+            ) AS transaction_stock_date_mismatches, (
+                SELECT COUNT(*) FROM pengeluaran e LEFT JOIN users u USING (id_user)
+                WHERE u.id_user IS NULL OR e.jumlah <= 0
+                    OR NOT REGEXP_LIKE(e.nama_pengeluaran, '[^[:space:]]')
+                    OR NOT REGEXP_LIKE(e.kategori, '[^[:space:]]')
+            ) AS expense_source_mismatches
+            SQL)->fetch();
     }
 
     private function reminderDiscrepancies(): array

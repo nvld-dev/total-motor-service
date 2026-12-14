@@ -87,6 +87,16 @@ final class TransactionFixture
             'large', 'inactiveLabor', 'oil', 'small', 'inactivePart') + ['user' => $this->user, 'other' => $this->other];
     }
 
+    public function financialMaster(): array
+    {
+        $customer = $this->customer('Dummy <b>Integrasi</b>');
+        $vehicle = $this->vehicle($customer, 'F');
+        $labor = $this->labor('Jasa Integrasi', '175000.00');
+        $main = $this->part('FINANCE', 150000);
+        $cross = $this->part('CUTOFF', 80000);
+        return compact('customer', 'vehicle', 'labor', 'main', 'cross') + ['user' => $this->user];
+    }
+
     public function cleanup(): void
     {
         $this->pdo->beginTransaction();
@@ -348,6 +358,10 @@ final class TransactionFixture
         $this->query('INSERT INTO jasa (nama_jasa, harga, is_active) VALUES (?, ?, ?)', [$this->prefix . $name, $price, (int) $active]);
         return (int) $this->pdo->lastInsertId();
     }
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) {
+    return;
 }
 
 $config = require dirname(__DIR__) . '/app/bootstrap.php';

@@ -19,10 +19,18 @@ const kpiExpected = new Map([
     ['Laba Rugi', ['Rp331,45', 'Rp167,75', 'Rp77,45']],
 ]);
 
-export async function financialReportBrowserTests({ base, cookie, php, root, tag }) {
+async function reportChrome() {
     const library = process.env.TMS_PLAYWRIGHT_PATH ? pathToFileURL(process.env.TMS_PLAYWRIGHT_PATH)
         : new URL('../storage/ui-testing/node_modules/playwright-core/index.mjs', import.meta.url);
     const { chromium } = await import(library.href);
+    return chromium.launch({
+        executablePath: process.env.TMS_CHROME_PATH
+            ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
+        headless: true, args: ['--no-proxy-server', '--disable-background-networking'],
+    });
+}
+
+export async function financialReportBrowserTests({ base, cookie, php, root, tag }) {
     const fixture = spawn(php, ['tests/financial-reports.php', tag, '--browser'], {
         cwd: root, env: { ...process.env, APP_ENV: 'test' }, windowsHide: true,
     });
@@ -40,11 +48,7 @@ export async function financialReportBrowserTests({ base, cookie, php, root, tag
     let browser;
     try {
         await Promise.race([ready, exited.then(() => { throw new Error(errors || 'Fixture berhenti sebelum siap.'); })]);
-        browser = await chromium.launch({
-            executablePath: process.env.TMS_CHROME_PATH
-                ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
-            headless: true, args: ['--no-proxy-server', '--disable-background-networking'],
-        });
+        browser = await reportChrome();
         await mkdir(directory, { recursive: true });
         console.log(`[Chrome] ${browser.version()}`);
         for (const [width, height] of dimensions) {
@@ -91,6 +95,11 @@ export async function financialReportBrowserTests({ base, cookie, php, root, tag
                     await select(page, 'Transaksi');
                     assert.equal(await page.locator('[data-page-summary]').textContent(), '1–7 dari 7 hasil');
                     await layout(page, desktop);
+                    if (desktop) {
+                        await page.locator('#sidebar-toggle').click();
+                        await layout(page, true);
+                        await page.locator('#sidebar-toggle').click();
+                    }
                     await select(page, 'Piutang');
                     await page.locator('#report-detail-type').selectOption('proses');
                     await waitDetail(page, '1–2 dari 2 hasil');
@@ -135,6 +144,49 @@ export async function financialReportBrowserTests({ base, cookie, php, root, tag
         fixture.stdin.end('\n');
         assert.equal(await exited, 0, output + errors);
         console.log(output.replace('READY\n', '').trim());
+    }
+}
+
+export async function financialIntegrationBrowserTest({ base, cookie, period }) {
+    const browser = await reportChrome();
+    try {
+        const context = await browser.newContext({ viewport: { width: 1440, height: 1024 } });
+        const [name, value] = cookie.split('=');
+        await context.addCookies([{ name, value, url: base }]);
+        const page = await context.newPage();
+        await page.goto(base + '/laporan');
+        await waitContent(page);
+        await setPeriod(page, ...period);
+        const amounts = [
+            ['Ringkasan', ['Rp1.050.000', 'Rp600.000', 'Rp400.000']],
+            ['Persediaan', ['4', 'Rp200.000', 'Rp0']],
+            ['Pendapatan', ['Rp1.050.000', 'Rp750.000', 'Rp300.000']],
+            ['Pengeluaran', ['Rp150.000', '1']],
+            ['Arus Kas', ['Rp1.050.000', 'Rp650.000', 'Rp400.000']],
+            ['Piutang', ['Rp0', '0', 'Rp0']],
+            ['Laba Rugi', ['Rp1.050.000', 'Rp750.000', 'Rp600.000']],
+        ];
+        for (const [tab, expected] of amounts) {
+            await select(page, tab);
+            assert.deepEqual(await money(page).allTextContents(), expected, tab);
+        }
+        const cost = page.locator('.report-summary dl > div').filter({ hasText: 'Kurangi HPP FIFO transaksi selesai' });
+        assert.equal(await cost.locator('dd').textContent(), 'Rp300.000');
+        await select(page, 'Pengeluaran');
+        await waitDetail(page, '1–1 dari 1 hasil');
+        const expenses = page.locator('[data-detail-result] table tbody');
+        assert.equal(await expenses.getByText('Listrik <b>Dummy</b>', { exact: true }).count(), 1);
+        assert.equal(await expenses.locator('b').count(), 0);
+        await select(page, 'Transaksi');
+        await waitDetail(page, '1–2 dari 2 hasil');
+        const notes = page.locator('[data-detail-result] table tbody');
+        assert.equal(await notes.getByText('Rp750.000', { exact: true }).count(), 2);
+        assert.equal(await notes.getByText('Rp300.000', { exact: true }).count(), 2);
+        assert.equal(await notes.getByText(/Dummy <b>Integrasi<\/b>$/).count(), 1);
+        assert.equal(await notes.locator('b').count(), 0);
+        console.log('[PASS] Chrome: angka end-to-end delapan tab dan escaping teks dari endpoint bisnis');
+    } finally {
+        await browser.close();
     }
 }
 

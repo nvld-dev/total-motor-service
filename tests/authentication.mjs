@@ -333,9 +333,12 @@ try {
     fixturesCreated = true;
     pass('Seeder Phase 02 membuat tiga akun dummy dan menyimpan hash pada database uji');
     const base = await server();
-    if (process.argv.includes('--financial-reports')) {
+    if (process.argv.includes('--financial-integration')) {
+        const { financialIntegrationTests } = await import('./financial-integration.mjs');
+        await financialIntegrationTests({ base, client, login, php, root, tag, password });
+    } else if (process.argv.includes('--financial-reports')) {
         const { financialReportTests } = await import('./financial-reports.mjs');
-        await financialReportTests({ base, client, login, fixture, php, root, tag, password });
+        await financialReportTests({ base, client, login, fixture, server, php, root, tag, password });
         if (process.argv.includes('--browser')) {
             const { financialReportBrowserTests } = await import('./financial-reports-browser.mjs');
             const agent = client(base);
