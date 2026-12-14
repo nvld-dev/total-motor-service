@@ -53,6 +53,7 @@
 - Review pengguna menjadi gerbang Phase 12.3. Regresi penuh dan audit integrasi akhir dijadwalkan pada tahap itu. [Panduan Dashboard](../README.md#dashboard-ui-phase-122) · [Keputusan](DECISIONS.md#phase-122--dashboard-ui--data-visualization) · [Bukti pengujian](TESTING.md#phase-122--dashboard-ui--data-visualization)
 - Koreksi dari `14c08df` menerapkan pemilih periode empat segmen, rentang tanggal panjang, dan ikon Muat Ulang pada header. Build, lint, dan matriks Chrome terarah lulus. [Desain](DESIGN.md#dashboard) · [Bukti pengujian](TESTING.md#koreksi-pemilih-periode-dashboard)
 - Koreksi D3 dari `794936d` menempatkan grafik dan nota di area kerja kiri serta enam Akses Cepat, Perlu Perhatian, dan Komposisi Transaksi di panel kanan. Pada konten sempit, panel tampil lebih dulu dengan CTA dua kolom. Matriks Chrome, navigasi enam CTA dengan keyboard dan klik, serta penutupan ketiga modal lulus. Review D3 menjadi gerbang Phase 12.3. [Desain](DESIGN.md#dashboard) · [Bukti pengujian](TESTING.md#koreksi-dashboard-d3)
+- Koreksi dari `1f38684` menampilkan doughnut D3 pada periode dengan total nol melalui cincin netral dan angka 0 di tengah. [Bukti pengujian](TESTING.md#koreksi-doughnut-dashboard-d3)
 
 ## Phase 12.1 — Dashboard Engine & Data Integration
 

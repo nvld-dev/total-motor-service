@@ -1076,7 +1076,7 @@
 .dashboard-panel details .field { margin-block: 8px 4px; width: fit-content; max-width: 100%; }
 .dashboard-panel dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-block: 5px; }
 .dashboard-panel dl dd { min-width: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.dashboard-composition .dashboard-plot { width: 100%; max-width: 200px; height: 166px; margin: 12px auto 0; }
+.dashboard-composition .dashboard-plot { width: 100%; max-width: 160px; height: 160px; margin: 12px auto 0; }
 .dashboard-breakdown { margin-top: 6px; }
 .dashboard-breakdown dt::before {
     display: inline-block; width: 8px; height: 8px; margin-inline-end: 7px; border-radius: 50%;

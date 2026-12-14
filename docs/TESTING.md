@@ -1988,3 +1988,7 @@ Dari checkpoint `794936d`, build `npm.cmd run build`, lint `npm.cmd run check:js
 - Fixture memakai `total_motor_service_2_test` dan checksum tetap identik selama uji Dashboard. Audit pengembangan baca-saja memverifikasi baseline skema, relasi simulasi, dan checksum 16 tabel. Bukti visual tersedia di `storage/ui-testing/phase12-2/d3/`.
 - Regresi `node tests/authentication.mjs --inventory` dan `node tests/authentication.mjs --expenses` lulus, termasuk validasi stok masuk/keluar, estimasi FIFO, otorisasi, CSRF, dan rollback.
 - Verifikasi lanjutan `node tests/authentication.mjs --dashboard-actions` lulus untuk klik keenam CTA. Ketiga modal ditutup dengan klik dan fokus kembali ke tombol pembuka di halaman tujuan. Pada modal stok, tombol tutup mempertahankan fokus pada kolom pencarian hingga klik selesai agar modal tidak bergeser saat daftar hasil pencarian mengempis. Checksum fixture tetap identik.
+
+### Koreksi doughnut Dashboard D3
+
+Dari checkpoint `1f38684`, build frontend, lint JS dan PHP view, serta `node tests/authentication.mjs --dashboard --browser` lulus. Chrome memverifikasi komposisi nol, hanya Servis, hanya Retail, dan campuran pada kedua tema, termasuk perpindahan kosong ke berisi dan sebaliknya. Pada total nol, keempat sisi cincin terisi seragam, Chart.js menerima `[0, 0]`, dan tooltip mati. Loading dan error tetap menyembunyikan konten Dashboard. Matriks empat viewport dan checksum fixture juga lulus. Screenshot kartu kosong dan berisi tersimpan di `storage/ui-testing/phase12-2/d3/doughnut/`.

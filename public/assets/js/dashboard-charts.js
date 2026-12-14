@@ -108,15 +108,15 @@ export function dashboardCharts(root) {
             const canvas = root.querySelector(`[data-dashboard-financial="${group}"] canvas`);
             charts.push(new Chart(canvas, financialConfig(keuangan, keys, labels)));
         }
-        if (servis === 0 && retail === 0) return;
-
+        const empty = servis === 0 && retail === 0;
         const settings = options();
         settings.cutout = '70%';
         settings.plugins.legend.display = false;
+        settings.plugins.tooltip.enabled = !empty;
         settings.plugins.tooltip.callbacks = { label: ({ label, raw }) => `${label}: ${count(raw)} nota` };
         const total = root.querySelector('[data-composition-total]').textContent;
         const textColor = themeColor('--text');
-        const captionColor = themeColor('--muted');
+        const ringColor = themeColor('--control-border');
         charts.push(new Chart(composition, {
             type: 'doughnut',
             data: {
@@ -133,14 +133,19 @@ export function dashboardCharts(root) {
                     const x = (chartArea.left + chartArea.right) / 2;
                     const y = (chartArea.top + chartArea.bottom) / 2;
                     ctx.save();
+                    if (empty) {
+                        const radius = Math.min(chartArea.width, chartArea.height) / 2;
+                        ctx.beginPath();
+                        ctx.arc(x, y, radius * 0.85, 0, 2 * Math.PI);
+                        ctx.lineWidth = radius * 0.3;
+                        ctx.strokeStyle = ringColor;
+                        ctx.stroke();
+                    }
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     ctx.font = '600 24px Poppins, sans-serif';
                     ctx.fillStyle = textColor;
-                    ctx.fillText(total, x, y - 8, 94);
-                    ctx.font = '500 11px Poppins, sans-serif';
-                    ctx.fillStyle = captionColor;
-                    ctx.fillText('nota selesai', x, y + 12);
+                    ctx.fillText(total, x, y, 94);
                     ctx.restore();
                 },
             }],
@@ -170,8 +175,6 @@ export function dashboardCharts(root) {
             root.querySelector('[data-composition-total]').textContent = count(total);
             root.querySelector('[data-composition-servis]').textContent = count(servis);
             root.querySelector('[data-composition-retail]').textContent = count(retail);
-            root.querySelector('[data-composition-empty]').hidden = total !== 0n;
-            composition.parentElement.hidden = total === 0n;
             draw();
         },
     };

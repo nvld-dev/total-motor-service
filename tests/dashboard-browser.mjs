@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const screenshots = new URL('../storage/ui-testing/phase12-2/d3/', import.meta.url);
+const screenshots = new URL('../storage/ui-testing/phase12-2/d3/doughnut/', import.meta.url);
 const dimensions = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const api = '**/api/dashboard?*';
 const month = ['2024-02-01', '2024-02-29'];
@@ -39,8 +39,27 @@ async function composition(page, [servis, retail]) {
     assert.equal(await page.locator('[data-composition-servis]').textContent(), String(servis));
     assert.equal(await page.locator('[data-composition-retail]').textContent(), String(retail));
     const active = await page.evaluate(() => Object.keys(Chart.instances).length);
-    assert.equal(active, servis + retail ? 3 : 2);
-    assert.equal(await page.locator('[data-composition-empty]').isVisible(), servis + retail === 0);
+    assert.equal(active, 3);
+    const canvas = page.locator('#dashboard-composition');
+    assert.ok(await canvas.isVisible());
+    const chart = await canvas.evaluate((el) => {
+        const { chartArea, currentDevicePixelRatio: ratio, ctx, data, options } = Chart.getChart(el);
+        const { left, right, top, bottom, width, height } = chartArea;
+        const x = (left + right) / 2;
+        const y = (top + bottom) / 2;
+        const radius = Math.min(width, height) * 0.425;
+        const samples = [[x - radius, y], [x + radius, y], [x, y - radius], [x, y + radius]];
+        return {
+            values: data.datasets[0].data, tooltip: options.plugins.tooltip.enabled,
+            pixels: samples.map(([px, py]) => [...ctx.getImageData(Math.round(px * ratio), Math.round(py * ratio), 1, 1).data]),
+        };
+    });
+    assert.deepEqual(chart.values, [servis, retail]);
+    assert.equal(chart.tooltip, servis + retail > 0);
+    if (servis + retail === 0) {
+        assert.equal(chart.pixels[0][3], 255);
+        assert.deepEqual(chart.pixels, Array(4).fill(chart.pixels[0]));
+    }
 }
 
 async function layout(page, desktop) {
@@ -397,6 +416,20 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                     await waitPeriod(page, month);
                     assert.deepEqual(await metrics(page).allTextContents(), expectedKpi);
                     await composition(page, [1, 3]);
+                    if (width === 1440) {
+                        const card = page.locator('[aria-labelledby="dashboard-composition-title"]');
+                        await card.screenshot({ path: fileURLToPath(new URL(`${theme}-berisi.png`, screenshots)) });
+                        for (const [day, expected] of [['2024-02-29', [1, 0]], ['2024-02-02', [0, 1]], ['2020-02-01', [0, 0]]]) {
+                            await setPeriod(page, day, day);
+                            await waitPeriod(page, [day, day]);
+                            await composition(page, expected);
+                        }
+                        await card.screenshot({ path: fileURLToPath(new URL(`${theme}-kosong.png`, screenshots)) });
+                        await setPeriod(page, ...month);
+                        await waitPeriod(page, month);
+                        await composition(page, [1, 3]);
+                        await page.evaluate(() => window.scrollTo(0, 0));
+                    }
                     const recent = page.locator('.dashboard-note:visible');
                     assert.equal(await recent.count(), 5);
                     for (const [index, id] of ids.entries()) {

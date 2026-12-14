@@ -116,12 +116,10 @@ $columns = ['Nota', 'Tanggal (WIB)', 'Jenis', 'Pelanggan / No. Polisi', 'Total',
                 </section>
                 <section class="card dashboard-panel" aria-labelledby="dashboard-composition-title">
                     <h2 id="dashboard-composition-title">Komposisi Transaksi</h2>
-                    <p class="caption">Transaksi selesai pada periode aktif</p>
                     <div class="dashboard-composition">
                         <div class="dashboard-plot"><canvas id="dashboard-composition" aria-hidden="true"></canvas></div>
                         <div>
                             <p class="sr-only"><strong data-composition-total></strong> nota selesai</p>
-                            <p class="caption" data-composition-empty hidden>Belum ada transaksi selesai pada periode ini.</p>
                             <dl class="dashboard-breakdown">
                                 <div><dt>Servis</dt><dd data-composition-servis></dd></div>
                                 <div><dt>Retail</dt><dd data-composition-retail></dd></div>
