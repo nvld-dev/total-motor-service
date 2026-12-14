@@ -3,12 +3,12 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const screenshots = new URL('../storage/ui-testing/phase12-2/d3/recent-transactions/', import.meta.url);
+const screenshots = new URL('../storage/ui-testing/phase12-2/d3-enhanced/', import.meta.url);
 const dimensions = [[1280, 800], [1242, 800], [1920, 1080], [1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const api = '**/api/dashboard?*';
 const month = ['2024-02-01', '2024-02-29'];
 const scope = '[data-dashboard-range]';
-const expectedKpi = ['Rp331,45', 'Rp77,45', 'Rp238,70', 'Rp160,80', '1', '4'];
+const expectedKpi = ['Rp331,45', 'Rp77,45', 'Rp238,70', 'Rp160,80', '4', '4'];
 const longDate = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 const rangeText = ([first, last]) => [...new Set([first, last])].map((value) => longDate.format(new Date(value))).join(' – ');
 const periodInput = (page, value) => page.locator(`#dashboard-period input[value="${value}"]`);
@@ -16,6 +16,8 @@ const choosePeriod = (page, value) => periodInput(page, value).locator('..').cli
 const positive = 'Rp10.239.999.999.999.989,77';
 const negative = '−' + positive;
 const metrics = (page) => page.locator('.dashboard-kpis .kpi-value');
+const operation = (page, key) => page.locator(`[data-dashboard-operation="${key}"]`);
+const operationKeys = ['servis_proses', 'stok_perlu_restok', 'pengingat_servis'];
 
 async function waitPeriod(page, [first, last]) {
     await page.waitForFunction(([selector, expected]) =>
@@ -79,8 +81,13 @@ async function layout(page, desktop) {
         const plots = [...document.querySelectorAll('[data-dashboard-financial]')].map(rect);
         const table = document.querySelector('.dashboard-recent-table');
         const quick = rect(document.querySelector('.dashboard-quick'));
-        const attention = rect(document.querySelector('[aria-labelledby="dashboard-attention-title"]'));
         const composition = rect(document.querySelector('[aria-labelledby="dashboard-composition-title"]'));
+        const service = rect(document.querySelector('[data-dashboard-operation="servis_proses"]'));
+        const restock = rect(document.querySelector('[data-dashboard-operation="stok_perlu_restok"]'));
+        const reminder = rect(document.querySelector('[data-dashboard-operation="pengingat_servis"]'));
+        const operationBounds = [service, restock, reminder];
+        const operationContentsFit = [...document.querySelectorAll('.dashboard-operation')].every((card) =>
+            rect(card.lastElementChild).bottom <= rect(card).bottom && card.scrollWidth <= card.clientWidth + 1);
         const recent = rect(document.querySelector('[aria-labelledby="dashboard-recent-title"]'));
         const close = (a, b) => Math.abs(a - b) <= 1;
         const wordFits = (label) => {
@@ -112,6 +119,7 @@ async function layout(page, desktop) {
                 && Math.abs(rect(action).width - rect(actions[0]).width) < 1),
             panelWidth: panel.width,
             panelRight: panel.left >= work.right + 15,
+            gap: panel.left - work.right,
             panelFirst: panel.bottom <= work.top,
             plotWidths: plots.map((plot) => plot.width),
             plotRow: plots[0].top === plots[1].top,
@@ -119,8 +127,17 @@ async function layout(page, desktop) {
             quickAligned: close(quick.top, plots[0].top),
             recentBelow: recent.top >= Math.max(...plots.map((plot) => plot.bottom)) + 15
                 && close(recent.left, work.left) && close(recent.right, work.right),
-            rightStack: close(quick.left, attention.left) && close(attention.left, composition.left)
-                && attention.top >= quick.bottom + 15 && composition.top >= attention.bottom + 15,
+            rightStack: close(quick.left, composition.left) && close(composition.left, reminder.left)
+                && composition.top >= quick.bottom + 15 && reminder.top >= composition.bottom + 15,
+            operationsBelow: service.top >= recent.bottom + 15 && close(service.top, restock.top)
+                && close(restock.left - service.right, 16) && close(restock.right, work.right),
+            operationalHeightDelta: Math.abs(service.height - restock.height),
+            financialHeightDelta: Math.abs(plots[0].height - plots[1].height),
+            bottomDelta: Math.max(...operationBounds.map(({ bottom }) => bottom)) - Math.min(...operationBounds.map(({ bottom }) => bottom)),
+            topDelta: Math.max(quick.top, ...plots.map(({ top }) => top)) - Math.min(quick.top, ...plots.map(({ top }) => top)),
+            panelContentsFit: operationContentsFit,
+            naturalRows: ['.dashboard-financial', '.dashboard-operations'].every((selector) =>
+                getComputedStyle(document.querySelector(selector)).alignItems === 'start'),
             valuesAligned: cards.every((card) => close(rect(card.querySelector('.kpi-value')).top, rect(cards[0].querySelector('.kpi-value')).top)),
             wordsIntact: cards.every((card) => wordFits(card.querySelector('h3 span:last-child'))),
             tableFits: !table.getClientRects().length || rect(table).right <= work.right + 1,
@@ -136,16 +153,20 @@ async function layout(page, desktop) {
     assert.equal(result.activeColor, 'rgb(194, 65, 12)');
     assert.ok(Math.abs(result.dateWidths[0] - result.dateWidths[1]) < 1);
     assert.ok(result.filterSize && result.canvases && result.kpiFits, JSON.stringify(result));
-    assert.ok(result.actionSizes && result.tableFits, JSON.stringify(result));
+    assert.ok(result.actionSizes && result.tableFits && result.panelContentsFit, JSON.stringify(result));
     assert.equal(result.actionRows, desktop ? 6 : 3);
     if (desktop) {
         assert.ok(result.panelRight && result.panelWidth >= 280 && result.panelWidth <= 312 && result.plotRow, JSON.stringify(result));
         assert.ok(Math.abs(result.plotWidths[0] - result.plotWidths[1]) < 1);
         assert.ok(result.panelBeyondCash && result.quickAligned && result.recentBelow && result.rightStack, JSON.stringify(result));
         assert.ok(result.valuesAligned && result.wordsIntact, JSON.stringify(result));
+        assert.ok(result.operationsBelow && Math.abs(result.gap - 16) <= 1, JSON.stringify(result));
+        assert.ok(result.topDelta <= 2 && result.bottomDelta <= 2 && result.operationalHeightDelta <= 2
+            && result.financialHeightDelta <= 2, JSON.stringify(result));
     } else {
-        assert.ok(result.panelFirst);
+        assert.ok(result.panelFirst && result.naturalRows, JSON.stringify(result));
     }
+    return result;
 }
 
 async function recentPresentation(page, desktop) {
@@ -154,7 +175,7 @@ async function recentPresentation(page, desktop) {
     assert.equal(await table.isVisible(), desktop);
     assert.equal(await cards.isVisible(), !desktop);
     assert.equal(await page.locator('.dashboard-note:visible').count(), 5);
-    assert.ok(await page.getByRole('link', { name: 'Lihat Semua' }).isVisible());
+    assert.ok(await page.getByRole('link', { name: 'Lihat Semua', exact: true }).isVisible());
     if (!desktop) return;
     assert.deepEqual(await table.locator('th').allTextContents(),
         ['Nota', 'Tanggal (WIB)', 'Jenis', 'Pelanggan / No. Polisi', 'Total', 'Transaksi', 'Pembayaran']);
@@ -169,6 +190,81 @@ async function recentPresentation(page, desktop) {
     assert.ok(scroll.pageFits);
     if (scroll.narrow) assert.ok(scroll.required);
     if (scroll.required) assert.ok(scroll.moved);
+}
+
+async function operationsPresentation(page, sizes, totals) {
+    for (const [index, key] of operationKeys.entries()) {
+        const panel = operation(page, key);
+        assert.equal(await panel.locator('li').count(), sizes[index], key);
+        assert.equal(await panel.locator('[data-operation-count]').textContent(), String(totals[index]), key);
+        assert.equal(await panel.locator('.dashboard-operation-empty').isVisible(), sizes[index] === 0, key);
+        assert.equal(await panel.locator('ul').isVisible(), sizes[index] > 0, key);
+    }
+    assert.equal(await page.getByRole('heading', { name: 'Perlu Perhatian' }).count(), 0);
+}
+
+async function operationStates(page, { desktop, width, theme, sidebar }) {
+    const checks = [];
+    for (const [state, sizes] of [['satu', [1, 1, 1]], ['sedikit', [2, 3, 2]], ['tepat', [3, 5, 3]], ['kosong', [0, 0, 0]]]) {
+        await page.route(api, async (route) => {
+            const response = await route.fetch();
+            const data = await response.json();
+            for (const [index, key] of operationKeys.entries()) {
+                data.rincian_operasional[key].baris = data.rincian_operasional[key].baris.slice(0, sizes[index]);
+                data.rincian_operasional[key].jumlah = sizes[index];
+            }
+            data.kpi.servis_proses = sizes[0];
+            if (state === 'kosong') {
+                data.transaksi_terbaru = [];
+                data.grafik.komposisi_selesai = { servis: 0, retail: 0 };
+                for (const key of Object.keys(data.kpi)) {
+                    data.kpi[key] = typeof data.kpi[key] === 'number' ? 0 : '0.00';
+                }
+                for (const bucket of data.grafik.keuangan.bucket) {
+                    for (const key of Object.keys(bucket.nilai)) bucket.nilai[key] = '0.00';
+                }
+            } else if (state === 'sedikit') {
+                Object.assign(data.transaksi_terbaru[0], {
+                    no_nota: 'TMS-20261213-12345678901234567890',
+                    nama_pelanggan: 'Dummy Pelanggan Dengan Nama Panjang Untuk Memeriksa Tampilan Dashboard',
+                    no_polisi: 'CD 1234567890 X', total: '9999999999999.99',
+                });
+            }
+            await route.fulfill({ response, json: data });
+        }, { times: 1 });
+        const response = page.waitForResponse((reply) => reply.url().includes('/api/dashboard?'));
+        await page.locator('[data-dashboard-refresh]').click();
+        await response;
+        await waitPeriod(page, month);
+        await operationsPresentation(page, sizes, sizes);
+        const { topDelta, bottomDelta, financialHeightDelta, operationalHeightDelta } = await layout(page, desktop);
+        if (desktop) checks.push({ state, topDelta, bottomDelta, financialHeightDelta, operationalHeightDelta });
+        if (state === 'kosong') {
+            assert.ok(await page.locator('[data-dashboard-recent-empty]').isVisible());
+            await composition(page, [0, 0]);
+        }
+        if (state === 'sedikit' && desktop) {
+            await recentPresentation(page, true);
+            const fits = await page.locator('.dashboard-recent-table tbody tr').first().evaluate((row) => {
+                const fields = ['.dashboard-note', '[data-field="plate"]', '[data-field="total"]', '[data-field="payment"] .badge'];
+                return Object.fromEntries(fields.map((selector) => {
+                    const range = document.createRange();
+                    const label = row.querySelector(selector).lastChild;
+                    range.selectNodeContents(label);
+                    return [selector, range.getClientRects().length];
+                }));
+            });
+            assert.ok(Object.values(fits).every((lines) => lines === 1),
+                'Nota, nomor polisi, nominal, dan status tidak terpotong: ' + JSON.stringify(fits));
+        }
+        if ([1242, 390].includes(width) && ['sedikit', 'kosong'].includes(state)) {
+            await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}-${sidebar}-${state}.png`, screenshots)), fullPage: true });
+        }
+    }
+    await page.locator('[data-dashboard-refresh]').click();
+    await waitPeriod(page, month);
+    await operationsPresentation(page, [3, 5, 3], [4, 6, 6]);
+    return checks;
 }
 
 async function quickActions(context, base, pointer = false) {
@@ -211,6 +307,34 @@ async function quickActions(context, base, pointer = false) {
                 await page.locator(`[data-open-dialog="${dialog}"]:focus`).waitFor();
             }
             if (pointer) console.log(`[PASS] Akses Cepat ${label}`);
+        }
+    } finally {
+        await page.close();
+    }
+}
+
+async function detailLinks(context, base) {
+    const page = await context.newPage();
+    try {
+        for (const [selector, expected, target] of [
+            ['[data-dashboard-all]', '/transaksi', '#transaction-filters'],
+            ['[data-dashboard-operation="servis_proses"] .dashboard-operation-link',
+                '/transaksi?jenis=servis&status_transaksi=proses', '#transaction-filters'],
+            ['[data-dashboard-operation="stok_perlu_restok"] .dashboard-operation-link', '/suku-cadang', '#sparepart-filters'],
+            ['[data-dashboard-operation="pengingat_servis"] .dashboard-operation-link', '/pengingat-servis', '[data-reminder-summary]'],
+            ['[data-dashboard-operation="servis_proses"] .dashboard-operation-name a', /\/transaksi\/detail\?id_transaksi=\d+$/, '.page-header'],
+            ['.dashboard-note:visible', /\/transaksi\/detail\?id_transaksi=\d+$/, '.page-header'],
+            ['.dashboard-header a', '/transaksi/baru', '.page-header'],
+        ]) {
+            await page.goto(base + '/dashboard');
+            const link = page.locator(selector).first();
+            await link.click();
+            await page.waitForURL(typeof expected === 'string' ? base + expected : expected);
+            await page.locator(target).waitFor();
+            if (typeof expected === 'string' && expected.includes('status_transaksi')) {
+                assert.equal(await page.locator('#transaction-filters [name="jenis"]').inputValue(), 'servis');
+                assert.equal(await page.locator('#transaction-filters [name="status_transaksi"]').inputValue(), 'proses');
+            }
         }
     } finally {
         await page.close();
@@ -267,7 +391,8 @@ async function testPeriods(page, base, today) {
         assert.equal(await page.locator('#dashboard-performance-bucket option').count(), buckets);
         await composition(page, breakdown);
     }
-    assert.deepEqual(await metrics(page).allTextContents(), ['Rp0', 'Rp0', 'Rp0', 'Rp0', '1', '0']);
+    assert.deepEqual(await metrics(page).allTextContents(), ['Rp0', 'Rp0', 'Rp0', 'Rp0', '4', '0']);
+    await operationsPresentation(page, [3, 5, 3], [4, 6, 6]);
     assert.equal(await page.locator('.dashboard-note:visible').count(), 5);
 
     const requests = [];
@@ -321,8 +446,10 @@ async function requestsAndRetry(page, today, context, base) {
     await page.route(api, async (route) => {
         if (!route.request().url().includes('periode=hari_ini')) return route.continue();
         const response = await route.fetch();
+        const data = await response.json();
+        data.rincian_operasional.servis_proses = { jumlah: 0, baris: [], url: '/transaksi' };
         await gate;
-        await route.fulfill({ response });
+        await route.fulfill({ response, json: data });
     });
     // Simulate a response that arrives despite cancellation.
     await page.evaluate(() => {
@@ -347,6 +474,7 @@ async function requestsAndRetry(page, today, context, base) {
         await page.waitForFunction(() => document.documentElement.dataset.deliveredPeriod === 'hari_ini');
         const currentRange = await page.locator(scope).textContent();
         assert.equal(currentRange, rangeText(current));
+        await operationsPresentation(page, [3, 5, 3], [4, 6, 6]);
     } finally {
         release();
         await page.unroute(api);
@@ -495,24 +623,36 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                     assert.deepEqual((await page.locator('[data-field="status"]:visible').allTextContents()).map((v) => v.trim()),
                         ['Proses', 'Selesai', 'Batal', 'Proses', 'Proses']);
                     assert.equal((await page.locator('[data-field="payment"]:visible').first().textContent()).trim(), 'Belum Bayar');
-                    assert.deepEqual(await page.locator('.dashboard-attention strong').allTextContents(),
-                        ['1 nota', '1 SKU', '2 SKU', '3 jadwal', '2 nota · Rp160,80']);
-                    assert.match(await page.locator('[data-attention="piutang"] small').textContent(), /29\/02\/2024/);
-                    assert.match(await page.locator('[data-attention="pengingat_servis"] small').textContent(), /1 H-7.*1 hari ini.*1 lewat/);
-                    assert.deepEqual(await page.locator('.dashboard-attention a').evaluateAll((links) => links.map((link) => link.pathname)),
-                        ['/transaksi', '/suku-cadang', '/suku-cadang', '/pengingat-servis', '/laporan']);
+                    await operationsPresentation(page, [3, 5, 3], [4, 6, 6]);
+                    assert.match(await operation(page, 'servis_proses').locator('li').first().textContent(), /Dummy Pelanggan.*D 1234 XA.*Rp9\.999\.999\.999\.999,99.*Proses/s);
+                    assert.match(await operation(page, 'stok_perlu_restok').locator('ul').textContent(), /0 unit.*Habis.*Dummy Kit Suku Cadang.*1 unit.*Menipis/s);
+                    assert.deepEqual((await operation(page, 'pengingat_servis').locator('.badge').allTextContents()).map((value) => value.trim()),
+                        ['Lewat Jatuh Tempo', 'Jatuh Tempo Hari Ini', 'Akan Jatuh Tempo']);
+                    assert.match(await operation(page, 'pengingat_servis').locator('li').last().textContent(), /Dummy Motor Model Kendaraan Panjang · D 1234 XA/);
+                    assert.equal(await operation(page, 'pengingat_servis').locator('a').count(), 1);
                     assert.equal(await page.locator('[data-dashboard-all]').getAttribute('href'), '/transaksi');
                     assert.equal(await page.locator('.page-header a').getAttribute('href'), '/transaksi/baru');
-                    await layout(page, desktop);
+                    const alignment = [];
+                    const expanded = await layout(page, desktop);
+                    if (desktop) {
+                        alignment.push({ sidebar: 'expanded', state: 'penuh', topDelta: expanded.topDelta, bottomDelta: expanded.bottomDelta,
+                            financialHeightDelta: expanded.financialHeightDelta, operationalHeightDelta: expanded.operationalHeightDelta });
+                    }
                     await recentPresentation(page, desktop);
                     await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}-expanded.png`, screenshots)), fullPage: true });
+                    const expandedChecks = await operationStates(page, { desktop, width, theme, sidebar: desktop ? 'expanded' : 'mobile' });
+                    alignment.push(...expandedChecks.map((check) => ({ sidebar: 'expanded', ...check })));
                     if (desktop) {
                         const documentStart = await page.evaluate(() => performance.timeOrigin);
                         await page.locator('#sidebar-toggle').click();
                         assert.equal(await page.locator('html').getAttribute('data-sidebar'), 'collapsed');
-                        await layout(page, true);
+                        const collapsed = await layout(page, true);
+                        alignment.push({ sidebar: 'collapsed', state: 'penuh', topDelta: collapsed.topDelta, bottomDelta: collapsed.bottomDelta,
+                            financialHeightDelta: collapsed.financialHeightDelta, operationalHeightDelta: collapsed.operationalHeightDelta });
                         await recentPresentation(page, true);
                         await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}-collapsed.png`, screenshots)), fullPage: true });
+                        const collapsedChecks = await operationStates(page, { desktop, width, theme, sidebar: 'collapsed' });
+                        alignment.push(...collapsedChecks.map((check) => ({ sidebar: 'collapsed', ...check })));
                         await page.locator('#sidebar-toggle').click();
                         assert.equal(await page.locator('html').getAttribute('data-sidebar'), 'expanded');
                         await recentPresentation(page, true);
@@ -568,6 +708,7 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                             return tooltip?.opacity > 0 && tooltip.body[0].lines.includes('Servis: 1 nota');
                         });
                         await quickActions(context, base);
+                        await detailLinks(context, base);
                         await testPeriods(page, base, today);
                         const previous = await page.evaluate(() => Object.keys(Chart.instances));
                         await page.locator('#theme-toggle').click();
@@ -585,6 +726,7 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                         await requestsAndRetry(page, today, context, base);
                     }
                     assert.deepEqual(failures, []);
+                    if (desktop) console.log('[ALIGN] ' + JSON.stringify({ width, theme, samples: alignment }));
                     console.log(`[PASS] Dashboard ${width}×${height} ${theme}${desktop ? ' sidebar expanded/collapsed' : ' kartu dan navigasi mobile'}`);
                 } finally {
                     await context.close();

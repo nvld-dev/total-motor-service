@@ -11,13 +11,6 @@ $metrics = [
     'servis_proses' => ['Servis Proses', 'wrench', 'neutral'],
     'transaksi_selesai' => ['Transaksi Selesai', 'receipt-text', 'neutral'],
 ];
-$attention = [
-    'servis_proses' => ['Servis Proses', 'wrench'],
-    'stok_habis' => ['Stok Habis', 'package'],
-    'stok_menipis' => ['Stok Menipis', 'boxes'],
-    'pengingat_servis' => ['Pengingat Servis', 'calendar-clock'],
-    'piutang' => ['Piutang', 'wallet'],
-];
 $columns = ['Nota', 'Tanggal (WIB)', 'Jenis', 'Pelanggan / No. Polisi', 'Total', 'Transaksi', 'Pembayaran'];
 
 ?>
@@ -99,21 +92,6 @@ $columns = ['Nota', 'Tanggal (WIB)', 'Jenis', 'Pelanggan / No. Polisi', 'Total',
                         <?php endforeach; ?>
                     </ul>
                 </section>
-                <section class="card dashboard-panel" aria-labelledby="dashboard-attention-title">
-                    <h2 id="dashboard-attention-title">Perlu Perhatian</h2>
-                    <p class="caption" data-dashboard-current></p>
-                    <ul class="dashboard-attention">
-                        <?php foreach ($attention as $key => [$label, $icon]): ?>
-                            <li data-attention="<?= $key ?>">
-                                <a>
-                                    <?php View::icon($icon, 17); ?>
-                                    <span><?= $label ?><small></small></span>
-                                    <strong></strong>
-                                </a>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </section>
                 <section class="card dashboard-panel" aria-labelledby="dashboard-composition-title">
                     <h2 id="dashboard-composition-title">Komposisi Transaksi</h2>
                     <div class="dashboard-composition">
@@ -127,6 +105,10 @@ $columns = ['Nota', 'Tanggal (WIB)', 'Jenis', 'Pelanggan / No. Polisi', 'Total',
                         </div>
                     </div>
                 </section>
+                <?php View::render('components/dashboard-operation', [
+                    'key' => 'pengingat_servis', 'label' => 'Pengingat Servis', 'unit' => 'jadwal',
+                    'empty' => 'Tidak ada pengingat servis yang perlu ditindaklanjuti.',
+                ]); ?>
             </div>
             <div class="dashboard-work">
                 <div class="dashboard-financial">
@@ -154,7 +136,7 @@ $columns = ['Nota', 'Tanggal (WIB)', 'Jenis', 'Pelanggan / No. Polisi', 'Total',
                         </div>
                         <a class="button button--secondary" data-dashboard-all>Lihat Semua</a>
                     </div>
-                    <div class="table-wrap dashboard-recent-table">
+                    <div class="table-wrap dashboard-recent-table" tabindex="0" role="region" aria-labelledby="dashboard-recent-title">
                         <table class="data-table" aria-labelledby="dashboard-recent-title">
                             <thead><tr><?php foreach ($columns as $column): ?><th scope="col"><?= $column ?></th><?php endforeach; ?></tr></thead>
                             <tbody></tbody>
@@ -165,12 +147,30 @@ $columns = ['Nota', 'Tanggal (WIB)', 'Jenis', 'Pelanggan / No. Polisi', 'Total',
                         <?php View::render('components/data-state', ['state' => 'empty', 'title' => 'Belum ada transaksi']); ?>
                     </div>
                 </section>
+                <div class="dashboard-operations">
+                    <?php View::render('components/dashboard-operation', [
+                        'key' => 'servis_proses', 'label' => 'Servis Proses', 'unit' => 'nota',
+                        'empty' => 'Tidak ada servis dalam proses.',
+                    ]); ?>
+                    <?php View::render('components/dashboard-operation', [
+                        'key' => 'stok_perlu_restok', 'label' => 'Stok Perlu Restok', 'unit' => 'SKU',
+                        'empty' => 'Tidak ada suku cadang yang perlu restok.',
+                    ]); ?>
+                </div>
             </div>
         </div>
     </div>
-    <?php foreach (['servis', 'retail', 'proses', 'selesai', 'batal', 'belum_bayar', 'sebagian', 'lunas'] as $status): ?>
+    <?php foreach (['servis', 'retail', 'proses', 'selesai', 'batal', 'belum_bayar', 'sebagian', 'lunas',
+        'habis', 'menipis', 'akan_jatuh_tempo', 'jatuh_tempo_hari_ini', 'lewat_jatuh_tempo'] as $status): ?>
         <template data-dashboard-badge="<?= $status ?>"><?php View::render('components/badge', compact('status')); ?></template>
     <?php endforeach; ?>
+    <template data-dashboard-operation-row>
+        <li>
+            <div class="dashboard-operation-name"></div>
+            <p class="caption dashboard-operation-vehicle" hidden><span></span><span class="dashboard-operation-plate"></span></p>
+            <div class="dashboard-operation-meta"><span></span></div>
+        </li>
+    </template>
     <template data-dashboard-row>
         <tr>
             <td><a class="dashboard-note"></a></td><td data-field="date"></td><td data-field="kind"></td>

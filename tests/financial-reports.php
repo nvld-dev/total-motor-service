@@ -166,6 +166,11 @@ final class FinancialReportFixture
             $target = $today->modify($offset)->format('Y-m-d');
             $this->insert('jadwal_servis', ['id_transaksi' => $source, 'interval_bulan' => 1,
                 'tanggal_servis_berikutnya' => $target, 'status' => $index === 5 ? 'nonaktif' : 'aktif']);
+            if ($index === 0) {
+                $this->query('UPDATE pelanggan SET nama_pelanggan = ? WHERE id_pelanggan = ?', ['Dummy pemilik terkini', $customer]);
+                $this->query('UPDATE kendaraan SET merek = ?, model = ? WHERE id_kendaraan = ?',
+                    ['Dummy Motor', 'Model Terkini', $vehicle]);
+            }
             if ($index === 6) {
                 $this->query('UPDATE kendaraan SET id_pelanggan = ? WHERE id_kendaraan = ?', [$this->customer, $vehicle]);
             }
@@ -208,6 +213,28 @@ final class FinancialReportFixture
             $this->part = $originalPart;
             $this->batches = $originalBatches;
         }
+    }
+
+    public function addDashboardOperation(int $index, DateTimeImmutable $today): array
+    {
+        $name = 'Dummy Pelanggan Dengan Nama Panjang Untuk Memeriksa Tampilan Dashboard';
+        $part = $this->insert('sparepart', ['kode_sparepart' => 'RD' . $index . $this->tag,
+            'nama_sparepart' => 'Dummy Kit Suku Cadang Dengan Nama Panjang Untuk Memeriksa Tampilan Dashboard',
+            'harga_beli' => '0.00', 'harga_jual' => '0.00', 'stok' => 1, 'satuan' => 'unit']);
+        $customer = $this->insert('pelanggan', ['nama_pelanggan' => $name, 'no_whatsapp' => '628123456790' . $index]);
+        $plate = 'D 1234 X' . chr(65 + $index);
+        $vehicle = $this->insert('kendaraan', ['id_pelanggan' => $customer, 'no_polisi' => $plate,
+            'merek' => 'Dummy Motor', 'model' => 'Model Kendaraan Panjang']);
+        $identity = ['jenis' => 'servis', 'id_pelanggan' => $customer, 'nama_pelanggan' => $name,
+            'id_kendaraan' => $vehicle, 'no_polisi' => $plate];
+        $service = $this->transaction('AD' . $index, '2026-12-12 10:00:00', '9999999999999.99', '9999999999999.99',
+            'belum_bayar', $identity);
+        $source = $this->transaction('SD' . $index, '2026-11-01 10:00:00', '0.00', '0.00', 'lunas',
+            $identity + ['status_transaksi' => 'selesai', 'tanggal_selesai' => '2026-11-01 11:00:00']);
+        $target = $today->modify('+2 days')->format('Y-m-d');
+        $reminder = $this->insert('jadwal_servis', ['id_transaksi' => $source, 'interval_bulan' => 1,
+            'tanggal_servis_berikutnya' => $target, 'status' => 'aktif']);
+        return compact('part', 'service', 'reminder');
     }
 
     private function expense(string $date, string $category, string $amount, string $method): int

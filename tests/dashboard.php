@@ -5,6 +5,7 @@ use App\Helpers\Database;
 use App\Helpers\Rupiah;
 use App\Services\DashboardService;
 use App\Services\FinancialReportService;
+use App\Services\ReminderService;
 
 require __DIR__ . '/financial-reports.php';
 $config = require dirname(__DIR__) . '/app/bootstrap.php';
@@ -45,11 +46,18 @@ $reports = new FinancialReportService($pdo);
 $browser = in_array('--browser', $argv, true);
 
 try {
+    $empty = $dashboard->read([], $now)['rincian_operasional'];
+    equalReport(array_column($empty, 'jumlah'), [0, 0, 0], 'Skema uji tidak memiliki rincian operasional');
+    equalReport(array_column($empty, 'baris'), [[], [], []], 'List kosong asli dari database');
     $pdo->beginTransaction();
     $ids = $fixture->prepare();
     $recentIds = $fixture->prepareDashboardOperations($browser
         ? new DateTimeImmutable('today', new DateTimeZone('Asia/Jakarta')) : null);
-    if (!$browser) {
+    if ($browser) {
+        for ($index = 0; $index < 3; $index++) {
+            $fixture->addDashboardOperation($index, new DateTimeImmutable('today', new DateTimeZone('Asia/Jakarta')));
+        }
+    } else {
         $fixture->prepareInventoryLoad();
     }
     $pdo->commit();
@@ -115,6 +123,23 @@ try {
         $recent[0]['total'], $recent[0]['status_pembayaran'], $recent[1]['no_polisi'], $recent[0]['no_nota'], $recent[0]['url']],
         ['servis', 'retail', 'Dummy snapshot', 'BM 0 ZZ', '20.25', 'belum_bayar', null, 'QP' . $tag,
             '/transaksi/detail?id_transaksi=' . $recentIds[0]], 'Snapshot nota setelah master berubah, nominal setelah diskon dan tautan detail');
+    $operations = $feb['rincian_operasional'];
+    equalReport(array_column($operations, 'jumlah'), [1, 3, 3], 'Hitungan rincian operasional terkini');
+    equalReport(array_column($operations['servis_proses']['baris'], 'id_transaksi'), [$recentIds[0]], 'Hanya Servis Proses');
+    equalReport(array_column($operations['servis_proses']['baris'], 'nama_pelanggan'), ['Dummy snapshot'], 'Identitas snapshot');
+    equalReport(array_column($operations['stok_perlu_restok']['baris'], 'stok'), [0, 4, 5], 'Stok terurut dan SKU nonaktif dikecualikan');
+    equalReport(array_column($operations['stok_perlu_restok']['baris'], 'kondisi_stok'), ['habis', 'menipis', 'menipis'], 'Kondisi stok');
+    $reminders = $operations['pengingat_servis']['baris'];
+    equalReport(array_column($reminders, 'selisih_hari'), [-7, 0, 7], 'Jadwal lewat, hari H, dan H-7');
+    equalReport(array_column($reminders, 'klasifikasi'), ['lewat_jatuh_tempo', 'jatuh_tempo_hari_ini', 'akan_jatuh_tempo'], 'Klasifikasi pengingat');
+    equalReport(array_column($reminders, 'no_polisi'), ['BM 107 QA', 'BM 111 QA', 'BM 112 QA'], 'Kendaraan terkini pada pengingat');
+    equalReport([$reminders[0]['nama_pemilik_sekarang'], $reminders[0]['merek'], $reminders[0]['model']],
+        ['Dummy pemilik terkini', 'Dummy Motor', 'Model Terkini'], 'Pengingat memakai master saat ini');
+    equalReport($default['rincian_operasional'], $operations, 'Rincian operasional independen dari periode');
+    foreach ([8 => 1, 6 => 2] as $daysBefore => $expected) {
+        $earlier = $dashboard->read([], $now->modify("-$daysBefore days"))['rincian_operasional']['pengingat_servis'];
+        equalReport([$earlier['jumlah'], count($earlier['baris'])], [$expected, $expected], 'Pengingat di bawah limit');
+    }
     echo "[PASS] KPI, rekonsiliasi Dashboard–Laporan, posisi cutoff, perhatian terkini dan snapshot lima nota\n";
 
     $daily = $feb['grafik']['keuangan'];
@@ -153,7 +178,7 @@ try {
         $start = hrtime(true);
         $result = $read(...$period);
         $elapsed = round((hrtime(true) - $start) / 1e6, 1);
-        equalReport(count($captured), 10, 'Jumlah query tetap pada kedua granularitas');
+        equalReport(count($captured), 12, 'Jumlah query tetap pada kedua granularitas');
         $plans = [];
         foreach ($captured as [$sql, $bindings]) {
             $explain = $writer->prepare('EXPLAIN ' . $sql);
@@ -189,12 +214,34 @@ try {
         $writer->commit();
     }]]);
     $snapshot = $read('2024-02-01', '2024-02-29');
-    equalReport([$changed, $snapshot['kpi'], $snapshot['grafik'], $snapshot['transaksi_terbaru']],
-        [true, $feb['kpi'], $feb['grafik'], $feb['transaksi_terbaru']], 'Ringkasan, grafik dan nota membaca snapshot yang sama');
+    equalReport([$changed, $snapshot['kpi'], $snapshot['grafik'], $snapshot['transaksi_terbaru'], $snapshot['rincian_operasional']],
+        [true, $feb['kpi'], $feb['grafik'], $feb['transaksi_terbaru'], $operations], 'Ringkasan, grafik, nota dan rincian membaca snapshot yang sama');
     $next = $read('2024-02-01', '2024-02-29');
     equalReport([$next['kpi']['laba_bersih'], $next['grafik']['keuangan']['bucket'][0]['nilai']['pengeluaran_operasional'],
         $next['transaksi_terbaru'][0]['nama_pelanggan']], ['76.45', '12.15', 'Dummy commit'], 'Commit terlihat pada pembacaan berikutnya');
     echo "[PASS] Commit bersamaan, snapshot tunggal dan penolakan UPDATE pada READ ONLY\n";
+
+    $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]);
+    $added = [];
+    for ($index = 0; $index < 3; $index++) {
+        $pdo->beginTransaction();
+        $added[] = $fixture->addDashboardOperation($index, $now->setTimezone(new DateTimeZone('Asia/Jakarta')));
+        $pdo->commit();
+        $current = $read('2024-02-01', '2024-02-29')['rincian_operasional'];
+        equalReport(array_column($current, 'jumlah'), [2 + $index, 4 + $index, 4 + $index], 'Jumlah penuh melebihi preview');
+        equalReport(array_map('count', array_column($current, 'baris')),
+            [min(2 + $index, 3), min(4 + $index, 5), 3], 'Di bawah, tepat dan di atas batas 3/5/3');
+    }
+    equalReport(array_column($current['servis_proses']['baris'], 'id_transaksi'), array_column($added, 'service'), 'Servis tertua didahulukan, tie-break ID');
+    equalReport(array_column($current['servis_proses']['baris'], 'total'), array_fill(0, 3, '9999999999999.99'), 'Presisi tagihan Servis Proses');
+    equalReport(array_slice(array_column($current['stok_perlu_restok']['baris'], 'id_sparepart'), 1, 3), array_column($added, 'part'), 'Tie-break ID pada stok sama');
+    equalReport(array_column($current['pengingat_servis']['baris'], 'id_jadwal'),
+        [$reminders[0]['id_jadwal'], $reminders[1]['id_jadwal'], $added[0]['reminder']], 'Tie-break ID jadwal di batas preview');
+    $listing = (new ReminderService($pdo))->listing([], $now);
+    equalReport(array_column($current['pengingat_servis']['baris'], 'id_jadwal'),
+        array_slice(array_column($listing['rows'], 'id_jadwal'), 0, 3), 'Kelayakan dan urutan sama dengan modul Pengingat Servis');
+    equalReport($current['pengingat_servis']['jumlah'], $listing['count'], 'Hitungan sama dengan modul Pengingat Servis');
+    echo "[PASS] Rincian operasional kosong, di bawah/tepat/di atas batas, urutan deterministik, presisi dan eligibility\n";
 } catch (PDOException $error) {
     fwrite(STDERR, $error->getMessage() . PHP_EOL);
     throw $error;

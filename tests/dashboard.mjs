@@ -37,9 +37,12 @@ export async function dashboardTests({ base, client, login, fixture, server, php
     assert.equal(current.kpi.pendapatan, '0.00');
     assert.equal((await agent.request(route, { headers, method: 'HEAD' })).body, '');
     assert.doesNotMatch(response.body, /"(?:no_whatsapp|alamat|pesan|password|id_user)"/);
-    for (const url of new Set([...Object.values(current.tautan), ...Object.values(current.perhatian).map((entry) => entry.url)])) {
+    for (const url of new Set([...Object.values(current.tautan),
+        ...Object.values(current.perhatian).map((entry) => entry.url),
+        ...Object.values(current.rincian_operasional).map((entry) => entry.url)])) {
         assert.equal((await agent.request(url)).status, 200, url);
     }
+    assert.equal((await agent.request('/transaksi?jenis[]=servis&status_transaksi=proses')).status, 422);
 
     for (const [query, field] of [
         ['?periode[]=bulan', 'periode'],

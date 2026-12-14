@@ -44,7 +44,7 @@
 | 11.3 — Financial Reports UI | Selesai secara teknis. Delapan tab, browser, regresi terarah, skema dan audit baca-saja lulus. Siap ditinjau pengguna sebelum Phase 11.4. |
 | 11.4 — Integrasi, audit finansial, dan pengujian | Phase 11 selesai secara teknis dan siap ditinjau. Integrasi, audit finansial, Chrome, regresi penuh serta checksum pengembangan lulus. |
 | 12.1 — Dashboard Engine & Data Integration | Kriteria teknis backend terpenuhi dan siap ditinjau. Kontrak API, rekonsiliasi, agregasi grafik, keamanan, regresi terarah, audit pengembangan, dan verifikasi skema lulus. |
-| 12.2 — Dashboard UI & Data Visualization | Dashboard final tersedia dan siap ditinjau. Matriks Chrome, regresi terarah, build lokal, dan audit baca-saja lulus. |
+| 12.2 — Dashboard UI & Data Visualization | Dashboard D3 Enhanced siap ditinjau. Persetujuan visual pengguna menjadi gerbang Phase 12.3. |
 
 ## Phase 12.2 — Dashboard UI & Data Visualization
 
@@ -56,6 +56,7 @@
 - Koreksi dari `1f38684` menampilkan doughnut D3 pada periode dengan total nol melalui cincin netral dan angka 0 di tengah. [Bukti pengujian](TESTING.md#koreksi-doughnut-dashboard-d3)
 - Koreksi dari `03cc106` menyelaraskan breakpoint panel D3 dengan shell desktop, menyesuaikan lebar panel kanan, dan membungkus judul KPI antar kata. [Bukti pengujian](TESTING.md#koreksi-layout-responsif-dashboard-d3)
 - Koreksi dari `202651d` mempertahankan tabel Transaksi Terbaru saat sidebar desktop dibuka atau ditutup. Kolom kerja sempit menggunakan gulir horizontal lokal. [Bukti pengujian](TESTING.md#koreksi-tabel-transaksi-terbaru-d3)
+- Dashboard D3 Enhanced dari `25885e5` menampilkan Servis Proses, Stok Perlu Restok, dan Pengingat Servis dengan batas 3/5/3 serta jumlah keseluruhan. Seratus pengukuran Chrome desktop mencatat selisih tepi bawah maksimum 0 CSS px. Build, lint, Dashboard Engine, matriks Chrome, dan regresi terarah lulus. Audit baca-saja menemukan 13 nota dengan checksum identik pada 16 tabel. Phase 12.3 menunggu persetujuan visual pengguna. [Desain](DESIGN.md#dashboard) · [Bukti pengujian](TESTING.md#dashboard-d3-enhanced)
 
 ## Phase 12.1 — Dashboard Engine & Data Integration
 

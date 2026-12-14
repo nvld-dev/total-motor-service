@@ -25,7 +25,11 @@ final class TransactionPageController
 
     public function index(array $account): void
     {
-        $this->listing($account, []);
+        try {
+            $this->listing($account, array_intersect_key($_GET, ['jenis' => true, 'status_transaksi' => true]));
+        } catch (TransactionProblem $error) {
+            $this->problem($error);
+        }
     }
 
     public function filter(array $account): void

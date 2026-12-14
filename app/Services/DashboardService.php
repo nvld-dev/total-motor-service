@@ -18,6 +18,9 @@ final class DashboardService
 {
     private const TIMEZONE = 'Asia/Jakarta';
     private const RECENT_LIMIT = 5;
+    private const ACTIVE_SERVICE_LIMIT = 3;
+    private const RESTOCK_LIMIT = 5;
+    private const REMINDER_LIMIT = 3;
     private const MAX_DAYS = 366;
     private const DAILY_MAX_DAYS = 31;
     private const SERIES = ['pendapatan', 'hpp_selesai', 'laba_kotor', 'laba_bersih',
@@ -54,9 +57,12 @@ final class DashboardService
             $financial = (new FinancialReportService($this->pdo))->activityAndPositions(
                 $first->format('Y-m-d H:i:s'), $end->format('Y-m-d H:i:s'), $last == $today, $bucket,
             );
-            $stock = (new SparepartRepository($this->pdo))->summary();
-            $activeServices = (new DashboardRepository($this->pdo))->activeServices();
-            $reminders = (new ReminderService($this->pdo))->eligibleCounts($today);
+            $spareparts = new SparepartRepository($this->pdo);
+            $stock = $spareparts->summary();
+            $dashboard = new DashboardRepository($this->pdo);
+            $activeServices = $dashboard->activeServices();
+            $reminders = (new ReminderService($this->pdo))->eligibleOverview($today, self::REMINDER_LIMIT);
+            $reminderCount = array_sum($reminders['counts']);
             $totals = $financial['totals'];
             $composition = ['servis' => $totals['servis_selesai'], 'retail' => $totals['retail_selesai']];
             $activity = array_intersect_key($totals, array_flip(self::SERIES));
@@ -81,11 +87,26 @@ final class DashboardService
                     'stok_habis' => ['jumlah_sku' => (int) $stock['habis'], 'url' => '/suku-cadang'],
                     'stok_menipis' => ['jumlah_sku' => (int) $stock['menipis'], 'url' => '/suku-cadang'],
                     'servis_proses' => ['jumlah_transaksi' => $activeServices, 'url' => '/transaksi'],
-                    'pengingat_servis' => ['jumlah_jadwal' => array_sum($reminders), 'per_klasifikasi' => $reminders, 'url' => '/pengingat-servis'],
+                    'pengingat_servis' => ['jumlah_jadwal' => $reminderCount, 'per_klasifikasi' => $reminders['counts'], 'url' => '/pengingat-servis'],
                     'piutang' => $financial['piutang'] + ['url' => '/laporan'],
                     'kewajiban_refund' => $financial['refund'] + ['url' => '/laporan'],
                 ],
-                'transaksi_terbaru' => $this->recentTransactions(),
+                'rincian_operasional' => [
+                    'servis_proses' => [
+                        'jumlah' => $activeServices,
+                        'baris' => array_map(self::transactionCard(...), $dashboard->oldestActiveServices(self::ACTIVE_SERVICE_LIMIT)),
+                        'url' => '/transaksi?jenis=servis&status_transaksi=proses',
+                    ],
+                    'stok_perlu_restok' => [
+                        'jumlah' => (int) $stock['habis'] + (int) $stock['menipis'],
+                        'baris' => array_map(self::stockCard(...), $spareparts->restock(self::RESTOCK_LIMIT)),
+                        'url' => '/suku-cadang',
+                    ],
+                    'pengingat_servis' => [
+                        'jumlah' => $reminderCount, 'baris' => $reminders['rows'], 'url' => '/pengingat-servis',
+                    ],
+                ],
+                'transaksi_terbaru' => array_map(self::transactionCard(...), (new TransactionRepository($this->pdo))->recent(self::RECENT_LIMIT)),
                 'tautan' => ['transaksi_baru' => '/transaksi/baru', 'transaksi' => '/transaksi', 'laporan' => '/laporan'],
             ];
         });
@@ -132,13 +153,17 @@ final class DashboardService
         return ['granularitas' => $bucket->value, 'seri' => self::SERIES, 'bucket' => $rows];
     }
 
-    private function recentTransactions(): array
+    private static function transactionCard(array $row): array
     {
-        $rows = (new TransactionRepository($this->pdo))->recent(self::RECENT_LIMIT);
-        foreach ($rows as &$row) {
-            $row['no_polisi'] = $row['no_polisi'] === null ? null : LicensePlate::format($row['no_polisi']);
-            $row['url'] = '/transaksi/detail?id_transaksi=' . $row['id_transaksi'];
-        }
-        return $rows;
+        $row['no_polisi'] = $row['no_polisi'] === null ? null : LicensePlate::format($row['no_polisi']);
+        $row['url'] = '/transaksi/detail?id_transaksi=' . $row['id_transaksi'];
+        return $row;
+    }
+
+    private static function stockCard(array $row): array
+    {
+        $row['stok'] = (int) $row['stok'];
+        $row['kondisi_stok'] = Sparepart::stockCondition($row['stok']);
+        return $row;
     }
 }

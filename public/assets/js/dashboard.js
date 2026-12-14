@@ -32,29 +32,55 @@ function renderMetrics(root, { kpi, definisi, periode, tanggal_acuan }) {
     }
 }
 
-function renderAttention(root, { perhatian, definisi, periode, tanggal_acuan }) {
-    root.querySelector('[data-dashboard-current]').textContent = `Kondisi terkini per ${date(tanggal_acuan)} WIB`;
-    const reminders = perhatian.pengingat_servis.per_klasifikasi;
-    const entries = {
-        servis_proses: [perhatian.servis_proses.jumlah_transaksi, 'nota', '', 'warning'],
-        stok_habis: [perhatian.stok_habis.jumlah_sku, 'SKU', '', 'danger'],
-        stok_menipis: [perhatian.stok_menipis.jumlah_sku, 'SKU', '', 'warning'],
-        pengingat_servis: [perhatian.pengingat_servis.jumlah_jadwal, 'jadwal',
-            `${count(reminders.akan_jatuh_tempo)} H-7 s.d. H-1 · ${count(reminders.jatuh_tempo_hari_ini)} hari ini · ${count(reminders.lewat_jatuh_tempo)} lewat`, 'warning'],
-        piutang: [perhatian.piutang.jumlah_transaksi, 'nota', `Posisi per ${date(periode.cutoff)} WIB`, 'warning'],
-    };
-    for (const [key, [quantity, unit, description, tone]] of Object.entries(entries)) {
-        const link = root.querySelector(`[data-attention="${key}"] a`);
-        link.href = perhatian[key].url;
-        link.title = definisi[key].keterangan;
-        const caption = link.querySelector('small');
-        caption.textContent = description;
-        caption.hidden = !description;
-        const value = link.querySelector('strong');
-        value.textContent = key === 'piutang'
-            ? `${count(quantity)} ${unit} · ${money(perhatian.piutang.saldo)}`
-            : `${count(quantity)} ${unit}`;
-        value.dataset.tone = quantity > 0 ? tone : 'neutral';
+function badge(root, status) {
+    return root.querySelector(`[data-dashboard-badge="${status}"]`).content.cloneNode(true);
+}
+
+const operationFields = {
+    servis_proses: (row) => ({
+        name: row.nama_pelanggan, plate: row.no_polisi, value: money(row.total),
+        status: row.status_transaksi, url: row.url,
+    }),
+    stok_perlu_restok: (row) => ({
+        name: row.nama_sparepart, value: `${count(row.stok)} ${row.satuan}`, status: row.kondisi_stok,
+    }),
+    pengingat_servis: (row) => ({
+        name: row.nama_pemilik_sekarang, vehicle: `${row.merek} ${row.model}`, plate: row.no_polisi,
+        value: date(row.tanggal_servis_berikutnya), status: row.klasifikasi,
+    }),
+};
+
+function renderOperations(root, { rincian_operasional: operations }) {
+    const template = root.querySelector('[data-dashboard-operation-row]');
+    for (const [key, fields] of Object.entries(operationFields)) {
+        const { jumlah, baris, url } = operations[key];
+        const panel = root.querySelector(`[data-dashboard-operation="${key}"]`);
+        panel.querySelector('[data-operation-count]').textContent = count(jumlah);
+        panel.querySelector('.dashboard-operation-link').href = url;
+        const list = panel.querySelector('ul');
+        list.replaceChildren(...baris.map((row) => {
+            const { name, vehicle, plate, value, status, url: detail } = fields(row);
+            const item = template.content.firstElementChild.cloneNode(true);
+            const title = item.querySelector('.dashboard-operation-name');
+            if (detail) {
+                const link = document.createElement('a');
+                link.href = detail;
+                link.textContent = name;
+                title.append(link);
+            } else {
+                title.textContent = name;
+            }
+            const vehicleLabel = item.querySelector('.dashboard-operation-vehicle');
+            vehicleLabel.firstElementChild.textContent = vehicle ? `${vehicle} · ` : '';
+            vehicleLabel.lastElementChild.textContent = plate ?? '';
+            vehicleLabel.hidden = !vehicle && !plate;
+            const meta = item.querySelector('.dashboard-operation-meta');
+            meta.firstElementChild.textContent = value;
+            meta.append(badge(root, status));
+            return item;
+        }));
+        list.hidden = baris.length === 0;
+        panel.querySelector('.dashboard-operation-empty').hidden = baris.length !== 0;
     }
 }
 
@@ -73,7 +99,7 @@ function renderRecent(root, { transaksi_terbaru: recent, tautan }) {
             record.querySelector(`[data-field="${field}"]`).textContent = value;
         }
         for (const [field, status] of Object.entries({ kind: row.jenis, status: row.status_transaksi, payment: row.status_pembayaran })) {
-            record.querySelector(`[data-field="${field}"]`).append(root.querySelector(`[data-dashboard-badge="${status}"]`).content.cloneNode(true));
+            record.querySelector(`[data-field="${field}"]`).append(badge(root, status));
         }
         return record;
     };
@@ -168,7 +194,7 @@ async function loadDashboard() {
         first.max = last.max = today;
         mode.disabled = refresh.disabled = false;
         renderMetrics(root, data);
-        renderAttention(root, data);
+        renderOperations(root, data);
         renderRecent(root, data);
         const { awal, akhir } = data.periode;
         range.textContent = [awal, ...(awal === akhir ? [] : [akhir])].map((value) => longDate.format(new Date(value))).join(' – ');

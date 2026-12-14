@@ -2002,3 +2002,46 @@ Dari checkpoint `03cc106`, regresi awal mereproduksi panel di atas grafik pada v
 ### Koreksi tabel Transaksi Terbaru D3
 
 Dari checkpoint `202651d`, `npm.cmd run build`, `npm.cmd run check:js`, dan `node tests/authentication.mjs --dashboard --browser` memverifikasi tabel tujuh kolom di 1920, 1440, 1366, 1280, dan 1242 CSS px dalam kedua tema. Uji membuka dan menutup sidebar berulang kali di dokumen yang sama, memeriksa tautan nota dan Lihat Semua serta memastikan gulir tabel dapat bergerak secara lokal saat lebar kurang dari 720 px. Pada 768 dan 390 px, daftar nota tetap berupa kartu. Screenshot tersimpan di `storage/ui-testing/phase12-2/d3/recent-transactions/`.
+
+### Dashboard D3 Enhanced
+
+Pengujian 15 Desember 2026 WIB dari checkpoint `25885e5`. PHP 8.3.37, MySQL 8.0.30, dan Chrome headless 158.0.8127.108. Runner menulis fixture dummy hanya pada `total_motor_service_2_test` dan memeriksa checksum sebelum dan sesudah uji.
+
+| Pemeriksaan | Cakupan |
+|---|---|
+| Dashboard Engine | **PASS**. Rincian 3/5/3 dari kondisi terkini, hitungan keseluruhan, snapshot historis nota, identitas kendaraan dan pemilik terkini untuk pengingat, urutan deterministik, skala desimal, kelayakan H-7 hingga terlambat, dan rekonsiliasi dengan Laporan. Probe mencatat 12 SELECT untuk 29 bucket harian maupun 13 bucket bulanan. |
+| Chrome desktop | 1920 × 1080, 1440 × 1024, 1366 × 768, 1280 × 800, dan 1242 × 800 CSS px. Dua tema, dua posisi sidebar, dan lima keadaan isi panel (kosong, satu, sedikit, tepat batas, serta jumlah hasil di atas batas). Setiap sampel memakai `getBoundingClientRect()` untuk mengukur kesejajaran tepi atas, selisih tinggi kartu, dan tepi bawah tiga panel. |
+| Hasil pengukuran desktop | **PASS**, 100 sampel. Selisih maksimum tepi atas Kinerja Keuangan, Arus Kas, dan Akses Cepat adalah 0 CSS px. Selisih tinggi kedua grafik dan kedua kartu operasional kiri masing-masing 0 CSS px. Selisih tepi bawah Servis Proses, Stok Perlu Restok, dan Pengingat Servis adalah 0 CSS px dari toleransi 2 CSS px. |
+| Chrome tablet dan ponsel | **PASS**. 768 × 1024 dan 390 × 844 pada kedua tema. Panel mengikuti tinggi konten, Akses Cepat mendahului kolom kerja, kartu nota dapat dibaca tanpa overflow halaman, dan navigasi bawah tersedia. |
+| Interaksi | **PASS**. Nama panjang, nomor polisi dan nota panjang, nominal penuh, badge, gulir lokal tabel, perubahan sidebar tanpa reload, periode, loading, error, retry, respons usang, cincin kosong dan berisi, enam CTA, tautan detail, dan daftar Transaksi terfilter. Keenam CTA lulus uji keyboard dan klik. |
+| Build, lint, dan smoke HTTP | **PASS**. Build Tailwind, sintaks JS aplikasi dan runner, lint PHP untuk 11 file, dan environment 9/9. Vhost Laragon memberi 302 untuk halaman dan API tamu, 401 untuk API tamu dengan `Accept: application/json`, serta 200 untuk aset Dashboard. Runner memverifikasi 422 untuk filter Transaksi berbentuk array. |
+| Regresi terarah | **PASS**. Transaksi, Persediaan/FIFO, Suku Cadang, Pengingat Servis, integrasi Phase 10, Laporan Keuangan, Pengeluaran, dan Autentikasi. Log tiap suite tersimpan bersama screenshot. |
+| Audit pengembangan | **PASS**. 13 nota (9 Servis dan 4 Retail), 4 SKU, dan 1 jadwal. Pembacaan Dashboard per 15 Desember menghasilkan 2 Servis Proses, 4 SKU restok, 1 pengingat eligible, serta 5 nota terbaru. Rincian sama ketika memilih periode historis. Audit transaksi, persediaan, dan rekonsiliasi keuangan untuk 16 September–15 Desember 2026 menemukan nol selisih. Skema lokal dan uji terverifikasi. Checksum semua 16 tabel lokal identik sebelum dan sesudah. |
+
+Screenshot fixture, termasuk contoh kosong, sedikit, dan penuh, tersedia di `storage/ui-testing/phase12-2/d3-enhanced/`. Pemeriksaan visual mencakup contoh 1920 px gelap, 1280 px terang, kondisi kosong dan sedikit di 1242 px, serta tampilan ponsel 390 px. Log `dashboard-browser.log` memuat hasil pengukuran per viewport dan tema dengan prefix `[ALIGN]`.
+
+```powershell
+npm.cmd run build
+npm.cmd run check:js
+node tests/authentication.mjs --dashboard --browser
+node tests/authentication.mjs --dashboard-actions
+foreach ($tmsSuite in @('transactions', 'inventory', 'spareparts', 'reminders', 'phase10', 'financial-reports', 'expenses')) {
+    node tests/authentication.mjs "--$tmsSuite"
+}
+node tests/authentication.mjs
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+$tmsChangedPhp = git diff --name-only 25885e5 HEAD -- '*.php'
+foreach ($tmsFile in $tmsChangedPhp) { & $tmsPhp -l $tmsFile }
+node --check tests/dashboard.mjs
+& $tmsPhp tests/environment.php
+$env:APP_ENV = 'local'
+$tmsBefore = & $tmsPhp tests/financial-reconciliation.php --checksum
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+& $tmsPhp tests/financial-reconciliation.php 2026-09-16 2026-12-15
+& $tmsPhp database/migrate.php --verify
+$tmsAfter = & $tmsPhp tests/financial-reconciliation.php --checksum
+$tmsBefore -ceq $tmsAfter
+```
+
+Uji perangkat fisik dan browser selain Chrome belum dijalankan. Review visual pengguna menjadi gerbang Phase 12.3. [Desain](DESIGN.md#dashboard) · [Keputusan](DECISIONS.md#dashboard-d3-enhanced)

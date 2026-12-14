@@ -102,18 +102,19 @@ final class ServiceScheduleService
         return $eligible;
     }
 
-    public function eligibleReminderDates(DateTimeImmutable $now): iterable
+    public function eligibleReminderPreviews(DateTimeImmutable $now): iterable
     {
-        foreach ($this->eligibleCandidates($now, summary: true) as $schedule) {
-            yield $schedule['tanggal_servis_berikutnya'];
+        foreach ($this->eligibleCandidates($now, preview: true) as $schedule) {
+            unset($schedule['no_whatsapp']);
+            yield $schedule;
         }
     }
 
-    private function eligibleCandidates(?DateTimeImmutable $now, ?int $scheduleId = null, bool $summary = false): iterable
+    private function eligibleCandidates(?DateTimeImmutable $now, ?int $scheduleId = null, bool $preview = false): iterable
     {
         $zone = new DateTimeZone(self::TIMEZONE);
         $through = ($now ?? new DateTimeImmutable('now', $zone))->setTimezone($zone)->modify('+7 days')->format('Y-m-d');
-        foreach ($this->schedules->reminderCandidates($through, $scheduleId, $summary) as $schedule) {
+        foreach ($this->schedules->reminderCandidates($through, $scheduleId, $preview) as $schedule) {
             $phone = CustomerService::normalizeWhatsApp($schedule['no_whatsapp']);
             if ($phone !== null) {
                 $schedule['no_whatsapp'] = $phone;

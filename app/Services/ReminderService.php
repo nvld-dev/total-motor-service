@@ -88,16 +88,26 @@ final class ReminderService
         });
     }
 
-    /** Count eligible schedules on the caller's read snapshot, without loading detail or history. */
-    public function eligibleCounts(DateTimeImmutable $now): array
+    /** Read counts and the first eligible schedules on the caller's snapshot. */
+    public function eligibleOverview(DateTimeImmutable $now, int $limit): array
     {
         $today = self::today($now);
         $date = $today->format('Y-m-d');
         $counts = [self::UPCOMING => 0, self::TODAY => 0, self::OVERDUE => 0];
-        foreach ($this->schedules->eligibleReminderDates($today) as $target) {
-            $counts[self::classification($target <=> $date)]++;
+        $rows = [];
+        foreach ($this->schedules->eligibleReminderPreviews($today) as $schedule) {
+            $target = $schedule['tanggal_servis_berikutnya'];
+            $classification = self::classification($target <=> $date);
+            $counts[$classification]++;
+            if (count($rows) < $limit) {
+                $schedule['id_jadwal'] = (int) $schedule['id_jadwal'];
+                $schedule['no_polisi'] = LicensePlate::format($schedule['no_polisi']);
+                $schedule['selisih_hari'] = self::daysUntil($today, $target);
+                $schedule['klasifikasi'] = $classification;
+                $rows[] = $schedule;
+            }
         }
-        return $counts;
+        return compact('counts', 'rows');
     }
 
     public function history(mixed $scheduleId): array
@@ -139,8 +149,7 @@ final class ReminderService
 
     private static function candidate(array $row, DateTimeImmutable $today): array
     {
-        $target = new DateTimeImmutable($row['tanggal_servis_berikutnya'], $today->getTimezone());
-        $days = (int) $today->diff($target)->format('%r%a');
+        $days = self::daysUntil($today, $row['tanggal_servis_berikutnya']);
         return [
             'id_jadwal' => (int) $row['id_jadwal'],
             'id_transaksi' => (int) $row['id_transaksi'],
@@ -162,6 +171,11 @@ final class ReminderService
             'klasifikasi' => self::classification($days <=> 0),
             'status' => $row['status'],
         ];
+    }
+
+    private static function daysUntil(DateTimeImmutable $today, string $target): int
+    {
+        return (int) $today->diff(new DateTimeImmutable($target, $today->getTimezone()))->format('%r%a');
     }
 
     private static function classification(int $direction): string

@@ -38,6 +38,13 @@ final class SparepartRepository
         )->fetchAll(PDO::FETCH_COLUMN);
     }
 
+    public function restock(int $limit): array
+    {
+        return $this->query('SELECT id_sparepart, nama_sparepart, stok, satuan FROM sparepart
+            WHERE is_active = 1 AND stok BETWEEN 0 AND ? ORDER BY stok, id_sparepart LIMIT ?',
+            [Sparepart::LOW_STOCK_MAX, $limit])->fetchAll();
+    }
+
     public function count(array $filters): int
     {
         [$where, $parameters] = $this->filters($filters);
