@@ -58,7 +58,7 @@ $transactionPages = new TransactionPageController($config['name'], $environment,
 $serviceHistory = new ServiceHistoryController($config['name'], $environment, $csrf);
 $reminders = new ReminderController($config['name'], $environment, $csrf, $session);
 $expenses = new ExpenseController($config['name'], $environment, $csrf, $session);
-$financialReports = new FinancialReportController($environment, $session);
+$financialReports = new FinancialReportController($environment, $session, $config['name'], $csrf);
 $receipts = new ReceiptController($config, $environment, $csrf);
 $router = new WebRouter($session, new AuthMiddleware($session, $users), new GuestMiddleware(), new CsrfMiddleware($csrf));
 $router->dispatch(require $root . '/routes/web.php', $environment, $https);

@@ -37,8 +37,12 @@ final class FinancialReportFixture
     private int $service;
     private array $batches = [];
 
-    public function __construct(private readonly PDO $pdo, private readonly int $user, private readonly string $tag)
-    {
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly int $user,
+        private readonly string $tag,
+        private readonly bool $browser,
+    ) {
     }
 
     public function prepare(): array
@@ -111,13 +115,15 @@ final class FinancialReportFixture
         $this->expense('2024-02-29 23:59:59', 'Listrik', '24.95', 'tunai');
         $this->expense('2024-02-12 10:00:00', 'Air', '3.30', 'tunai');
 
-        // Large totals have a separate activity period and do not affect the fixture's historical balances.
+        // Separate activity periods keep the large totals out of the historical February fixture.
+        $wideExpenseDate = $this->browser ? '2025-01-01 00:00:00' : '2091-01-01 00:00:00';
         for ($i = 0; $i < 1024; $i++) {
-            $this->expense('2091-01-01 00:00:00', 'Kapasitas', '9999999999999.99', $i % 2 === 0 ? 'tunai' : 'transfer');
+            $this->expense($wideExpenseDate, 'Kapasitas', '9999999999999.99', $i % 2 === 0 ? 'tunai' : 'transfer');
         }
-        $this->expense('2091-01-01 00:00:00', 'Kapasitas', '0.01', 'transfer');
+        $this->expense($wideExpenseDate, 'Kapasitas', '0.01', 'transfer');
+        $wideSalesDate = $this->browser ? '2025-02-01 00:00:00' : '2028-01-01 00:00:00';
         for ($i = 0; $i < 64; $i++) {
-            $date = '2028-01-01 00:00:00';
+            $date = $wideSalesDate;
             $amount = '9999999999999.99';
             $id = $this->transaction('B' . $i, $date, $amount, $amount, 'lunas', [
                 'jenis' => 'servis', 'id_pelanggan' => $this->customer, 'nama_pelanggan' => 'Dummy laporan',
@@ -266,7 +272,8 @@ $stmt = $pdo->prepare('SELECT id_user FROM users WHERE username = ? AND is_activ
 $stmt->execute(["auth-$tag-active"]);
 $user = $stmt->fetchColumn() ?: throw new RuntimeException('Administrator dummy tidak ditemukan.');
 $baseline = checksumReport($pdo);
-$fixture = new FinancialReportFixture($pdo, (int) $user, $tag);
+$browser = in_array('--browser', $argv, true);
+$fixture = new FinancialReportFixture($pdo, (int) $user, $tag, $browser);
 $service = new FinancialReportService($pdo);
 $read = static fn (string $start, string $end, array $opts = []): array =>
     $service->read($opts + ['awal' => $start, 'akhir' => $end]);
@@ -277,6 +284,14 @@ try {
     $ids = $fixture->prepare();
     $pdo->commit();
     $before = checksumReport($pdo);
+    if ($browser) {
+        echo "READY\n";
+        fflush(STDOUT);
+        fgets(STDIN);
+        equalReport(checksumReport($pdo), $before, 'UI laporan hanya membaca seluruh tabel');
+        echo "[PASS] Checksum tabel tetap sama selama uji UI dan HTTP\n";
+        return;
+    }
     $report = $feb()['ringkasan'];
     $revenue = $report['pendapatan'];
     equalReport([$revenue['total'], $revenue['jumlah_transaksi'], $revenue['per_jenis']['servis']['total'],

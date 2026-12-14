@@ -336,6 +336,12 @@ try {
     if (process.argv.includes('--financial-reports')) {
         const { financialReportTests } = await import('./financial-reports.mjs');
         await financialReportTests({ base, client, login, fixture, php, root, tag, password });
+        if (process.argv.includes('--browser')) {
+            const { financialReportBrowserTests } = await import('./financial-reports-browser.mjs');
+            const agent = client(base);
+            check((await login(agent)).status === 303, 'Sesi aktif untuk Chrome.');
+            await financialReportBrowserTests({ base, cookie: agent.cookie(), php, root, tag });
+        }
     } else if (process.argv.includes('--expenses')) {
         const { expenseTests } = await import('./expenses.mjs');
         await expenseTests({ base, client, login, server, php, root, tag, password });

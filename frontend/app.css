@@ -943,3 +943,65 @@
     .transaction-quantity .button, .transaction-cart-line > button { width: 44px; min-height: 44px; }
     .transaction-detail-lines li { flex-direction: column; gap: 4px; }
 }
+
+.financial-reports, [data-report-content] { display: grid; gap: 16px; min-width: 0; }
+.financial-reports [role="tabpanel"], .report-detail { min-width: 0; }
+.financial-reports .kpi { min-height: 89px; }
+.financial-reports .kpi-value { min-width: 0; }
+.financial-reports .kpi-grid:has(.kpi:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.financial-reports .report-negative { color: var(--danger-text); }
+.report-period .filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 220px)) auto; justify-content: start; align-items: end;
+}
+.financial-reports .filter-bar :is(input, select, button) { height: 40px; min-height: 40px; font-size: 12px; }
+.financial-reports .filter-bar input[type="date"] { width: 100%; min-width: 0; }
+.report-period .field-error { margin: -4px 18px 12px; }
+.report-tabs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 5px; }
+.report-tabs button {
+    display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 40px; padding: 4px;
+    color: var(--muted); border-radius: var(--control-radius); border: 1px solid transparent;
+    font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.report-tabs button svg { flex: none; }
+.report-tabs button:hover { background: var(--hover); }
+.report-tabs button[aria-selected="true"] { color: var(--brand-text); background: var(--brand-bg); border-color: currentColor; }
+.report-summaries { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); gap: 16px; }
+.report-summary, .report-section-header { padding: 14px 18px; }
+.report-summary h2, .report-section-header h2 { font-size: 15px; font-weight: 600; }
+.report-summary :is(dl, .caption), .report-section-header .caption:not(:empty) { margin-top: 8px; }
+.report-summary dl > div {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(34%, auto); align-items: baseline;
+    gap: 6px 14px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px;
+}
+.report-summary dl > div:last-child { border-bottom: 0; }
+.report-summary :is(dt, dd), .report-detail .record-card :is(h3, dd) { min-width: 0; overflow-wrap: anywhere; }
+.report-summary dt { color: var(--muted); }
+.report-summary dd { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+.report-notice { grid-column: 1 / -1; color: var(--warning-text); }
+.report-detail-filters { grid-template-columns: repeat(2, minmax(0, 220px)); padding-top: 0; }
+.report-detail .table-wrap { overflow: auto; }
+.report-detail .data-table td { overflow-wrap: anywhere; }
+.report-detail .data-table th { white-space: normal; }
+.report-detail .data-table td:first-child { white-space: nowrap; }
+.report-detail .record-cards { display: none; }
+.report-detail [aria-disabled="true"] { opacity: .55; cursor: wait; }
+.report-unavailable { display: inline-block; position: relative; }
+.report-unavailable .kpi-icon { width: 26px; height: 25px; }
+.report-unavailable .kpi-tooltip {
+    inset: auto 0 auto auto; width: 185px; max-width: none; text-align: left; white-space: normal;
+}
+.report-detail .table-wrap:has(.report-unavailable .kpi-tooltip:not([hidden])) { padding-bottom: 70px; }
+
+@media (max-width: 1199px) {
+    .report-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+    .report-detail .table-wrap { display: none; }
+    .report-detail .record-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 14px 8px; }
+}
+@media (max-width: 600px) {
+    .financial-reports .kpi-grid:has(.kpi:nth-child(2):last-child), .report-detail .record-cards { grid-template-columns: minmax(0, 1fr); }
+    .report-period .filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .report-period button { justify-self: start; }
+    .report-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

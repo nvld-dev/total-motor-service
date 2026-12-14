@@ -552,6 +552,20 @@ Nominal IDR dikirim sebagai string desimal bertitik dengan dua angka pecahan, mi
 
 Jalankan `node tests/authentication.mjs --financial-reports` untuk pengujian MySQL dan HTTP pada `total_motor_service_2_test`. Jalankan runner yang menggunakan skema uji secara bergantian. [Formula dan sumber data](docs/DECISIONS.md#phase-112--financial-reporting-engine) · [Bukti pengujian](docs/TESTING.md#phase-112--financial-reporting-engine)
 
+## Laporan Phase 11.3
+
+Masuk sebagai administrator aktif. Buka **Keuangan → Laporan** di sidebar desktop atau melalui **Menu** di tablet dan ponsel. Satu halaman memuat Ringkasan, Transaksi, Persediaan, Pendapatan, Pengeluaran, Arus Kas, Piutang, dan Laba Rugi. Gunakan panah kiri/kanan atau Home/End untuk memindahkan fokus tab, lalu Enter atau Spasi untuk membuka tab.
+
+Tanggal awal dan akhir wajib diisi dan inklusif dalam WIB. Periode bawaan adalah tanggal 1 bulan berjalan sampai hari ini. Data diperbarui langsung ketika kedua tanggal valid. Periode tetap sama saat berpindah tab. **Reset** mengembalikan periode bawaan. UI menerima rentang lintas bulan/tahun dengan tanggal akhir hingga hari ini, tanpa batas durasi bisnis tambahan.
+
+1. Buka **Transaksi** untuk meninjau daftar nota berdasarkan tanggal pembuatan. Coba filter jenis dan status pada tanggal akhir. Geser halaman rincian dengan tombol sebelumnya/berikutnya jika ada lebih dari 20 hasil.
+2. Bandingkan **Pendapatan** berdasarkan tanggal selesai dengan **Arus Kas** berdasarkan tanggal penerimaan dan pengeluaran. Rincian **Laba Rugi** menyediakan transaksi selesai dan pembatalan.
+3. Buka **Piutang** untuk membandingkan piutang selesai, transaksi Proses dan kewajiban refund sebagai posisi terpisah. Pada tanggal akhir historis, fokuskan atau ketuk tanda `—` di tagihan Proses untuk melihat penjelasan. Nilai nol yang tersedia tampil sebagai `Rp0`.
+4. Buka **Persediaan** untuk melihat posisi stok dan nilai FIFO pada tanggal akhir, lalu pilih rincian mutasi untuk meninjau aktivitas dalam periode. Pada **Pengeluaran**, periksa subtotal kategori dan metode pembayaran.
+5. Ulangi dengan tema gelap dan sidebar ringkas atau menu mobile. Bila permintaan gagal, gunakan **Coba Lagi**.
+
+Halaman `/laporan` membaca `GET /api/laporan` menurut tab, rincian dan filter aktif. Nilai Rupiah mempertahankan string desimal dari API dan menggunakan pemformat berbasis `BigInt`, termasuk pecahan dan tanda negatif. Rincian mengikuti paginasi server. Jalankan `node tests/authentication.mjs --financial-reports --browser` untuk uji Chrome dengan skema uji dan fixture mesin laporan. [Bukti pengujian](docs/TESTING.md#phase-113--financial-reports-ui)
+
 ## DocumentRoot dan perlindungan localhost
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.

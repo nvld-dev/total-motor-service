@@ -5,7 +5,7 @@ use App\Helpers\View;
 
 if ($csrfToken !== null) {
     $navigationUrls += ['harga' => '/pengelolaan-harga', 'transaksi' => '/transaksi', 'transaksi-baru' => '/transaksi/baru',
-        'riwayat' => '/riwayat-servis', 'pengingat' => '/pengingat-servis', 'pengeluaran' => '/pengeluaran'];
+        'riwayat' => '/riwayat-servis', 'pengingat' => '/pengingat-servis', 'pengeluaran' => '/pengeluaran', 'laporan' => '/laporan'];
 }
 ?>
 <a class="skip-link" href="#konten">Lewati ke konten</a>

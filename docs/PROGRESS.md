@@ -1,6 +1,6 @@
 # Progres proyek
 
-**Pembaruan:** 13 Desember 2026 (WIB)
+**Pembaruan:** 14 Desember 2026 (WIB)
 
 | Phase | Status aktual |
 |---|---|
@@ -41,13 +41,21 @@
 | 10 — Pengingat WhatsApp | Selesai, termasuk penyempurnaan template WhatsApp dan UI Pengingat Servis sampai checkpoint `5b3dd15`. |
 | 11.1 — Expense Management | Implementasi Pengeluaran Operasional dan kontrak baca periode selesai pada checkpoint `d52a319`. |
 | 11.2 — Financial Reporting Engine | Selesai secara teknis. Kontrak baca enam laporan, detail nota, uji cutoff, presisi dan rekonsiliasi tersedia untuk ditinjau sebelum Phase 11.3. |
+| 11.3 — Financial Reports UI | Selesai secara teknis. Delapan tab, browser, regresi terarah, skema dan audit baca-saja lulus. Siap ditinjau pengguna sebelum Phase 11.4. |
+
+## Phase 11.3 — Financial Reports UI
+
+- Dari checkpoint `6d129b9`, halaman `/laporan` terhubung ke satu menu Keuangan pada sidebar desktop dan drawer mobile. Delapan tab memuat ringkasan lintas laporan, daftar nota, persediaan, pendapatan, pengeluaran, arus kas, piutang dan laba rugi sederhana.
+- Filter tanggal bersama berlaku langsung saat valid, memakai WIB dan mempertahankan rentang saat berpindah tab. Ringkasan dan rincian dibaca melalui `GET /api/laporan`. Rincian dipaginasi dan daftar nota memakai jenis serta status pada tanggal akhir. Respons usang dibatalkan atau diabaikan.
+- KPI dan tabel mempertahankan pecahan historis dan agregat besar. Piutang, transaksi Proses dan kewajiban refund memiliki bagian tersendiri. Tagihan Proses historis yang tidak tersedia memakai tanda em dash dengan tooltip. Nilai stok memakai posisi FIFO pada tanggal akhir dan mutasi ditampilkan menurut aktivitas periode.
+- Review pengguna menjadi gerbang sebelum Phase 11.4, yang mencakup regresi menyeluruh dan audit finansial akhir. [Panduan review](../README.md#laporan-phase-113) · [Keputusan](DECISIONS.md#phase-113--financial-reports-ui) · [Bukti uji](TESTING.md#phase-113--financial-reports-ui)
 
 ## Phase 11.2 — Financial Reporting Engine
 
 - Dari checkpoint `d52a319`, tersedia enam laporan keuangan dan persediaan serta daftar transaksi pendukung. Reports UI dan Dashboard dapat menggunakan service PHP atau `GET /api/laporan` dengan periode eksplisit dan detail berhalaman.
 - Laporan memakai tanggal kejadian WIB dan menghitung posisi dari ledger pembayaran serta histori alokasi FIFO sampai cutoff. Pembayaran atas transaksi Proses tersedia pada cutoff historis. Histori perubahan tagihan Proses belum tersedia pada baseline.
 - Uji engine, lint, skema, keamanan rute, commit bersamaan, presisi, audit baca-saja, dan regresi modul sumber lulus. Audit pengembangan merekonsiliasi pendapatan dan penerimaan Rp1.500.000 pada transaksi simulasi dan memverifikasi checksum 16 tabel.
-- Pemilihan periode awal dan batas rentang untuk UI menunggu keputusan sebelum diterapkan. Pengerjaan berakhir di Phase 11.2. [Kontrak](../README.md#financial-reporting-engine-phase-112) · [Formula dan keterbatasan](DECISIONS.md#phase-112--financial-reporting-engine) · [Bukti uji](TESTING.md#phase-112--financial-reporting-engine)
+- Phase 11.2 menyerahkan keputusan periode bawaan UI ke Phase 11.3. [Kontrak](../README.md#financial-reporting-engine-phase-112) · [Formula dan keterbatasan](DECISIONS.md#phase-112--financial-reporting-engine) · [Bukti uji](TESTING.md#phase-112--financial-reporting-engine)
 
 ## Phase 11.1 — Expense Management
 

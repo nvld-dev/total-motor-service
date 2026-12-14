@@ -1706,3 +1706,38 @@ $env:APP_ENV = 'local'
 ```
 
 Jalankan `php -l` dengan PHP 8.3 untuk file PHP yang berubah dan `node --check` untuk `tests/authentication.mjs` serta `tests/financial-reports.mjs`. Smoke memakai `curl.exe --noproxy '*'` dengan header `Accept: application/json` terhadap `/api/laporan` dan mengecek path pengendali privat. Uji Reports UI, browser dan regresi menyeluruh Phase 11 belum dijalankan pada tahap backend ini. [Kontrak](../README.md#financial-reporting-engine-phase-112) · [Keputusan](DECISIONS.md#phase-112--financial-reporting-engine)
+
+## Phase 11.3 — Financial Reports UI
+
+Pengujian 14 Desember 2026 WIB dari checkpoint `6d129b9` memakai PHP 8.3.37, Node.js 24.18.0, Tailwind 4.3.2, MySQL 8.0.30 dan Chrome 158.0.8127.108. Pengujian UI dan HTTP menggunakan `total_motor_service_2_test`. Skenario Chrome membaca fixture mesin laporan dan membandingkan KPI dengan angka acuan Phase 11.2. Tanggal agregat besar pada fixture browser ditempatkan pada Januari dan Februari 2025 agar tersedia melalui filter tanggal UI.
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Chrome dan navigasi | **PASS**. Viewport 1440×1024, 1366×768, 768×1024, 390×844 pada Light dan Dark Mode. Desktop menguji sidebar terbuka dan ringkas. Delapan tab dapat dibuka dari tautan Laporan di sidebar atau drawer mobile. KPI dan filter desktop masing-masing tetap satu baris. Tinggi kontrol 40 px, font 12 px, margin nilai KPI 13 px dan tidak ada overflow horizontal halaman. Rincian memakai tabel desktop dan kartu tablet/mobile. Tab menerima navigasi panah, Home/End, serta aktivasi keyboard. Tooltip dapat dibuka dengan fokus atau sentuhan. |
+| Periode, permintaan, dan daftar nota | **PASS**. Default awal bulan sampai hari ini WIB, rentang kosong, satu hari, lintas bulan/tahun, tanggal invalid, tanggal akhir sebelum awal serta tanggal masa depan, periode antar-tab dan reset. Loading, kegagalan HTTP, retry dan respons usang diuji melalui intersepsi permintaan. Nota memakai filter jenis dan status pada cutoff, termasuk dua retail masih Proses pada akhir Februari. Halaman pertama berisi 20 dari 64 nota dan halaman kedua mulai dari nomor 21. |
+| Ringkasan dan rekonsiliasi fixture | **PASS**. Februari 2024 menampilkan Rp331,45 pendapatan (servis Rp170,55 dan retail Rp160,90), HPP Rp163,70 pada mesin laporan, laba kotor Rp167,75 dan laba bersih Rp77,45. Kas masuk Rp238,70 dan arus bersih Rp38,70. Pengeluaran Rp39,40 dari tiga entri. Stok historis 6 unit, nilai FIFO Rp131,40, dan kerugian stok manual Rp50,50. Pembacaan Januari menampilkan laba −Rp8,80 dan kas bersih −Rp80,95. |
+| Piutang, refund dan presisi | **PASS**. Piutang Selesai Rp160,80 dan kewajiban refund Rp45,50 disajikan terpisah. Dua transaksi Proses memiliki pembayaran Rp22,30, dengan tagihan dan sisa tagihan historis ditampilkan sebagai `—` dan tooltip. Nol ditampilkan sebagai `Rp0`. Tampilan agregat Rp10.239.999.999.999.989,77 dan Rp639.999.999.999.999,36 cocok dengan nilai fixture serta tidak mengakibatkan overflow halaman. |
+| Engine, sintaks dan build | **PASS**. Regresi `--financial-reports` lulus, termasuk checksum, rekonsiliasi independen, penolakan mutasi MySQL dan snapshot baca-saja. Lint PHP 8.3 untuk enam file, `npm run check:js`, pemeriksaan sintaks JS laporan dan runner, serta `npm run build` lulus. |
+| Autentikasi, Pengeluaran dan skema uji | **PASS**. Runner autentikasi lulus termasuk sesi, CSRF dan mode produksi. Runner `--expenses --browser` lulus pada delapan kombinasi Chrome dan mencatat checksum modul sumber identik. `database/migrate.php --verify` mencocokkan 16 tabel pada profil uji. `tests/database.php` lulus untuk constraint, rollback, locking dan FIFO. |
+| Smoke HTTP dan otorisasi | **PASS**. Runner memeriksa GET/HEAD dengan sesi aktif, penolakan mutasi 405, `Cache-Control: no-store`, akses tanpa sesi dan sesi dicabut. Smoke vhost mengembalikan 302 untuk `/laporan` tanpa sesi, 401 untuk GET JSON, 405 untuk POST API, 200 untuk kedua modul JS, 404 untuk view privat dan 403 melalui prefiks proyek pada `localhost`. Chrome hanya mengirim GET ke API. Checksum skema uji tetap sama selama browser berjalan dan pulih setelah fixture dibersihkan. |
+| Audit skema pengembangan baca-saja | **PASS**. Migration 001–004 sesuai, dengan 16 tabel InnoDB, 130 atribut, 24 FK dan 24 CHECK aktif. Audit transaksi dan persediaan menghasilkan nol selisih. Relasi simulasi yang diminta masih memiliki masing-masing satu transaksi servis, satu pembayaran, satu jadwal dan satu riwayat pengingat. Checksum agregat 16 tabel sama sebelum dan sesudah matriks UI. |
+
+### Perintah reproduksi
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+npm.cmd run check:js
+npm.cmd run build
+node tests/authentication.mjs --financial-reports --browser
+node tests/authentication.mjs
+node tests/authentication.mjs --expenses --browser
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/database.php
+$env:APP_ENV = 'local'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+```
+
+Tangkapan layar fixture ada di `storage/ui-testing/financial-reports/`. Browser selain Chrome, perangkat fisik, pembaca layar dan volume produksi belum diuji pada phase ini. Regresi menyeluruh serta audit finansial akhir dijadwalkan untuk Phase 11.4. [Review manual](../README.md#laporan-phase-113) · [Register teknis](DECISIONS.md#keterbatasan-dan-verifikasi-perangkat)

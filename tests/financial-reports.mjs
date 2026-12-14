@@ -17,11 +17,21 @@ export async function financialReportTests({ base, client, login, fixture, php, 
     const period = '?awal=2193-02-01&akhir=2193-02-28';
     const headers = { Accept: 'application/json' };
     const guest = client(base);
+    for (const method of ['GET', 'HEAD']) {
+        const page = await guest.request('/laporan', { method });
+        assert.equal(page.status, 302);
+        assert.equal(page.headers.get('location'), '/login');
+    }
     assert.equal((await guest.request(route + period, { headers })).status, 401);
     assert.equal((await guest.request(route + period)).headers.get('location'), '/login');
 
     const agent = client(base);
     assert.equal((await login(agent)).status, 303);
+    const page = await agent.request('/laporan');
+    assert.equal(page.status, 200);
+    assert.match(page.body, /<h1>Laporan<\/h1>/);
+    assert.equal(page.headers.get('cache-control'), 'no-store');
+    assert.equal((await agent.request('/laporan', { method: 'HEAD' })).body, '');
     const response = await agent.request(route + period, { headers });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -39,6 +49,7 @@ export async function financialReportTests({ base, client, login, fixture, php, 
         const denied = await agent.request(route + period, { headers, method });
         assert.equal(denied.status, 405);
         assert.equal(denied.headers.get('allow'), 'GET, HEAD');
+        assert.equal((await agent.request('/laporan', { headers, method })).status, 405);
     }
     for (const [query, field] of [
         ['', 'awal'],
@@ -63,5 +74,6 @@ export async function financialReportTests({ base, client, login, fixture, php, 
     assert.equal((await revoked.request(route + period, { headers })).status, 200);
     fixture('revoke');
     assert.equal((await revoked.request(route + period, { headers })).status, 401);
+    assert.equal((await revoked.request('/laporan')).headers.get('location'), '/login');
     console.log('[PASS] Smoke HTTP, sesi dicabut, validasi parameter, 405, no-store dan parsing nominal JS');
 }
