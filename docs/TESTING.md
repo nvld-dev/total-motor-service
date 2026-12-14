@@ -1992,3 +1992,9 @@ Dari checkpoint `794936d`, build `npm.cmd run build`, lint `npm.cmd run check:js
 ### Koreksi doughnut Dashboard D3
 
 Dari checkpoint `1f38684`, build frontend, lint JS dan PHP view, serta `node tests/authentication.mjs --dashboard --browser` lulus. Chrome memverifikasi komposisi nol, hanya Servis, hanya Retail, dan campuran pada kedua tema, termasuk perpindahan kosong ke berisi dan sebaliknya. Pada total nol, keempat sisi cincin terisi seragam, Chart.js menerima `[0, 0]`, dan tooltip mati. Loading dan error tetap menyembunyikan konten Dashboard. Matriks empat viewport dan checksum fixture juga lulus. Screenshot kartu kosong dan berisi tersimpan di `storage/ui-testing/phase12-2/d3/doughnut/`.
+
+### Koreksi layout responsif Dashboard D3
+
+Dari checkpoint `03cc106`, regresi awal mereproduksi panel di atas grafik pada viewport 1280 CSS px dengan sidebar terbuka. Sidebar 256 px dan padding horizontal 48 px menyisakan 976 px, di bawah ambang kontainer lama 980 px. Uji tambahan memakai viewport efektif 1242 CSS px untuk mewakili penyempitan area akibat zoom. Uji 1366 CSS px memakai DPR 1,25 agar perubahan kepadatan piksel terpisah dari perubahan lebar CSS.
+
+`npm.cmd run build`, `npm.cmd run check:js`, dan `node tests/authentication.mjs --dashboard --browser` memeriksa enam viewport pada kedua tema dan status sidebar. Assertion desktop membandingkan bounding rectangle Akses Cepat, Arus Kas, Perlu Perhatian, Komposisi, dan Transaksi Terbaru, termasuk susunan CTA dan perataan angka KPI. Pada tablet dan ponsel, kedua preferensi sidebar memakai navigasi bawah. Screenshot tersimpan di `storage/ui-testing/phase12-2/d3/responsive/`.

@@ -3,8 +3,8 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const screenshots = new URL('../storage/ui-testing/phase12-2/d3/doughnut/', import.meta.url);
-const dimensions = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
+const screenshots = new URL('../storage/ui-testing/phase12-2/d3/responsive/', import.meta.url);
+const dimensions = [[1280, 800], [1920, 1080], [1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const api = '**/api/dashboard?*';
 const month = ['2024-02-01', '2024-02-29'];
 const scope = '[data-dashboard-range]';
@@ -64,6 +64,10 @@ async function composition(page, [servis, retail]) {
 
 async function layout(page, desktop) {
     await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => [...document.querySelectorAll('.dashboard-plot canvas')].every((canvas) => {
+        const parentWidth = canvas.parentElement.getBoundingClientRect().width;
+        return parentWidth > 0 && Math.abs(canvas.getBoundingClientRect().width - parentWidth) <= 1;
+    }));
     const result = await page.evaluate(() => {
         const rect = (el) => el.getBoundingClientRect();
         const cards = [...document.querySelectorAll('.dashboard-kpis .kpi')];
@@ -74,7 +78,22 @@ async function layout(page, desktop) {
         const panel = rect(document.querySelector('.dashboard-actions'));
         const plots = [...document.querySelectorAll('[data-dashboard-financial]')].map(rect);
         const table = document.querySelector('.dashboard-recent-table');
+        const quick = rect(document.querySelector('.dashboard-quick'));
+        const attention = rect(document.querySelector('[aria-labelledby="dashboard-attention-title"]'));
+        const composition = rect(document.querySelector('[aria-labelledby="dashboard-composition-title"]'));
+        const recent = rect(document.querySelector('[aria-labelledby="dashboard-recent-title"]'));
+        const close = (a, b) => Math.abs(a - b) <= 1;
+        const wordFits = (label) => {
+            const node = label.firstChild;
+            return [...node.textContent.matchAll(/\S+/g)].every((word) => {
+                const range = document.createRange();
+                range.setStart(node, word.index);
+                range.setEnd(node, word.index + word[0].length);
+                return range.getClientRects().length === 1;
+            });
+        };
         return {
+            cssViewport: innerWidth, dpr: devicePixelRatio, dashboardWidth: document.querySelector('.dashboard-content').clientWidth,
             page: document.documentElement.scrollWidth,
             viewport: document.documentElement.clientWidth,
             rows: new Set(cards.map((card) => rect(card).top)).size,
@@ -96,6 +115,14 @@ async function layout(page, desktop) {
             panelFirst: panel.bottom <= work.top,
             plotWidths: plots.map((plot) => plot.width),
             plotRow: plots[0].top === plots[1].top,
+            panelBeyondCash: quick.left >= plots[1].right + 15,
+            quickAligned: close(quick.top, plots[0].top),
+            recentBelow: recent.top >= Math.max(...plots.map((plot) => plot.bottom)) + 15
+                && close(recent.left, work.left) && close(recent.right, work.right),
+            rightStack: close(quick.left, attention.left) && close(attention.left, composition.left)
+                && attention.top >= quick.bottom + 15 && composition.top >= attention.bottom + 15,
+            valuesAligned: cards.every((card) => close(rect(card.querySelector('.kpi-value')).top, rect(cards[0].querySelector('.kpi-value')).top)),
+            wordsIntact: cards.every((card) => wordFits(card.querySelector('h3 span:last-child'))),
             tableFits: !table.getClientRects().length || table.scrollWidth <= table.clientWidth + 1,
         };
     });
@@ -112,8 +139,10 @@ async function layout(page, desktop) {
     assert.ok(result.actionSizes && result.tableFits, JSON.stringify(result));
     assert.equal(result.actionRows, desktop ? 6 : 3);
     if (desktop) {
-        assert.ok(result.panelRight && result.panelWidth >= 300 && result.panelWidth <= 320 && result.plotRow);
+        assert.ok(result.panelRight && result.panelWidth >= 280 && result.panelWidth <= 312 && result.plotRow, JSON.stringify(result));
         assert.ok(Math.abs(result.plotWidths[0] - result.plotWidths[1]) < 1);
+        assert.ok(result.panelBeyondCash && result.quickAligned && result.recentBelow && result.rightStack, JSON.stringify(result));
+        assert.ok(result.valuesAligned && result.wordsIntact, JSON.stringify(result));
     } else {
         assert.ok(result.panelFirst);
     }
@@ -372,6 +401,7 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                 const desktop = width >= 1024;
                 const context = await browser.newContext({
                     viewport: { width, height }, colorScheme: theme, isMobile: width === 390,
+                    deviceScaleFactor: width === 1366 ? 1.25 : 1,
                     hasTouch: !desktop, timezoneId: 'Pacific/Honolulu',
                 });
                 try {
@@ -451,7 +481,7 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                     assert.equal(await page.locator('[data-dashboard-all]').getAttribute('href'), '/transaksi');
                     assert.equal(await page.locator('.page-header a').getAttribute('href'), '/transaksi/baru');
                     await layout(page, desktop);
-                    await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}${desktop ? '-expanded' : ''}.png`, screenshots)), fullPage: true });
+                    await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}-expanded.png`, screenshots)), fullPage: true });
                     if (desktop) {
                         await page.locator('#sidebar-toggle').click();
                         await layout(page, true);
@@ -474,6 +504,12 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                         assert.equal(await page.locator(':focus').getAttribute('aria-expanded'), 'true');
                         await page.keyboard.press('Escape');
                         assert.equal(await page.locator(':focus').getAttribute('aria-expanded'), 'false');
+                    } else {
+                        await page.evaluate(() => { document.documentElement.dataset.sidebar = 'collapsed'; });
+                        await layout(page, false);
+                        assert.ok(await page.locator('.bottom-navigation').isVisible());
+                        await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}-collapsed.png`, screenshots)), fullPage: true });
+                        await page.evaluate(() => { document.documentElement.dataset.sidebar = 'expanded'; });
                     }
                     assert.ok((await tooltip(page, 'performance', 28)).includes('Omzet: Rp170,55'));
                     if (theme === 'light') {
@@ -485,6 +521,10 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                     if (width === 1440 && theme === 'light') {
                         await setPeriod(page, ...month);
                         await waitPeriod(page, month);
+                        await page.setViewportSize({ width: 1242, height: 800 });
+                        await layout(page, true);
+                        await page.screenshot({ path: fileURLToPath(new URL('1242-css-px-light-expanded.png', screenshots)), fullPage: true });
+                        await page.setViewportSize({ width, height });
                         const doughnut = page.locator('#dashboard-composition');
                         await doughnut.scrollIntoViewIfNeeded();
                         const segment = await doughnut.evaluate((canvas) => Chart.getChart(canvas).getDatasetMeta(0).data[0].getCenterPoint());
