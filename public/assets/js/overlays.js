@@ -14,6 +14,11 @@ export function openDialog(dialog, trigger) {
     dialog.showModal();
 }
 
+export function openLinkedDialog(targets) {
+    const id = targets.get(location.hash);
+    if (id) document.querySelector(`[data-open-dialog="${id}"]`)?.click();
+}
+
 dialogs.forEach((dialog) => {
     dialog.addEventListener('pointerdown', (event) => {
         if (event.target !== dialog || dialog.hasAttribute('data-overlay-static')) return;

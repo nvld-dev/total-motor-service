@@ -114,6 +114,9 @@ export function dashboardCharts(root) {
         settings.cutout = '70%';
         settings.plugins.legend.display = false;
         settings.plugins.tooltip.callbacks = { label: ({ label, raw }) => `${label}: ${count(raw)} nota` };
+        const total = root.querySelector('[data-composition-total]').textContent;
+        const textColor = themeColor('--text');
+        const captionColor = themeColor('--muted');
         charts.push(new Chart(composition, {
             type: 'doughnut',
             data: {
@@ -124,6 +127,23 @@ export function dashboardCharts(root) {
                 }],
             },
             options: settings,
+            plugins: [{
+                id: 'dashboard-composition-total',
+                afterDatasetsDraw({ ctx, chartArea }) {
+                    const x = (chartArea.left + chartArea.right) / 2;
+                    const y = (chartArea.top + chartArea.bottom) / 2;
+                    ctx.save();
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.font = '600 24px Poppins, sans-serif';
+                    ctx.fillStyle = textColor;
+                    ctx.fillText(total, x, y - 8, 94);
+                    ctx.font = '500 11px Poppins, sans-serif';
+                    ctx.fillStyle = captionColor;
+                    ctx.fillText('nota selesai', x, y + 12);
+                    ctx.restore();
+                },
+            }],
         }));
     }
 

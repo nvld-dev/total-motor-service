@@ -1978,3 +1978,13 @@ Perangkat fisik dan browser lain belum diuji pada tahap ini. Koordinat grafik be
 ### Koreksi pemilih periode Dashboard
 
 Dari checkpoint `14c08df`, `npm.cmd run build`, `npm.cmd run check:js`, lint PHP view Dashboard, dan `node tests/authentication.mjs --dashboard --browser` lulus. Chrome 158 menguji empat viewport standar dalam kedua tema dan kedua posisi sidebar desktop. Empat segmen sama lebar dan satu baris tanpa overflow. Uji mencakup warna aktif, pilihan dengan tombol panah, tanggal panjang termasuk tanggal tunggal, input kustom seimbang, tooltip Muat Ulang, batas tanggal, retry, dan respons usang. Checksum fixture tetap identik selama pembacaan. Screenshot tersedia di `storage/ui-testing/phase12-2/period-selector/`.
+
+### Koreksi Dashboard D3
+
+Dari checkpoint `794936d`, build `npm.cmd run build`, lint `npm.cmd run check:js` dan `node --check public/assets/js/expenses.js`, lint PHP view Dashboard, serta `node tests/authentication.mjs --dashboard --browser` lulus. Chrome headless 158 mencakup 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 dalam dua tema serta kedua kondisi sidebar desktop.
+
+- Enam CTA dibuka dengan keyboard. POS Servis dan Retail membuka formulir yang sesuai. Stok Masuk, Stok Keluar, dan Pengeluaran membuka modal dan memperoleh kunci formulir dari endpoint existing. Pengingat Servis membuka halaman daftar. Pengujian CTA berhenti pada pembukaan formulir dan pembatalan.
+- Matriks memeriksa dua grafik seimbang pada desktop, panel 312 px, CTA 40 px dengan enam baris desktop atau tiga baris tablet/ponsel, tooltip, komposisi kosong, perubahan tema dan ukuran, filter, loading, refresh, serta overflow area dokumen dan tabel.
+- Fixture memakai `total_motor_service_2_test` dan checksum tetap identik selama uji Dashboard. Audit pengembangan baca-saja memverifikasi baseline skema, relasi simulasi, dan checksum 16 tabel. Bukti visual tersedia di `storage/ui-testing/phase12-2/d3/`.
+- Regresi `node tests/authentication.mjs --inventory` dan `node tests/authentication.mjs --expenses` lulus, termasuk validasi stok masuk/keluar, estimasi FIFO, otorisasi, CSRF, dan rollback.
+- Verifikasi lanjutan `node tests/authentication.mjs --dashboard-actions` lulus untuk klik keenam CTA. Ketiga modal ditutup dengan klik dan fokus kembali ke tombol pembuka di halaman tujuan. Pada modal stok, tombol tutup mempertahankan fokus pada kolom pencarian hingga klik selesai agar modal tidak bergeser saat daftar hasil pencarian mengempis. Checksum fixture tetap identik.

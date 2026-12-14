@@ -1,6 +1,7 @@
 import { showToast } from './app.js';
 import { messageFor, request, setupListing } from './master-data.js';
 import { discountInput, rupiah } from './transaction-money.js';
+import { openLinkedDialog } from './overlays.js';
 
 const path = '/pengeluaran';
 const refreshListing = setupListing('expense-results');
@@ -78,6 +79,8 @@ document.addEventListener('click', async (event) => {
         if (context === state) loading.hidden = true;
     }
 });
+
+openLinkedDialog(new Map([['#tambah', 'expense-dialog']]));
 
 dialog.addEventListener('close', () => {
     if (dialog.open) return;

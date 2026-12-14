@@ -8,7 +8,7 @@ const icons = [
     'code-xml', 'ellipsis', 'eye', 'eye-off', 'history', 'house', 'inbox', 'info', 'layout-dashboard', 'loader-circle', 'lock-keyhole',
     'lock', 'log-out', 'menu', 'message-circle', 'minus', 'moon', 'package', 'panel-left', 'pencil', 'plus', 'printer', 'receipt-text', 'refresh-cw', 'rotate-ccw',
     'search', 'sun', 'tags', 'trash-2', 'triangle-alert', 'user-round', 'users', 'wallet', 'warehouse',
-    'wrench', 'x',
+    'wrench', 'x', 'zap', 'shopping-cart', 'package-plus', 'package-minus', 'bell-ring',
 ];
 
 const fonts = new URL('fonts/', output);

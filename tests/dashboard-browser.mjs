@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const screenshots = new URL('../storage/ui-testing/phase12-2/period-selector/', import.meta.url);
+const screenshots = new URL('../storage/ui-testing/phase12-2/d3/', import.meta.url);
 const dimensions = [[1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const api = '**/api/dashboard?*';
 const month = ['2024-02-01', '2024-02-29'];
@@ -50,6 +50,11 @@ async function layout(page, desktop) {
         const cards = [...document.querySelectorAll('.dashboard-kpis .kpi')];
         const filter = [...document.querySelectorAll('.dashboard-segments label > span')];
         const dateInputs = [...document.querySelectorAll('.dashboard-dates input')];
+        const actions = [...document.querySelectorAll('.dashboard-quick a')];
+        const work = rect(document.querySelector('.dashboard-work'));
+        const panel = rect(document.querySelector('.dashboard-actions'));
+        const plots = [...document.querySelectorAll('[data-dashboard-financial]')].map(rect);
+        const table = document.querySelector('.dashboard-recent-table');
         return {
             page: document.documentElement.scrollWidth,
             viewport: document.documentElement.clientWidth,
@@ -64,6 +69,15 @@ async function layout(page, desktop) {
             canvases: [...document.querySelectorAll('.dashboard-plot:not([hidden]) canvas')].every((canvas) =>
                 rect(canvas).width > 0 && rect(canvas).width <= rect(canvas.parentElement).width + 1),
             kpiFits: cards.every((card) => card.scrollWidth <= card.clientWidth + 1),
+            actionRows: new Set(actions.map((action) => rect(action).top)).size,
+            actionSizes: actions.every((action) => rect(action).height === 40
+                && Math.abs(rect(action).width - rect(actions[0]).width) < 1),
+            panelWidth: panel.width,
+            panelRight: panel.left >= work.right + 15,
+            panelFirst: panel.bottom <= work.top,
+            plotWidths: plots.map((plot) => plot.width),
+            plotRow: plots[0].top === plots[1].top,
+            tableFits: !table.getClientRects().length || table.scrollWidth <= table.clientWidth + 1,
         };
     });
     assert.equal(result.page, result.viewport, 'Tidak ada overflow dokumen');
@@ -76,6 +90,60 @@ async function layout(page, desktop) {
     assert.equal(result.activeColor, 'rgb(194, 65, 12)');
     assert.ok(Math.abs(result.dateWidths[0] - result.dateWidths[1]) < 1);
     assert.ok(result.filterSize && result.canvases && result.kpiFits, JSON.stringify(result));
+    assert.ok(result.actionSizes && result.tableFits, JSON.stringify(result));
+    assert.equal(result.actionRows, desktop ? 6 : 3);
+    if (desktop) {
+        assert.ok(result.panelRight && result.panelWidth >= 300 && result.panelWidth <= 320 && result.plotRow);
+        assert.ok(Math.abs(result.plotWidths[0] - result.plotWidths[1]) < 1);
+    } else {
+        assert.ok(result.panelFirst);
+    }
+}
+
+async function quickActions(context, base, pointer = false) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(12_000);
+    const checks = [
+        ['Servis Baru', '/transaksi/servis/baru', '[data-transaction-pos="servis"]'],
+        ['Retail Baru', '/transaksi/retail/baru', '[data-transaction-pos="retail"]'],
+        ['Stok Masuk', '/persediaan#stok-masuk', '#inventory-receipt-dialog[open]', '/persediaan/formulir'],
+        ['Stok Keluar', '/persediaan#stok-keluar', '#inventory-issue-dialog[open]', '/persediaan/keluar/formulir'],
+        ['Pengeluaran', '/pengeluaran#tambah', '#expense-dialog[open]', '/pengeluaran/formulir'],
+        ['Pengingat Servis', '/pengingat-servis', '[data-reminder-summary]'],
+    ];
+    try {
+        for (const [label, path, target, endpoint] of checks) {
+            await page.goto(base + '/dashboard');
+            const actions = page.locator('.dashboard-quick a');
+            assert.deepEqual(await actions.allTextContents().then((labels) => labels.map((text) => text.trim())),
+                checks.map(([name]) => name));
+            const formResponse = endpoint && page.waitForResponse((response) => response.url() === base + endpoint
+                && response.request().method() === 'POST');
+            const action = page.locator('.dashboard-quick').getByRole('link', { name: label, exact: true });
+            if (pointer) await action.click();
+            else await action.press('Enter');
+            await page.waitForURL(base + path);
+            await page.locator(target).waitFor();
+            if (formResponse) {
+                assert.equal((await formResponse).status(), 200);
+                if (label !== 'Pengeluaran') {
+                    await page.locator(`${target} fieldset:enabled`).waitFor();
+                    if (label === 'Stok Keluar') assert.ok(await page.locator(`${target} button[type="submit"]`).isDisabled());
+                } else {
+                    await page.locator('#expense-form').waitFor();
+                }
+                const close = page.locator(target).getByRole('button', { name: 'Tutup dialog' });
+                if (pointer) await close.click();
+                else await close.press('Space');
+                await page.locator(target).waitFor({ state: 'detached', timeout: 5_000 });
+                const dialog = target.slice(1, target.indexOf('['));
+                await page.locator(`[data-open-dialog="${dialog}"]:focus`).waitFor();
+            }
+            if (pointer) console.log(`[PASS] Akses Cepat ${label}`);
+        }
+    } finally {
+        await page.close();
+    }
 }
 
 async function tooltip(page, group, bucket) {
@@ -240,7 +308,7 @@ async function requestsAndRetry(page, today, context, base) {
     await page.waitForURL(base + '/login');
 }
 
-export async function dashboardBrowserTests({ base, cookie, php, root, tag }) {
+export async function dashboardBrowserTests({ base, cookie, php, root, tag, actionsOnly = false }) {
     const fixture = spawn(php, ['tests/dashboard.php', tag, '--browser'], {
         cwd: root, env: { ...process.env, APP_ENV: 'test' }, windowsHide: true,
     });
@@ -269,6 +337,17 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag }) {
         });
         await mkdir(screenshots, { recursive: true });
         console.log(`[Chrome] ${browser.version()}`);
+        if (actionsOnly) {
+            const context = await browser.newContext({ viewport: { width: 1440, height: 1024 } });
+            try {
+                const delimiter = cookie.indexOf('=');
+                await context.addCookies([{ name: cookie.slice(0, delimiter), value: cookie.slice(delimiter + 1), url: base }]);
+                await quickActions(context, base, true);
+            } finally {
+                await context.close();
+            }
+            return;
+        }
         for (const [width, height] of dimensions) {
             for (const theme of ['light', 'dark']) {
                 const desktop = width >= 1024;
@@ -371,6 +450,17 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag }) {
                         await layout(page, desktop);
                     }
                     if (width === 1440 && theme === 'light') {
+                        await setPeriod(page, ...month);
+                        await waitPeriod(page, month);
+                        const doughnut = page.locator('#dashboard-composition');
+                        await doughnut.scrollIntoViewIfNeeded();
+                        const segment = await doughnut.evaluate((canvas) => Chart.getChart(canvas).getDatasetMeta(0).data[0].getCenterPoint());
+                        await doughnut.hover({ position: segment });
+                        await page.waitForFunction(() => {
+                            const { tooltip } = Chart.getChart(document.querySelector('#dashboard-composition'));
+                            return tooltip?.opacity > 0 && tooltip.body[0].lines.includes('Servis: 1 nota');
+                        });
+                        await quickActions(context, base);
                         await testPeriods(page, base, today);
                         const previous = await page.evaluate(() => Object.keys(Chart.instances));
                         await page.locator('#theme-toggle').click();

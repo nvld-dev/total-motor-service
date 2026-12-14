@@ -333,7 +333,12 @@ try {
     fixturesCreated = true;
     pass('Seeder Phase 02 membuat tiga akun dummy dan menyimpan hash pada database uji');
     const base = await server();
-    if (process.argv.includes('--dashboard')) {
+    if (process.argv.includes('--dashboard-actions')) {
+        const { dashboardBrowserTests } = await import('./dashboard-browser.mjs');
+        const agent = client(base);
+        check((await login(agent)).status === 303, 'Sesi aktif untuk Chrome.');
+        await dashboardBrowserTests({ base, cookie: agent.cookie(), php, root, tag, actionsOnly: true });
+    } else if (process.argv.includes('--dashboard')) {
         const { dashboardTests } = await import('./dashboard.mjs');
         await dashboardTests({ base, client, login, fixture, server, php, root, tag, password });
         if (process.argv.includes('--browser')) {
