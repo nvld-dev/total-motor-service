@@ -52,10 +52,14 @@ final class ServiceScheduleRepository
         return (int) $this->pdo->lastInsertId();
     }
 
-    public function reminderCandidates(string $through, ?int $scheduleId = null, bool $preview = false): iterable
+    public function reminderCandidates(string $through, int|array|null $scheduleId = null, bool $preview = false): iterable
     {
-        $scheduleCondition = $scheduleId === null ? '' : ' AND j.id_jadwal = ?';
-        $parameters = $scheduleId === null ? [$through] : [$through, $scheduleId];
+        if ($scheduleId === []) {
+            return;
+        }
+        $ids = (array) $scheduleId;
+        $slots = implode(', ', array_fill(0, count($ids), '?'));
+        $scheduleCondition = $ids === [] ? '' : " AND j.id_jadwal IN ($slots)";
         $columns = $preview ? 'j.id_jadwal, j.tanggal_servis_berikutnya, p.nama_pelanggan AS nama_pemilik_sekarang,
             p.no_whatsapp, v.no_polisi, v.merek, v.model' : "j.id_jadwal, j.id_transaksi, t.id_kendaraan, t.id_pelanggan,
             t.nama_pelanggan, t.no_polisi AS no_polisi_historis, p.is_active AS pelanggan_historis_aktif,
@@ -71,7 +75,7 @@ final class ServiceScheduleRepository
             JOIN pelanggan p ON p.id_pelanggan = v.id_pelanggan AND p.id_pelanggan = t.id_pelanggan
             WHERE j.status = 'aktif' AND j.tanggal_servis_berikutnya <= ?
                 AND t.jenis = 'servis' AND t.status_transaksi = 'selesai' AND v.is_active = 1 AND p.is_active = 1
-                $scheduleCondition ORDER BY j.tanggal_servis_berikutnya, j.id_jadwal", $parameters);
+                $scheduleCondition ORDER BY j.tanggal_servis_berikutnya, j.id_jadwal", [$through, ...$ids]);
     }
 
     private function query(string $sql, array $parameters): PDOStatement

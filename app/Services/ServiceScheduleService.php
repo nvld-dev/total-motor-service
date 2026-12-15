@@ -90,8 +90,8 @@ final class ServiceScheduleService
         $this->schedules->transitionActive($vehicle, 'nonaktif');
     }
 
-    /** Active, eligible schedules from H-7 WIB through all overdue dates, optionally for one schedule. */
-    public function eligibleReminders(?DateTimeImmutable $now = null, ?int $scheduleId = null): array
+    /** Active, eligible schedules from H-7 WIB through all overdue dates, optionally restricted by schedule ID. */
+    public function eligibleReminders(?DateTimeImmutable $now = null, int|array|null $scheduleId = null): array
     {
         $eligible = [];
         foreach ($this->eligibleCandidates($now, $scheduleId) as $schedule) {
@@ -110,7 +110,7 @@ final class ServiceScheduleService
         }
     }
 
-    private function eligibleCandidates(?DateTimeImmutable $now, ?int $scheduleId = null, bool $preview = false): iterable
+    private function eligibleCandidates(?DateTimeImmutable $now, int|array|null $scheduleId = null, bool $preview = false): iterable
     {
         $zone = new DateTimeZone(self::TIMEZONE);
         $through = ($now ?? new DateTimeImmutable('now', $zone))->setTimezone($zone)->modify('+7 days')->format('Y-m-d');

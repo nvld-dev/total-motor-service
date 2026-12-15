@@ -41,29 +41,28 @@ final class CancellationService
         return $returns;
     }
 
-    public function eligibility(array $state): ?string
+    public function eligibility(array $header, array $details, array $usage, ?string $lastPayment, ?array $ledger = null): ?string
     {
         try {
-            $this->validate($state);
+            $this->validate($header, $details, $usage, $lastPayment, $ledger);
             return null;
         } catch (TransactionProblem $problem) {
             return $problem->getMessage();
         }
     }
 
-    private function validate(array $state): int
+    private function validate(array $header, array $details, array $usage, ?string $lastPayment, ?array $ledger = null): int
     {
-        $header = $state['header'];
         if ($header['status_transaksi'] !== 'proses') {
             throw new TransactionProblem(409, 'Pembatalan hanya berlaku untuk transaksi Proses.');
         }
         $now = date('Y-m-d H:i:s');
-        if ($header['tanggal'] > $now || ($state['payments'][array_key_last($state['payments'])]['tanggal'] ?? '') > $now) {
+        if ($header['tanggal'] > $now || ($lastPayment !== null && $lastPayment > $now)) {
             throw new TransactionProblem(409, 'Waktu server lebih awal dari tanggal transaksi atau pembayaran terakhir.');
         }
-        $paid = $this->payments->actualPayment($header);
-        TransactionMoney::verifyBill($header, $state['details']);
-        $this->stock->availableLines($state['details'], $state['usage']);
+        $paid = $this->payments->actualPayment($header, $ledger);
+        TransactionMoney::verifyBill($header, $details);
+        $this->stock->availableLines($details, $usage);
         return $paid;
     }
 
@@ -71,7 +70,8 @@ final class CancellationService
     {
         $header = $state['header'];
         $id = $header['id_transaksi'];
-        $paid = $this->validate($state);
+        $paid = $this->validate($header, $state['details'], $state['usage'],
+            $state['payments'][array_key_last($state['payments'])]['tanggal'] ?? null);
         if (TransactionMoney::minor($agreement) > $paid) {
             throw TransactionInput::invalid('refund_disepakati', 'Refund disepakati tidak boleh melebihi pembayaran aktual.');
         }

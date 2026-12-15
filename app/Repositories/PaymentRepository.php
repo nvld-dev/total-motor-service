@@ -30,10 +30,12 @@ final class PaymentRepository
         $placeholders = implode(', ', array_fill(0, count($ids), '?'));
         $statement = $this->pdo->prepare("SELECT id_transaksi,
             COALESCE(SUM(CASE WHEN jenis = 'pembayaran' THEN jumlah END), 0.00) AS dibayar,
-            COUNT(CASE WHEN jenis = 'refund' THEN 1 END) AS jumlah_refund
+            COUNT(CASE WHEN jenis = 'refund' THEN 1 END) AS jumlah_refund,
+            MAX(tanggal) AS tanggal_terakhir
             FROM pembayaran WHERE id_transaksi IN ($placeholders) GROUP BY id_transaksi");
         $statement->execute($ids);
-        return array_column($statement->fetchAll(), null, 'id_transaksi');
+        return array_column($statement->fetchAll(), null, 'id_transaksi')
+            + array_fill_keys($ids, ['dibayar' => '0.00', 'jumlah_refund' => 0, 'tanggal_terakhir' => null]);
     }
 
     public function history(int $id, bool $includeAdministrator = false): array

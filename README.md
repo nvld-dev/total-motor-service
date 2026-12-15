@@ -690,6 +690,10 @@ Runner restore mengisi skema uji dengan fixture dummy. Runner membuat dump snaps
 
 Backup simulasi pengembangan diverifikasi melalui audit baca-saja manifest dan SHA-256. Bukti import berlaku untuk dump fixture di atas. Deployment memerlukan verifikasi versi layanan yang didukung, konfigurasi HTTPS, akun database berhak minimum, dan prosedur pemulihan pada lingkungan target. [Hasil dan register temuan](docs/TESTING.md#phase-132--security-reliability--performance-audit) · [Dokumentasi mysqldump](https://dev.mysql.com/doc/refman/8.0/en/mysqldump.html)
 
+## Review kandidat rilis Phase 13.3
+
+Gunakan daftar perintah di TESTING untuk mengulang regresi, benchmark dan audit. Jalankan runner fixture secara serial pada `total_motor_service_2_test` dan gunakan profil `local` hanya untuk audit baca-saja database pengembangan. Bukti otomatis lokal, hasil UAT yang diisi pengguna, serta gerbang target masing-masing tersedia dalam dokumen berikut. [Regresi dan bukti KP](docs/TESTING.md#phase-133--bug-fixing-final-regression--uat) · [Panduan UAT dan perangkat](docs/UAT-PHASE-13-3.md) · [Checklist kesiapan rilis](docs/RELEASE-READINESS-PHASE-14.md)
+
 ## Dokumen proyek
 
 - [PRD](docs/PRD.md) dan [DESIGN](docs/DESIGN.md) memuat kebutuhan, aturan bisnis, serta spesifikasi UI/UX.

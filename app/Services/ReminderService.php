@@ -41,14 +41,14 @@ final class ReminderService
 
         return $this->read(function () use ($search, $plate, $classification, $requestedPage, $today): array {
             $summary = [self::UPCOMING => 0, self::TODAY => 0, self::OVERDUE => 0];
+            $date = $today->format('Y-m-d');
             $matches = [];
-            // Eligibility already returns rows by due date and schedule ID, both ascending.
-            foreach ($this->schedules->eligibleReminders($today) as $schedule) {
-                $candidate = self::candidate($schedule, $today);
-                $category = $candidate['klasifikasi'];
+            // Count and filter the eligible previews in due date and schedule ID order.
+            foreach ($this->schedules->eligibleReminderPreviews($today) as $schedule) {
+                $category = self::classification($schedule['tanggal_servis_berikutnya'] <=> $date);
                 $summary[$category]++;
-                if (($classification === '' || $classification === $category) && self::matches($candidate, $search, $plate)) {
-                    $matches[] = $candidate;
+                if (($classification === '' || $classification === $category) && self::matches($schedule, $search, $plate)) {
+                    $matches[] = (int) $schedule['id_jadwal'];
                 }
             }
 
@@ -57,15 +57,16 @@ final class ReminderService
             $lastPage = max(1, (int) ceil($count / $pageSize));
             $page = min($requestedPage, $lastPage);
             $offset = ($page - 1) * $pageSize;
-            $rows = array_slice($matches, $offset, $pageSize);
-            $summaries = $this->reminders->historySummaries(array_column($rows, 'id_jadwal'));
-            foreach ($rows as &$row) {
+            $ids = array_slice($matches, $offset, $pageSize);
+            $summaries = $this->reminders->historySummaries($ids);
+            $rows = [];
+            foreach ($this->schedules->eligibleReminders($today, $ids) as $schedule) {
+                $row = self::candidate($schedule, $today);
                 $row['riwayat'] = $summaries[$row['id_jadwal']] ?? self::EMPTY_HISTORY;
+                $rows[] = $row;
             }
-            unset($row);
 
-            return compact('rows', 'summary', 'count', 'page', 'lastPage', 'pageSize', 'offset')
-                + ['tanggal_acuan' => $today->format('Y-m-d')];
+            return compact('rows', 'summary', 'count', 'page', 'lastPage', 'pageSize', 'offset') + ['tanggal_acuan' => $date];
         });
     }
 

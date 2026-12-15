@@ -265,10 +265,18 @@ final class TransactionService
         return $this->read(function () use ($filter, $forScreen): array {
             $page = $this->repository->page($filter, $forScreen);
             if ($forScreen) {
-                $page['transaksi'] = $this->paymentService->forListing($page['transaksi']);
+                $rows = $page['transaksi'];
+                $totals = $this->payments->totalsForTransactions(array_column($rows, 'id_transaksi'));
+                $candidates = array_column(array_filter($rows, static fn (array $row): bool =>
+                    $row['status_transaksi'] === 'proses' && (bool) $row['ada_item']), 'id_transaksi');
+                $headers = $this->repository->headersForTransactions($candidates);
+                $details = $this->repository->detailsForTransactions($candidates);
+                $usage = $this->repository->usageForTransactions($candidates);
+                $page['transaksi'] = $this->paymentService->forListing($rows, $totals);
                 foreach ($page['transaksi'] as &$row) {
-                    $row['boleh_batal'] = $row['status_transaksi'] === 'proses' && $row['ada_item']
-                        && $this->cancellation->eligibility($this->state($row['id_transaksi'], false)) === null;
+                    $id = $row['id_transaksi'];
+                    $row['boleh_batal'] = isset($headers[$id]) && $this->cancellation->eligibility($headers[$id],
+                        $details[$id], $usage[$id] ?? [], $totals[$id]['tanggal_terakhir'], $totals[$id]) === null;
                 }
                 unset($row);
                 $page['ringkasan'] = $this->repository->summary(date('Y-m-d'));
@@ -298,7 +306,8 @@ final class TransactionService
             if ($forScreen) {
                 $result['informasi_pembayaran'] = $this->paymentService->presentation($state['header']);
                 $result['ringkasan_refund'] = $this->refunds->summary($state['header']);
-                $result['alasan_tidak_bisa_batal'] = $this->cancellation->eligibility($state);
+                $result['alasan_tidak_bisa_batal'] = $this->cancellation->eligibility($state['header'], $state['details'],
+                    $state['usage'], $state['payments'][array_key_last($state['payments'])]['tanggal'] ?? null);
                 $result['asal_retur'] = CancellationService::origins($result['alokasi']);
                 $result['koreksi_tagihan'] = (new IdempotencyRepository($this->pdo))->billingCorrections($id);
                 $result['alasan_penyerahan'] = $this->handoverProblem($state['header']);

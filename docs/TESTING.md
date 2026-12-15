@@ -2384,4 +2384,181 @@ npm.cmd audit --include=dev
 git diff --check
 ```
 
-Lint PHP 8.3 pada seluruh file PHP yang diubah, `node --check` untuk runner JS, lint aset existing dan smoke Laragon lulus. Aset dan pipeline build memakai keluaran baseline. Regresi terarah mencakup Dashboard D3 Enhanced di Chrome 158 pada tujuh viewport, kedua tema dan kedua posisi sidebar desktop. Checksum fixture tetap sama selama pengujian browser. Regresi akhir 28 suite dan UAT berada pada Phase 13.3 setelah review pengguna. Audit, pengukuran performa, restore terisolasi, rekonsiliasi dan perlindungan data memenuhi kriteria teknis Phase 13.2. Kesiapan produksi menunggu gerbang di register temuan.
+Lint PHP 8.3 pada seluruh file PHP yang diubah, `node --check` untuk runner JS, lint aset existing dan smoke Laragon lulus. Aset dan pipeline build memakai keluaran baseline. Regresi terarah mencakup Dashboard D3 Enhanced di Chrome 158 pada tujuh viewport, kedua tema dan kedua posisi sidebar desktop. Checksum fixture tetap sama selama pengujian browser. Regresi akhir mengikuti inventaris runner pada Phase 13.3. Audit, pengukuran performa, restore terisolasi, rekonsiliasi dan perlindungan data memenuhi kriteria teknis Phase 13.2. Kesiapan produksi menunggu gerbang di register temuan.
+
+## Phase 13.3 — Bug Fixing, Final Regression & UAT
+
+Verifikasi dimulai dari checkpoint `b22002e` dengan working tree bersih. Kriteria penerimaan mengikuti PRD §5, §7 dan §10 serta komponen pada DESIGN. Jalur daftar Transaksi Proses dan Pengingat harus mempertahankan tindakan yang diizinkan, eligibility, angka, urutan, filter, pagination dan kontrak respons. Regresi juga memeriksa desain yang disetujui serta skema dan integritas data. Pengujian tulis memakai `total_motor_service_2_test`. Audit pengembangan dan pembacaan ulang hasil restore memakai jalur baca-saja. Bukti privat ada di `storage/ui-testing/phase13-3/`. [Matriks black-box Phase 13.1](TESTING-PHASE-13-1.md)
+
+### Register temuan dan keterbatasan akhir
+
+| Item | Status dan dasar |
+|---|---|
+| SEC-13.2-01 dan SEC-13.2-02 · High pada lingkungan deployment | Runtime yang didukung, patch web server/DB/TLS, HTTPS nyata, Secure Cookie, konfigurasi rahasia, dan akun DB khusus dengan hak minimum masih menjadi gerbang target. |
+| SEC-13.2-03 · Medium dan SEC-13.2-04 · Low | Perbaikan framing, referrer dan identitas PHP dipertahankan dan diperiksa ulang. Identitas Apache pada header Server masuk checklist lingkungan target. |
+| PERF-13.2-01 · Medium | N+1 daftar Transaksi Proses ditangani. Baseline memakai empat SELECT dasar dan lima SELECT per nota yang diperiksa untuk aksi batal. Ledger halaman sekarang dipakai ulang untuk validasi pembayaran dan waktu bayar terakhir. Header, detail dan agregat pemakaian diambil dalam batch hanya untuk baris Proses dengan item. Aturan pembatalan tetap memakai validator bersama. |
+| PERF-13.2-02 · Medium | Untuk seluruh kandidat yang lolos pemeriksaan relasi, status, tanggal dan normalisasi WA, daftar menghitung KPI global dan filter dari proyeksi ringkas. Detail dan tanggal servis terakhir baru diambil per halaman di snapshot yang sama. Biaya pemeriksaan tetap linear terhadap jumlah kandidat dan harus diukur pada volume produksi. |
+| REL-13.2-01 · Medium | Tanda terima pengeluaran berbasis sesi tetap terbuka. Jika proses terputus setelah commit dan sebelum jurnal sesi tersimpan, operator perlu memeriksa hasil simpan sebelum mengulang pembuatan. Perubahan ke penyimpanan persisten memerlukan keputusan. Batas tanda terima stok manual juga mengikuti register sebelumnya. |
+| Dua bug Low Phase 13.1 | Perbaikan status aktif tab Baru pada pemilih jenis transaksi dan petunjuk barcode POS Retail pada lebar 390 CSS px tetap tercakup oleh suite Phase 13.1 dan POS Retail. |
+| SEC-13.2-05 · Low | Format access log dan retensi pada target harus mencegah data pelanggan tersalin dari query string. Bukti lokal memakai data dummy, pemeriksaan konfigurasi dan status respons saja. |
+| Settlement pecahan dan koreksi khusus | Batas yang disetujui tetap berlaku untuk saldo tagihan/refund historis di bawah Rp1, koreksi sampai qty tagihan nol dan koreksi yang menyebabkan kelebihan bayar. Nilai historis dipertahankan pada presisi aktual. |
+| Laporan keuangan sederhana D08 | Pajak, depresiasi, biaya jasa langsung dan saldo awal kas tetap berada di luar sumber perhitungan yang disetujui. |
+| Perangkat, printer, scanner dan aksesibilitas | Printer thermal 58 mm, scanner USB HID fisik, Android serta interaksi sentuh fisik dan pembaca layar menunggu pemeriksaan pengguna. Simulasi viewport, keyboard, HID dan hasil preview/PDF otomatis dicatat menurut cakupannya. |
+| Browser dan WhatsApp | Browser otomatis menggunakan perangkat lunak desktop headless. Perangkat/browsers lain dapat diverifikasi dengan checklist UAT. Click to Chat nyata dan pengiriman WA menunggu uji yang memang diizinkan pengguna. Runner browser mencegat `wa.me`. |
+| Identitas D10, backup dan deployment | Identitas resmi bengkel, kurasi data, backup/restore produksi, rollback, smoke dan UAT target tetap terbuka. Restore fixture lokal lulus pada Phase 13.2 dan diverifikasi ulang secara baca-saja. |
+
+### Benchmark sebelum dan sesudah
+
+Dua pemanasan dan 20 sampel serial per volume, metode, kasus dan fixture sama dengan Phase 13.2. Jalankan `node tests/authentication.mjs --phase13-2-benchmark` pada checkpoint awal dan kode final. Lingkungan uji memakai PHP 8.3.37, MySQL 8.0.30, Node 24.18.0 dan HTTP loopback PHP. Durasi adalah median / p95 dalam ms. SELECT dihitung melalui `Com_select` pada service. Waktu HTTP mencakup render/serialisasi. Log lengkap termasuk `EXPLAIN` ada di `benchmark-before.log` dan `benchmark-after.log`.
+
+| Jalur dan volume | SELECT awal → final | Service awal → final | HTTP awal → final | Peak Δ KiB awal → final |
+|---|---:|---:|---:|---:|
+| Transaksi Proses ringan | 24 → 7 | 7,093 / 8,269 → 2,425 / 3,244 | 68,213 / 84,853 → 63,941 / 72,656 | 64 → 80 |
+| Transaksi Proses lebih besar | 54 → 7 | 27,110 / 33,553 → 4,291 / 5,766 | 98,761 / 106,826 → 67,930 / 87,426 | 72 → 116 |
+| Pengingat ringan, 15 eligible | 2 → 3 | 1,384 / 2,335 → 1,595 / 2,135 | 49,067 / 52,208 → 29,309 / 39,923 | 81 → 70 |
+| Pengingat lebih besar, 403 eligible | 2 → 3 | 15,605 / 24,423 → 7,308 / 9,672 | 57,476 / 69,659 → 56,845 / 70,778 | 1.285 → 104 |
+
+Baseline historis Phase 13.2 mencatat p95 service Transaksi Proses 42,110 / 93,865 ms dan Pengingat 7,837 / 46,192 ms pada volume ringan / besar. p95 HTTP historis masing-masing 205,770 / 352,072 ms dan 93,371 / 224,815 ms. Karena putaran ulang checkpoint awal menghasilkan latensi yang berbeda, penilaian perubahan memakai pasangan pengukuran Phase 13.3. Pada Transaksi Proses, SELECT tetap tujuh pada kedua volume dengan kenaikan memori batch. Pada Pengingat, SELECT tambahan mengambil data maksimal sepuluh jadwal yang sudah lolos eligibility, sementara p95 HTTP fixture besar sedikit naik. Bukti menunjukkan penurunan p95 service dan memori pada Pengingat volume besar. Klaim kapasitas target menunggu uji dengan volume produksi. [Baseline Phase 13.2](#benchmark-performa)
+
+Perbandingan ketat dengan implementasi `b22002e` pada fixture yang sama mencocokkan **36 hasil daftar Transaksi, 42 hasil daftar Pengingat, 278 detail Transaksi beserta versi, dan ringkasan Pengingat Dashboard pada dua volume**. Perbandingan mencakup halaman pertama, kedua dan di luar batas, pencarian, filter status/jenis/klasifikasi, KPI global, urutan dan hasil kosong. Tanggal ledger di masa depan dan HPP yang tidak konsisten sama-sama menutup aksi batal pada kedua implementasi. Checksum seluruh fixture pulih setelah pembersihan. Lihat `parity.log`.
+
+### Regresi aplikasi
+
+**31/31 suite lulus pada 15 Desember 2026 WIB.** Cakupan terdiri dari 30 mode `tests/authentication.mjs` dan satu runner fokus mandiri. Mode integrasi finansial mencakup Phase 11 dan 12 dalam satu suite. Phase 09 dan 10 memakai runner dengan skenario berbeda. Pengulangan Edge, fixture verifikasi database, varian baseline benchmark dan pemeriksaan Showcase tambahan berada di luar hitungan.
+
+| # | Suite atau argumen runner | Cakupan utama | Hasil |
+|---:|---|---|---|
+| 1 | `--browser` | Foundation, login, logout, sesi, layout login | Lulus |
+| 2 | `--customers --browser` | Pelanggan | Lulus |
+| 3 | `--vehicles --browser` | Kendaraan, pemilik dan transfer | Lulus |
+| 4 | `--spareparts --browser` | Suku Cadang | Lulus |
+| 5 | `--service-items --browser` | Jasa Servis | Lulus |
+| 6 | `--inventory --browser` | Persediaan, penerimaan, pengeluaran stok dan FIFO | Lulus |
+| 7 | `--inventory-integration --browser` | Integrasi mutasi, master dan harga | Lulus |
+| 8 | `--prices --browser` | Pengelolaan dan riwayat harga | Lulus |
+| 9 | `--transactions` | Transaction Engine, rollback, locking, retry dan idempotensi | Lulus |
+| 10 | `--service-pos` | POS Servis | Lulus |
+| 11 | `--retail-pos` | POS Retail dan barcode simulasi | Lulus |
+| 12 | `--payments` | Payment Engine | Lulus |
+| 13 | `--payment-ui` | DP, pelunasan, modal dan status pembayaran | Lulus |
+| 14 | `--cancellations` | Pembatalan, refund dan retur ke alokasi asal | Lulus |
+| 15 | `--cancellation-ui` | Aksi batal, pengembalian dan refund pada UI | Lulus |
+| 16 | `--receipts` | Nota 58 mm, preview, keyboard dan PDF | Lulus |
+| 17 | `--service-history` | Riwayat Servis dan snapshot tagihan | Lulus |
+| 18 | `--service-scheduling --browser` | Jadwal, pemilik, interval dan kondisi bersamaan | Lulus |
+| 19 | `--phase09` | Integrasi riwayat, jadwal dan kontrak eligibility | Lulus |
+| 20 | `--phase10` | Siklus pengingat dan konfirmasi pada integrasi lintas modul | Lulus |
+| 21 | `--reminders --browser` | Reminder Engine, pengingat UI, WhatsApp Preview dan Confirmation | Lulus |
+| 22 | `--expenses --browser` | Pengeluaran, konflik versi dan replay | Lulus |
+| 23 | `--financial-reports --browser` | Financial Reporting Engine dan Laporan UI | Lulus |
+| 24 | `--dashboard --browser` | Dashboard Engine, D3 Enhanced dan browser | Lulus |
+| 25 | `--dashboard-actions` | Navigasi enam Akses Cepat | Lulus |
+| 26 | `--financial-integration --browser` | Integrasi finansial Phase 11–12 | Lulus |
+| 27 | `--kpi` | KPI global dan presisi nominal | Lulus |
+| 28 | `--phase13-1` | Integrasi sistem A–E, kasus negatif dan navigasi | Lulus |
+| 29 | `--phase13-2-security` | Inventaris rute, autentikasi, metode, CSRF dan header | Lulus |
+| 30 | `--phase13-2-benchmark` | Dua volume fixture, rekonsiliasi checksum, query plan dan HTTP | Lulus |
+| 31 | `node tests/field-focus-browser.mjs --standalone` | Fokus showcase dan login di desktop/mobile | Lulus |
+
+Integrasi A–E mencakup alur pekerjaan bengkel melalui master, POS, DP dan pelunasan, FIFO, pembatalan, refund, jadwal, pengingat, pengeluaran, Dashboard dan Laporan. Uji negatif mencakup validasi kepemilikan dan status, saldo, periode, state, konflik versi, penolakan metode/CSRF serta rollback dan replay. Kedua perbaikan Low Phase 13.1 kembali lulus. Kode keluar runner utama ada di `suites.csv`, hasil benchmark ada di log pengukuran, dan detail setiap suite ada di direktori bukti lokal. [Matriks black-box dan cakupan bukti](TESTING-PHASE-13-1.md)
+
+### Regresi UI dan alat pengembangan
+
+- Dashboard D3 Enhanced memuat enam KPI, segmented control periode, enam Akses Cepat, maksimal lima Transaksi Terbaru, tiga Servis Proses, lima SKU restok dan tiga pengingat. Matriks Chrome meliputi 1920×1080, 1440×1024, 1366×768, 1280×800, 1242×800, 768×1024 dan 390×844, tema Light/Dark serta sidebar desktop terbuka/ringkas. Selisih tepi bawah maksimum pada 100 pengukuran adalah **0 CSS px** dengan batas 2 CSS px. Cincin nol dan tampilan desktop juga diperiksa dari tangkapan layar fixture. Keenam CTA lulus navigasi klik.
+- KPI global lulus pemeriksaan rata bawah, indentasi 13 px, tinggi minimum desktop 89 px, skala font moneter Dashboard yang konsisten dan nominal utuh, termasuk nominal ekstrem yang membungkus pada layar sempit.
+- Regresi lintas modul memeriksa filter desktop satu baris dengan tinggi 40 CSS px dan font 12 px, ikon ellipsis horizontal 19 px, layout responsif, overflow lokal, tooltip, pagination, fokus keyboard, modal, navigasi sidebar, loading, kosong, error dan retry. Paket tambahan Showcase, kontras, spinner dan shell lulus. Pemeriksaan shell mencocokkan delapan kombinasi desktop dan empat kombinasi tablet/ponsel dengan checkpoint `b22002e`. Log dasar POS Retail mencakup barcode simulasi, dan nota 58 mm mencakup preview, dialog browser serta PDF.
+- Lint **223 PHP** dan **78 JavaScript** aplikasi/runner lulus, begitu pula `npm.cmd run check:js`, environment 9/9 dan build Tailwind 4.3.2. Aset hasil build cocok dengan baseline Git.
+
+| Browser | Hasil kompatibilitas |
+|---|---|
+| Google Chrome 158.0.8127.108 | Matriks browser utama lulus pada viewport dan tema yang dipakai masing-masing suite. |
+| Microsoft Edge 159.0.4402.55 | Lulus empat pengulangan menggunakan executable Edge melalui Playwright Chromium. Cakupan login/logout, navigasi 12 menu, alur A–E, POS Servis, pengingat, filter, pagination dan popup WhatsApp terintersep. |
+| Firefox 152.0.5 dan WebKit | Firefox terpasang. Eksekusi kompatibilitas tambahan memakai Edge sesuai runner yang tersedia. Firefox dan WebKit belum dijalankan. |
+
+Chrome dan Edge berjalan headless pada Windows dengan Playwright Core 1.65.2. Bukti mobile adalah emulasi viewport dan sentuh. Persetujuan UAT, pengujian perangkat fisik, pembaca layar dan Click to Chat nyata mengikuti checklist pengguna. [Checklist perangkat](UAT-PHASE-13-3.md#checklist-perangkat-fisik)
+
+### Verifikasi keamanan lokal
+
+| Aspek | Hasil final |
+|---|---|
+| Autentikasi, otorisasi dan sesi | Hash diverifikasi pada akun dummy. Login gagal, akun nonaktif, rate limit, rotasi sesi, logout, idle dan absolute expiry serta pencabutan sesi lulus. Inventaris runner menguji **81 rute internal, 137 pasangan rute/metode autentikasi dan 61 metode CSRF**. Respons `405` dan `Allow` cocok. Uji modul memeriksa kepemilikan dan status master. |
+| Prepared statements, escaping dan penolakan | PDO memakai prepared statement native. Placeholder query baru mengikuti jumlah ID dari halaman yang dibaca. Regresi fixture memeriksa input di luar domain, wildcard literal, JSON rusak, kolom terlarang serta teks yang dirender sebagai literal pada Dashboard, persediaan, pengeluaran dan pengingat. |
+| Error dan header | Error koneksi DB mengembalikan `500` generik. Respons aplikasi mempertahankan `DENY`, `frame-ancestors 'none'`, `no-referrer`, `nosniff`, `no-store` dan penghapusan `X-Powered-By`. Uji autentikasi mendemonstrasikan Secure Cookie saat server test memberi sinyal HTTPS. TLS, cookie dan perlindungan transport target masih perlu diuji dengan HTTPS nyata. |
+| DocumentRoot dan file privat | Vhost Laragon menunjuk ke `public/`. Smoke lulus **33/33** kode respons dan enam assertion header pada login. Pemeriksaan tambahan mengulang **27** permintaan HEAD dari Phase 13.2 termasuk dotfile, backup, manifest dan file privat melalui vhost dan `localhost` HTTP port 80/443. Seluruh respons penolakan cocok. |
+| Dependensi dan runtime | `npm.cmd audit --include=dev --json --cache storage/npm-cache` melaporkan **0 advisori** dari 70 entri dependensi yang dihitung. Apache 2.4.54, OpenSSL 1.1.1q dan MySQL 8.0.30 merupakan bukti runtime Laragon setempat. Pemilihan runtime target yang masih didukung adalah gerbang deployment. [Apache Security](https://httpd.apache.org/security/vulnerabilities_24.html) · [OpenSSL EOL](https://openssl-library.org/post/2023-09-11-eol-111/) · [MySQL 8.0 Release Notes](https://docs.oracle.com/cd/E17952_01/mysql-8.0-relnotes-en/) |
+
+Uji lokal menggunakan akun dan data dummy. Audit perlindungan kredensial memeriksa penyimpanan hash, konfigurasi privat, respons error dan berkas yang masuk Git. Kebijakan hak minimum DB, penyimpanan kredensial produksi dan kontrol access log menunggu verifikasi di target.
+
+### Audit database, backup dan pemulihan
+
+- `database/migrate.php --verify` mengonfirmasi migration 001–004 pada skema pengembangan dan uji. Kueri `information_schema` mengonfirmasi 16 tabel InnoDB dengan `utf8mb4`, 130 atribut, 24 FK dan 24 CHECK aktif di kedua skema. `tests/database.php` lulus pada skema uji, termasuk constraint, rollback, tunggu kunci, snapshot, FIFO, pembayaran, refund dan relasi jadwal/pengingat.
+- Audit pengembangan menemukan 13 nota, terdiri dari 9 Servis dan 4 Retail, 13 detail, 12 baris ledger, satu jadwal, satu histori pengingat dan nol pengeluaran. Dua belas nota tambahan cocok dengan manifest simulasi dan snapshot nota awal cocok dengan baseline. Audit transaksi menghasilkan nol selisih pada 43 pemeriksaan. Audit persediaan menghasilkan nol selisih, dengan 8 unit dari 4 SKU bernilai Rp780.000.
+- Rekonsiliasi independen 16 September–15 Desember 2026 WIB mencocokkan 22 metrik dan 44 pemeriksaan sumber, termasuk omzet Rp5.800.000, HPP Rp390.000, laba bersih sederhana Rp5.410.000, kas masuk Rp5.750.000, kas keluar Rp1.170.000, piutang Rp200.000 dan kewajiban refund Rp0. Dashboard cocok dengan Laporan pada tiga periode, termasuk komposisi, seri grafik dan eligibility satu pengingat.
+- Restore fixture lokal berhasil pada Phase 13.2. Pembacaan ulang Phase 13.3 mencocokkan SHA-256 dan ukuran dump, migration 001–004, jumlah baris 16 tabel dan hash output Dashboard, Laporan serta Pengingat pada skema hasil restore. Rekonsiliasi lulus dan checksum target baca-saja stabil. SHA-256 backup simulasi cocok dengan manifest, dan hash manifest cocok dengan bukti Phase 13.2. Jadwal backup, restore dan rollback produksi menunggu target. [Bukti restore awal](#backup-dan-restore-terisolasi)
+- Seluruh **16/16 checksum pengembangan** identik sebelum dan sesudah regresi final, serta cocok dengan hasil akhir Phase 13.2. Manifest dan hasil audit simulasi identik sebelum dan sesudah. Checksum 16 tabel skema test kembali ke kondisi kosong setelah pembersihan. Lihat `development-comparison.log`, `simulation-before.json` dan `simulation-after.json`.
+
+### Definition of Done dan bukti KP
+
+| Keputusan | Status aktual |
+|---|---|
+| Teknis Phase 13.3 | **Selesai secara teknis.** Regresi fungsional dan negatif, integrasi A–E, UI, keamanan lokal, benchmark, rekonsiliasi, preservasi data dan pemeriksaan restore lulus dalam cakupan di atas. Register final tidak memuat Critical/High aplikasi yang terbuka pada cakupan verifikasi lokal. Checkpoint Phase 13.3 menjadi kandidat rilis lokal untuk review. |
+| UAT | **Menunggu pengguna.** Formulir 17 skenario dan tujuh pemeriksaan perangkat tersedia. Hasil aktual, keputusan dan persetujuan diisi penguji setelah pelaksanaan. [Panduan UAT](UAT-PHASE-13-3.md) |
+| Produksi | **Belum siap.** Dua temuan High terkait lingkungan target, persetujuan identitas dan data awal, akses log, backup/restore/rollback, smoke dan UAT target tetap terbuka. Phase 14 menunggu review dan persetujuan. [Checklist target](RELEASE-READINESS-PHASE-14.md) |
+
+Matriks black-box awal, tabel regresi, log benchmark/keamanan, bukti browser dan rekonsiliasi, catatan restore fixture, serta register temuan menjadi sumber bukti untuk Phase 15. [Matriks Phase 13.1](TESTING-PHASE-13-1.md)
+
+### Reproduksi
+
+Jalankan dari root repositori. Mulai dan akhiri audit dengan checksum pengembangan. Gunakan PHP 8.3 melalui path eksplisit dan jalankan runner fixture secara serial.
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+$env:APP_ENV = 'local'
+$tmsBefore = & $tmsPhp tests/financial-reconciliation.php --checksum
+& $tmsPhp tests/development-simulation-audit.php
+& $tmsPhp tests/environment.php
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+& $tmsPhp tests/dashboard-audit.php
+& $tmsPhp tests/financial-reconciliation.php 2026-09-16 2026-12-15
+
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/database.php
+node tests/authentication.mjs --phase13-2-benchmark
+node tests/authentication.mjs --browser
+foreach ($tmsSuite in @(
+    'customers', 'vehicles', 'spareparts', 'service-items', 'inventory', 'inventory-integration', 'prices',
+    'transactions', 'service-pos', 'retail-pos', 'payments', 'payment-ui', 'cancellations', 'cancellation-ui',
+    'receipts', 'service-history', 'service-scheduling', 'phase09', 'phase10', 'reminders', 'expenses',
+    'financial-reports', 'dashboard', 'dashboard-actions', 'financial-integration', 'kpi', 'phase13-1', 'phase13-2-security'
+)) {
+    node tests/authentication.mjs "--$tmsSuite" --browser
+    if ($LASTEXITCODE -ne 0) { throw "Runner $tmsSuite gagal." }
+}
+node tests/field-focus-browser.mjs --standalone
+
+$env:TMS_CHROME_PATH = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+node tests/authentication.mjs --browser
+node tests/authentication.mjs --phase13-1
+node tests/authentication.mjs --service-pos
+node tests/authentication.mjs --reminders --browser
+$env:TMS_CHROME_PATH = $null
+
+npm.cmd run build
+npm.cmd run check:js
+rg --files -g '*.php' app config database public routes tests | ForEach-Object { & $tmsPhp -l $_ }
+rg --files -g '*.js' -g '*.mjs' frontend public/assets/js tests | ForEach-Object { node --check $_ }
+npm.cmd audit --include=dev
+git diff --check
+
+$env:APP_ENV = 'local'
+$tmsAfter = & $tmsPhp tests/financial-reconciliation.php --checksum
+if (Compare-Object $tmsBefore $tmsAfter) { throw 'Checksum pengembangan berbeda.' }
+& $tmsPhp tests/development-simulation-audit.php
+```
+
+Smoke mengulang `curl.exe --noproxy '*' -I` pada vhost dan prefiks proyek di port 80 dan 443 HTTP localhost. Untuk API tamu, tambahkan `-H 'Accept: application/json'`. Uji metode memakai `-X POST` pada Dashboard API. Pengecekan header menyimpan status dan nama header yang relevan dalam log privat. [Daftar alamat smoke](../README.md#documentroot-dan-perlindungan-localhost)
+
+Perintah pembandingan checkpoint, audit metadata, restore baca-saja dan log agregat tersedia pada workspace lokal melalui `storage/ui-testing/phase13-3/`. Pembandingan memakai salinan source `app/` dari `git archive b22002e app` dan dua implementasi pada fixture yang sama. Audit restore membaca kembali target terisolasi Phase 13.2 dan memeriksa SHA-256 dump, 16 jumlah baris, migrasi, rekonsiliasi dan hash output layanan. Uji DDL dari skema kosong dan import dump baru merujuk pada bukti Phase 13.2. Phase 13.3 mengulang verifikasi metadata dan hasil restore yang sudah ada agar semua fixture tulis aplikasi tetap di skema uji.

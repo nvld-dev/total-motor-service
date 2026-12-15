@@ -45,6 +45,31 @@ final class TransactionRepository
             . ($lock ? ' FOR UPDATE' : ''), [$id])->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
     }
 
+    public function headersForTransactions(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $slots = implode(', ', array_fill(0, count($ids), '?'));
+        return array_column($this->query("SELECT * FROM transaksi WHERE id_transaksi IN ($slots)", $ids)->fetchAll(),
+            null, 'id_transaksi');
+    }
+
+    public function detailsForTransactions(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $slots = implode(', ', array_fill(0, count($ids), '?'));
+        $details = [];
+        foreach ($this->query("SELECT * FROM transaksi_detail WHERE id_transaksi IN ($slots) ORDER BY id_detail", $ids) as $row) {
+            $id = $row['id_detail'];
+            unset($row['id_detail']);
+            $details[$row['id_transaksi']][$id] = $row;
+        }
+        return $details;
+    }
+
     public function insertDetail(int $id, array $line): int
     {
         $this->query('INSERT INTO transaksi_detail (id_transaksi, id_sparepart, id_jasa, tipe, nama_item, qty, harga, subtotal)
@@ -82,13 +107,22 @@ final class TransactionRepository
 
     public function usage(int $id): array
     {
-        return $this->query("SELECT m.id_detail,
+        return $this->usageForTransactions([$id])[$id] ?? [];
+    }
+
+    public function usageForTransactions(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $slots = implode(', ', array_fill(0, count($ids), '?'));
+        $rows = $this->query("SELECT m.id_transaksi, m.id_detail,
             SUM(IF(m.jenis = 'keluar', m.allocated, 0)) AS keluar,
             SUM(IF(m.jenis = 'pengembalian', m.allocated, 0)) AS kembali,
             SUM(IF(m.jenis = 'keluar', m.cost, -m.cost)) AS hpp,
             MAX(m.id_persediaan) AS mutasi_terakhir, MIN(m.valid) AS valid
             FROM (
-                SELECT p.id_detail, p.id_persediaan, p.jenis,
+                SELECT d.id_transaksi, p.id_detail, p.id_persediaan, p.jenis,
                     COALESCE(SUM(a.jumlah), 0) AS allocated, COALESCE(SUM(a.subtotal_hpp), 0) AS cost,
                     (p.jumlah = COALESCE(SUM(a.jumlah), 0) AND MIN(COALESCE(
                         d.tipe = 'sparepart' AND p.id_sparepart = d.id_sparepart
@@ -104,8 +138,15 @@ final class TransactionRepository
                 LEFT JOIN persediaan receipt ON receipt.id_persediaan = b.id_persediaan
                 LEFT JOIN alokasi_stok origin ON origin.id_alokasi = a.id_alokasi_asal
                 LEFT JOIN persediaan original ON original.id_persediaan = origin.id_persediaan
-                WHERE d.id_transaksi = ? GROUP BY p.id_persediaan
-            ) m GROUP BY m.id_detail ORDER BY m.id_detail", [$id])->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+                WHERE d.id_transaksi IN ($slots) GROUP BY d.id_transaksi, p.id_persediaan
+            ) m GROUP BY m.id_transaksi, m.id_detail ORDER BY m.id_detail", $ids);
+        $usage = [];
+        foreach ($rows as $row) {
+            [$transaction, $detail] = [$row['id_transaksi'], $row['id_detail']];
+            unset($row['id_transaksi'], $row['id_detail']);
+            $usage[$transaction][$detail] = $row;
+        }
+        return $usage;
     }
 
     public function allocationHistory(int $id): array

@@ -47,7 +47,15 @@
 | 12.2 — Dashboard UI & Data Visualization | Dashboard D3 Enhanced dan standar KPI global disetujui pengguna sebagai acuan Phase 12.3. |
 | 12.3 — Integrasi, audit, dan pengujian Dashboard | Definition of Done Phase 12 terpenuhi. Regresi 28/28, Chrome, audit baca-saja, checksum pengembangan dan skema lulus. Hasil siap ditinjau pengguna. |
 | 13.1 — System-wide Testing & Business Workflow Validation | Kriteria teknis selesai dan siap ditinjau. Skenario terpadu A–E, matriks black-box, navigasi Chrome, dan audit pengembangan tersedia. |
-| 13.2 — Security, Reliability & Performance Audit | Audit, benchmark, regresi terarah dan restore fixture terverifikasi. Siap ditinjau sebelum Phase 13.3. Runtime dan HTTPS produksi masih menjadi gerbang deployment. |
+| 13.2 — Security, Reliability & Performance Audit | Audit, benchmark, regresi terarah dan restore fixture terverifikasi. Runtime dan HTTPS produksi masih menjadi gerbang deployment. |
+| 13.3 — Bug Fixing, Final Regression & UAT | Selesai secara teknis. Regresi aplikasi 31/31 lulus. Kandidat rilis lokal untuk review, dengan UAT dan persetujuan produksi terbuka. |
+
+## Phase 13.3 — Bug Fixing, Final Regression & UAT
+
+- Dari `b22002e`, SELECT daftar Transaksi Proses berkurang dari 24/54 menjadi 7/7 pada fixture ringan/besar. Pemuatan detail Pengingat dibatasi ke halaman setelah eligibility dan filter global, dengan p95 service volume besar turun dari 24,423 ke 9,672 ms. p95 HTTP Pengingat volume besar diukur 69,659 → 70,778 ms. [Benchmark dan register](TESTING.md#phase-133--bug-fixing-final-regression--uat)
+- Regresi aplikasi 31/31 lulus, termasuk alur A–E, keamanan dan Dashboard D3 Enhanced dengan selisih alignment 0 CSS px pada 100 pengukuran. Edge lulus empat pengulangan alur utama. Build, lint, verifikasi skema dan smoke Laragon lulus. Restore fixture Phase 13.2 serta bukti manifest dan backup diverifikasi ulang secara baca-saja. [Bukti final](TESTING.md#regresi-aplikasi)
+- Audit pengembangan mengonfirmasi 13 nota dan 16/16 checksum identik dengan awal Phase 13.3 dan akhir Phase 13.2. Rekonsiliasi, ledger, persediaan FIFO, jadwal, histori pengingat, Dashboard dan Laporan cocok. [Audit database dan pemulihan](TESTING.md#audit-database-backup-dan-pemulihan)
+- Formulir berisi 17 skenario UAT dan tujuh pemeriksaan perangkat. UAT pengguna, verifikasi perangkat nyata dan persetujuan belum dijalankan. Phase 14 menunggu review serta persetujuan pengguna. [Panduan UAT](UAT-PHASE-13-3.md) · [Checklist kesiapan rilis](RELEASE-READINESS-PHASE-14.md)
 
 ## Phase 13.2 — Security, Reliability & Performance Audit
 

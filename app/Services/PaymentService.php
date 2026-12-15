@@ -127,21 +127,20 @@ final class PaymentService
         ];
     }
 
-    public function forListing(array $rows): array
+    public function forListing(array $rows, ?array $totals = null): array
     {
-        $totals = $this->repository->totalsForTransactions(array_column($rows, 'id_transaksi'));
+        $totals ??= $this->repository->totalsForTransactions(array_column($rows, 'id_transaksi'));
         foreach ($rows as &$row) {
-            $ledger = $totals[$row['id_transaksi']] ?? ['dibayar' => '0.00', 'jumlah_refund' => 0];
-            $balance = $this->balance($row, $ledger);
+            $balance = $this->balance($row, $totals[$row['id_transaksi']]);
             $row['boleh_bayar'] = $balance['alasan'] === null;
             $row['status_pembayaran'] = $balance['status_pembayaran'];
         }
         return $rows;
     }
 
-    public function actualPayment(array $header): int
+    public function actualPayment(array $header, ?array $ledger = null): int
     {
-        $balance = $this->balance($header);
+        $balance = $this->balance($header, $ledger);
         if ($balance['sisa_tagihan'] === null) {
             throw new TransactionProblem(409, $balance['alasan']);
         }
