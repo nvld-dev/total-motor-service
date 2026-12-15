@@ -333,7 +333,10 @@ try {
     fixturesCreated = true;
     pass('Seeder Phase 02 membuat tiga akun dummy dan menyimpan hash pada database uji');
     const base = await server();
-    if (process.argv.includes('--dashboard-actions')) {
+    if (process.argv.includes('--phase13-1')) {
+        const { systemWorkflowTests } = await import('./system-workflow.mjs');
+        await systemWorkflowTests({ base, client, login, php, root, tag, password });
+    } else if (process.argv.includes('--dashboard-actions')) {
         const { dashboardBrowserTests } = await import('./dashboard-browser.mjs');
         const agent = client(base);
         check((await login(agent)).status === 303, 'Sesi aktif untuk Chrome.');

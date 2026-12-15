@@ -28,3 +28,11 @@ Urutan ini memecah tahap fondasi pada PRD §9 menjadi beberapa phase. Acuan pene
 | 12.1 | Dashboard Engine & Data Integration | API baca-saja, kontrak periode dan cutoff, integrasi sumber, rekonsiliasi grafik, regresi terarah, serta audit baca-saja lulus. |
 | 12.2 | Dashboard UI & Data Visualization | Dashboard memakai data API, menyajikan periode dan nilai presisi, serta memenuhi DESIGN pada desktop dan mobile. |
 | 12.3 | Integration, Audit & Testing | Tautan dan alur lintas modul terverifikasi, audit akhir serta regresi penuh lulus, dan hasil siap ditinjau. |
+
+### Phase 13 — Testing & Bug Fixing
+
+| Subphase | Tahap | Kriteria keluar |
+|---|---|---|
+| 13.1 | System-wide Testing & Business Workflow Validation | Skenario operasional end-to-end, matriks black-box, penolakan input, navigasi dan Chrome, register temuan, rekonsiliasi serta audit pengembangan baca-saja terdokumentasi. |
+| 13.2 | Security, Reliability & Performance Audit | Verifikasi keamanan mendalam, reliabilitas termasuk backup/restore pada lingkungan relevan, dan pengukuran performa terdokumentasi. Mulai setelah review Phase 13.1. |
+| 13.3 | Bug Fixing, Final Regression & UAT | Temuan diprioritaskan dan ditangani, regresi akhir dijalankan, serta hasil UAT dan verifikasi perangkat yang tersedia dicatat. |

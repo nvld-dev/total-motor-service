@@ -48,7 +48,7 @@ final class TransactionPageController
 
     public function choose(array $account): void
     {
-        $this->render($account, 'Transaksi Baru', 'transaction-types', []);
+        $this->render($account, 'Transaksi Baru', 'transaction-types', [], 'transaksi-baru');
     }
 
     public function createRetail(array $account): void
@@ -114,14 +114,14 @@ final class TransactionPageController
         $this->render($account, 'Transaksi', 'transactions', compact('listing'));
     }
 
-    private function render(array $account, string $title, string $page, array $pageData): void
+    private function render(array $account, string $title, string $page, array $pageData, string $active = 'transaksi'): void
     {
         View::render('layouts/base', [
             'title' => $title, 'compactTitle' => 'Transaksi', 'appName' => $this->appName,
             'navigation' => require dirname(__DIR__, 2) . '/config/navigation.php',
             'navigationUrls' => ['dashboard' => '/dashboard', 'pelanggan' => '/pelanggan', 'kendaraan' => '/kendaraan',
                 'suku-cadang' => '/suku-cadang', 'jasa-servis' => '/jasa-servis', 'persediaan' => '/persediaan'],
-            'active' => 'transaksi', 'page' => 'pages/' . $page, 'script' => '/assets/js/transactions.js',
+            'active' => $active, 'page' => 'pages/' . $page, 'script' => '/assets/js/transactions.js',
             'pageData' => $pageData + ['accountId' => (int) $account['id_user']],
             'accountName' => $account['nama'], 'csrfToken' => $this->csrf->token(),
         ]);

@@ -66,7 +66,7 @@ async function verifyActionDropdown(page, rows) {
     await page.evaluate(() => window.scrollTo(0, 0));
 }
 
-async function launchChrome() {
+export async function launchChrome() {
     const library = process.env.TMS_PLAYWRIGHT_PATH ? pathToFileURL(process.env.TMS_PLAYWRIGHT_PATH)
         : new URL('../storage/ui-testing/node_modules/playwright-core/index.mjs', import.meta.url);
     const { chromium } = await import(library.href);
@@ -100,7 +100,7 @@ async function withReminderPage(browser, base, cookie, width, height, theme, run
     }
 }
 
-export async function confirmLifecycleReminder({ base, cookie, id, recipient, message, note }) {
+export async function confirmLifecycleReminder({ base, cookie, id, recipient, message, note, evidence }) {
     const browser = await launchChrome();
     try {
         return await withReminderPage(browser, base, cookie, 1366, 768, 'light', async (page, outbound) => {
@@ -122,6 +122,11 @@ export async function confirmLifecycleReminder({ base, cookie, id, recipient, me
             await open.waitFor();
             assert.equal(await preview.locator('[data-field="phone"]').innerText(), recipient);
             assert.equal(await preview.locator('[data-field="message"]').innerText(), message);
+            if (evidence) {
+                const directory = new URL('../storage/ui-testing/' + evidence + '/', import.meta.url);
+                await mkdir(directory, { recursive: true });
+                await page.screenshot({ path: fileURLToPath(new URL('simulasi-preview-whatsapp.png', directory)) });
+            }
             assert.equal(outbound.length, 0);
             const popped = page.waitForEvent('popup');
             await open.click();

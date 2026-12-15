@@ -667,6 +667,12 @@ Jalankan `node tests/authentication.mjs --dashboard --browser` untuk Engine dan 
 
 Pada profil `APP_ENV=local`, jalankan `php tests/dashboard-audit.php` dengan PHP 8.3 untuk audit baca-saja `total_motor_service_2`. Runner melaporkan agregat rekonsiliasi, kesetaraan Dashboard dan Laporan, eligibility pengingat, serta status checksum 16 tabel. Data simulasi pengembangan harus dipisahkan dari data operasional sebelum deployment produksi. [Keputusan Phase 12.3](docs/DECISIONS.md#phase-123--integrasi-audit-dan-pengujian-dashboard)
 
+## Verifikasi sistem Phase 13.1
+
+Jalankan `node tests/authentication.mjs --phase13-1` secara bergantian dengan runner lain setelah `total_motor_service_2_test` terverifikasi. Runner memakai Chrome headless, fixture dummy yang dibersihkan setelah pengujian, dan intersep `wa.me`. Screenshot dan log lokal berada di `storage/ui-testing/phase13-1/`.
+
+Untuk memeriksa manifest simulasi, jalankan `tests/development-simulation-audit.php` dengan PHP 8.3 dan `APP_ENV=local`. Audit ini membaca `total_motor_service_2`, manifest, serta backup lokal dan melaporkan jumlah, relasi, perbedaan, dan checksum. [Perintah lengkap dan hasil](docs/TESTING.md#phase-131--system-wide-testing--business-workflow-validation) · [Matriks black-box](docs/TESTING-PHASE-13-1.md)
+
 ## Dokumen proyek
 
 - [PRD](docs/PRD.md) dan [DESIGN](docs/DESIGN.md) memuat kebutuhan, aturan bisnis, serta spesifikasi UI/UX.

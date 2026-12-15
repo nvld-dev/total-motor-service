@@ -28,7 +28,7 @@ const metrics = ({ pendapatan, laba_rugi, pengeluaran, arus_kas, piutang, persed
     arus_kas.arus_kas_bersih, piutang.piutang.saldo, piutang.refund.kewajiban, persediaan.stok.jumlah_unit, persediaan.stok.nilai,
 ];
 
-export async function financialIntegrationTests({ base, client, login, php, root, tag, password }) {
+export async function financialTestContext({ base, client, login, php, root, tag, password }) {
     function fixture(operation, input = null) {
         const result = spawnSync(php, ['tests/financial-integration-fixture.php', operation, tag], {
             cwd: root, env: { ...process.env, APP_ENV: 'test' }, encoding: 'utf8', windowsHide: true, input: JSON.stringify(input) + '\n',
@@ -91,6 +91,14 @@ export async function financialIntegrationTests({ base, client, login, php, root
     const pay = async (id, amount) => (await transaction('pembayaran', { id_transaksi: id, jumlah: amount, metode: 'transfer' }, 201)).hasil.id_pembayaran;
     const refund = async (id, amount) => (await transaction('refund', { id_transaksi: id, jumlah: amount, metode: 'tunai', konfirmasi: true }, 201)).hasil.id_pembayaran;
     const expenseForm = (user, id) => user.request(routes.expense + '/formulir' + (id ? '?id=' + id : ''), 200, {});
+    return { admin, editor, request, fixture, report, compareDashboard, stockReceipt, transaction, record,
+        confirmed, complete, pay, refund, expenseForm };
+}
+
+export async function financialIntegrationTests(options) {
+    const { base } = options;
+    const { admin, editor, request, fixture, report, compareDashboard, stockReceipt, transaction, record,
+        confirmed, complete, pay, refund, expenseForm } = await financialTestContext(options);
     const expense = (day, amount) => ({ tanggal: day, kategori: 'Utilitas', nama_pengeluaran: 'Listrik <b>Dummy</b>', metode: 'tunai', jumlah: amount });
     const fixtureBaseline = fixture('checksum');
 

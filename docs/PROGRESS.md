@@ -1,6 +1,6 @@
 # Progres proyek
 
-**Pembaruan:** 14 Desember 2026 (WIB)
+**Pembaruan** 15 Desember 2026 (WIB)
 
 | Phase | Status aktual |
 |---|---|
@@ -46,6 +46,14 @@
 | 12.1 — Dashboard Engine & Data Integration | Selesai secara teknis. Kontrak API, rekonsiliasi, agregasi grafik, keamanan, regresi terarah, audit pengembangan, dan verifikasi skema lulus. |
 | 12.2 — Dashboard UI & Data Visualization | Dashboard D3 Enhanced dan standar KPI global disetujui pengguna sebagai acuan Phase 12.3. |
 | 12.3 — Integrasi, audit, dan pengujian Dashboard | Definition of Done Phase 12 terpenuhi. Regresi 28/28, Chrome, audit baca-saja, checksum pengembangan dan skema lulus. Hasil siap ditinjau pengguna. |
+| 13.1 — System-wide Testing & Business Workflow Validation | Kriteria teknis selesai dan siap ditinjau. Skenario terpadu A–E, matriks black-box, navigasi Chrome, dan audit pengembangan tersedia. |
+
+## Phase 13.1 — System-wide Testing & Business Workflow Validation
+
+- Dari `9995b27`, satu fixture menghubungkan servis, retail termasuk Rp0, DP/pelunasan, pembatalan/retur/refund, nota, jadwal, simulasi pengingat, stok, harga, pengeluaran, Dashboard dan Laporan. Rekonsiliasi Januari 2024 WIB menghasilkan nol selisih.
+- Chrome menelusuri seluruh menu modul pada desktop, tablet dan ponsel, kedua tema, dan kedua posisi sidebar desktop. NAV-01 memperbaiki status aktif tab Baru pada pemilih jenis transaksi. POS-01 memendekkan petunjuk barcode agar utuh pada lebar 390 CSS px.
+- Audit baca-saja merekonsiliasi 13 nota termasuk 12 simulasi dalam manifest, memverifikasi baseline 16 tabel dan 16 checksum identik, serta mencocokkan hash backup.
+- Bukti untuk BAB IV mencakup matriks fungsional, batas dan negatif, serta pemisahan hasil otomatis, review screenshot, perangkat fisik, dan UAT. Phase 13.2 menunggu review pengguna. [Hasil dan reproduksi](TESTING.md#phase-131--system-wide-testing--business-workflow-validation) · [Matriks black-box](TESTING-PHASE-13-1.md)
 
 ## Phase 12.3 — Integrasi, audit, dan pengujian Dashboard
 

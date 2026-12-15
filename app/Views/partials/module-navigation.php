@@ -10,7 +10,7 @@ use App\Helpers\View;
             <ul>
                 <?php foreach ($items as $key => [$label, $icon]): ?>
                     <?php
-                    $isActive = $active === $key;
+                        $isActive = $active === $key || ($key === 'transaksi' && $active === 'transaksi-baru');
                     $href = $navigationUrls[$key] ?? null;
                     ?>
                     <li class="module-item">

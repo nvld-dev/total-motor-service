@@ -53,7 +53,7 @@ $initial = $record === null ? null : [
                     <div class="field">
                         <label for="pos-barcode">Barcode atau kode SKU</label>
                         <div class="transaction-scan">
-                            <input type="text" id="pos-barcode" autocomplete="off" spellcheck="false" placeholder="Pindai atau ketik kode SKU">
+                            <input type="text" id="pos-barcode" autocomplete="off" spellcheck="false" placeholder="Pindai / ketik SKU">
                             <button type="button" class="button button--secondary" data-scan>Tambahkan</button>
                         </div>
                         <p class="caption" role="status" data-scan-status></p>

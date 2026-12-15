@@ -2158,3 +2158,100 @@ $env:APP_ENV = 'local'
 ```
 
 Smoke Laragon memakai `curl.exe --noproxy '*'` pada vhost dan pada prefiks proyek melalui HTTP `localhost:80` dan `localhost:443`. Bukti status kode ada di `smoke.log`. Port 443 lokal memakai HTTP sesuai konfigurasi Laragon yang tercatat. Verifikasi TLS dan deployment produksi mengikuti roadmap. [Panduan DocumentRoot](../README.md#documentroot-dan-perlindungan-localhost)
+
+## Phase 13.1 — System-wide Testing & Business Workflow Validation
+
+Checkpoint awal `9995b27`, 15 Desember 2026 WIB. Kriteria mengikuti PRD §4, §5, §10 dan DESIGN §3, §6, §8. Skenario HTTP memakai satu fixture pada `total_motor_service_2_test`, periode keuangan 1–31 Januari 2024 WIB, dan capture Chrome 158.0.8127.108. Expected disusun dari harga, kuantitas, dan ledger per tindakan. Bukti untuk BAB IV tersedia dalam [matriks 24 kasus fungsional dan 16 kasus negatif](TESTING-PHASE-13-1.md).
+
+### Hasil skenario terpadu
+
+| ID | Expected | Actual |
+|---|---|---|
+| SYS-A | 2 × Rp50.000 dan 5 × Rp60.000 masuk. Servis 3 × Rp80.000 + jasa Rp50.000 − diskon Rp10.000 = Rp280.000. HPP 2 × Rp50.000 + Rp60.000, stok 4 unit di batch kedua. DP Rp80.000 dan piutang Rp200.000 sebelum lunas. | **Lulus.** HPP Rp160.000. Piutang Rp200.000 → Rp0 dan nota Lunas. Riwayat dan jadwal 5 Februari 2024 muncul. H-8 dikecualikan dan H-7 eligible. Preview dan intersep `wa.me` menghasilkan tepat satu entri histori simulasi. |
+| SYS-B | Retail anonim lunas, retail teridentifikasi dapat diserahkan dengan sisa Rp50.000, retail Rp0 hasil input barcode memakai FIFO tanpa kas. | **Lulus.** Masing-masing HPP Rp60.000 dan nota bisa dibuka. Retail teridentifikasi lunas setelah pelunasan. Retail Rp0 berstatus Lunas tanpa baris ledger. Ketiga ID retail memberi 404 pada detail Riwayat Servis. |
+| SYS-C | DP Rp150.000, pakai 3 unit dengan modal Rp60.000/Rp70.000/Rp70.000, retur satu unit Rp70.000 ke alokasi asal. HPP batal Rp130.000 dan dana ditahan Rp50.000. | **Lulus.** Pembatalan menyimpan alasan dan kesepakatan Rp100.000. Refund Rp40.000 lalu Rp60.000. Kewajiban Rp60.000 → Rp0, tanpa omzet transaksi selesai atau penghitungan kembali biaya/neto pada refund. |
+| SYS-D | Edit Rp15.000 Tunai pada 16 Januari menjadi Rp20.000 Transfer pada 17 Januari. Stok keluar manual Rp70.000, harga jual menjadi Rp90.000 dan snapshot lama Rp80.000. | **Lulus.** Biaya Rp20.000 muncul satu kali pada periode dan metode baru. FIFO dan harga modal batch tetap. Saldo 2 unit senilai Rp140.000 dan HPP manual tersaji terpisah. |
+| SYS-E | 4 transaksi selesai, 5 nota terbaru, 1 Servis Proses, 1 SKU restok, 1 pengingat. Dashboard dan Laporan sesuai sumber dan angka independen. | **Lulus.** Empat transaksi selesai terdiri dari 1 servis dan 3 retail. Seluruh rincian operasional, urutan nota, dan penjumlahan bucket cocok. Dua puluh satu metrik finansial cocok, 44 pemeriksaan sumber nol selisih, 16/16 checksum tetap selama baca dan kembali ke baseline setelah pembersihan. |
+
+| Metrik Januari 2024 WIB | Expected dan actual |
+|---|---:|
+| Omzet Servis / Retail / total | Rp280.000 / Rp160.000 / Rp440.000 |
+| HPP selesai / laba kotor | Rp340.000 / Rp100.000 |
+| HPP batal / dana ditahan / kerugian stok manual | Rp130.000 / Rp50.000 / Rp70.000 |
+| Pengeluaran operasional / laba bersih sederhana | Rp20.000 / −Rp70.000 |
+| Kas masuk / pembelian / refund aktual | Rp590.000 / Rp680.000 / Rp100.000 |
+| Kas keluar / arus kas bersih | Rp800.000 / −Rp210.000 |
+| Piutang dan kewajiban refund pada cutoff | Rp0 dan Rp0 |
+| Stok akhir | 2 unit / Rp140.000 |
+
+### Navigasi, keluaran dan batas
+
+- Chrome menelusuri 12 tautan modul, 12 judul, status aktif dan overflow dokumen pada masing-masing kombinasi 1366×768 Light/Dark dengan sidebar expanded/collapsed, 768×1024 Light/Dark dan 390×844 Light/Dark. Empat tautan bottom navigation lulus pada tablet dan ponsel. Buka drawer dan form Tambah Pelanggan lewat Enter, tutup lewat Escape, uji pemulihan fokus dan batas dialog. Nota terisi terbuka di semua viewport. Barcode disimulasikan dengan pengetikan kode dan Enter. Bukti PNG lokal disimpan di `storage/ui-testing/phase13-1/`.
+- Review visual sampel screenshot mencakup daftar Transaksi desktop, mutasi Persediaan tablet, pemilih jenis transaksi dan POS retail ponsel, serta nota servis ponsel. Tanggal pada nomor nota berasal dari penerbitan melalui server. Tanggal transaksi pada screenshot mengikuti cutoff fixture Januari 2024.
+- Desktop Dashboard D3 Enhanced dan KPI global memakai bukti yang berlaku dari 12.3. Enam CTA, lima nota, batas rincian 3/5/3, doughnut nol, dan alignment maksimum 0 CSS px pada 100 sampel desktop. KPI rata bawah, margin kiri 13 px, tinggi minimum desktop 89 px, empat font moneter Dashboard konsisten, dan nominal ekstrem tetap memiliki digit dan pecahan lengkap.
+- Penolakan ulang pada fixture A–E mencakup kelebihan pembayaran dan refund, pembatalan servis selesai, penyerahan anonim belum lunas, versi pengeluaran usang, periode terbalik, serta batas H-8/H-7. Tidak ada perubahan checksum pada 15 tabel bisnis akibat penolakan tulis. Suite 12.3 melengkapi bukti field wajib, ID hilang, master nonaktif, unik, batas nominal/kuantitas, stok kurang, transfer pemilik, konkurensi, rollback, pencarian, filter, reset, paginasi, dropdown dan loading/error/retry.
+- Perangkat fisik, printer thermal, scanner fisik, browser selain Chrome, pembaca layar, WhatsApp nyata, UAT, keamanan/reliabilitas/performa mendalam, dan regresi penuh 28 suite tertunda sesuai roadmap. Bukti UAT atau persetujuan bengkel belum dikumpulkan.
+
+### Register temuan Phase 13.1
+
+| ID | Kategori dan severity | Reproduksi | Expected | Actual | Bukti | Status dan penanganan |
+|---|---|---|---|---|---|---|
+| NAV-01 | Bug aplikasi · Low | Pada 768×1024 atau 390×844, buka **Baru** dari bottom navigation. Periksa tab aktif pada `/transaksi/baru`. | **Baru** aktif. Kelompok **Transaksi** aktif pada sidebar/drawer. | Sebelum perbaikan, **Transaksi** aktif pada bottom navigation dan tab **Baru** kehilangan `aria-current`. | `navigation-before-fix.log`, `transaksi-baru-390-*.png`, SYS-NAV | Diperbaiki di status navigasi pemilih jenis dan lulus uji ulang. |
+| POS-01 | Bug aplikasi · Low | Buka POS Retail di Chrome 390×844. Lihat petunjuk kolom barcode saat kosong. | Kalimat petunjuk terlihat utuh. | Petunjuk panjang terpotong di tepi kanan input. | `pos-barcode-before-fix.png`, `retail-barcode-390-dark.png`, pengukuran lebar teks SYS-B | Diperbaiki dengan teks ringkas dan dicek pada layar uji. |
+| QA-01 | Assertion fixture · Di luar severity aplikasi | Jalankan pemeriksaan awal checksum pada operasi negatif atau cocokkan kendaraan di manifest retail langsung dengan kendaraan pada nota. | Kolom teknis diperhitungkan sesuai kontrak. | Checksum memakai nama tabel berkualifikasi. Manifest juga menyediakan kendaraan master untuk retail teridentifikasi, sedangkan FK kendaraan nota retail kosong. | `system-workflow.mjs`, `development-simulation-audit.php` | Assertion disesuaikan dengan nama skema dan relasi PRD. Nol selisih pada uji ulang. |
+| TD-12.3 | Technical debt dan keterbatasan yang sudah tercatat | Ikuti cakupan verifikasi perangkat dan lingkungan di register sebelumnya. | Pengujian lanjutan pada perangkat dan lingkungan yang relevan. | Hasil Phase 13.1 tersedia dari runner lokal, Chrome headless dan review screenshot. | [Register Phase 12.3](DECISIONS.md#phase-123--integrasi-audit-dan-pengujian-dashboard) | Tetap terbuka sesuai roadmap. |
+
+Temuan aplikasi berjumlah 0 Critical, 0 High, 0 Medium, dan 2 Low pada cakupan yang diuji. Kedua temuan Low diperbaiki. Audit pengembangan tidak menemukan record yang memerlukan tindakan.
+
+### Audit pengembangan baca-saja
+
+MySQL 8.0.30. Migration 001–004 terverifikasi pada database uji dan pengembangan. Skema pengembangan memiliki 16 tabel InnoDB, 130 atribut, 24 FK dan 24 CHECK aktif. Semua primary key dan hash snapshot dasar sesuai manifest. Dua belas dari 13 nota cocok dengan manifest, termasuk relasi pelanggan, kendaraan master, jenis, item, pembayaran dan waktu transaksi. Satu nota dari 16 September 2026 berada pada snapshot awal.
+
+| Tabel | Baris | Tabel | Baris |
+|---|---:|---|---:|
+| users | 1 | pelanggan | 12 |
+| kendaraan | 12 | jasa | 9 |
+| sparepart | 4 | riwayat_harga | 4 |
+| transaksi | 13 | transaksi_detail | 13 |
+| pembayaran | 12 | persediaan | 8 |
+| batch_stok | 4 | alokasi_stok | 4 |
+| jadwal_servis | 1 | riwayat_pengingat | 1 |
+| pengeluaran | 0 | idempotency_keys | 39 |
+
+Dari 16 September hingga 15 Desember 2026 WIB, 13 nota terdiri dari 9 Servis dan 4 Retail, dengan 11 selesai. Omzet Rp5.800.000, HPP Rp390.000, laba bersih sederhana Rp5.410.000, kas masuk Rp5.750.000, kas keluar Rp1.170.000, kas bersih Rp4.580.000, piutang Rp200.000, kewajiban refund Rp0, dan 8 unit bernilai Rp780.000. Audit Dashboard dan Laporan cocok pada tiga periode, termasuk komposisi, enam seri grafik, dan eligibility satu pengingat. Audit transaksi, persediaan, ledger, dan histori menghasilkan nol selisih. Seluruh 16 checksum identik terhadap bukti Phase 12.3 serta sebelum dan sesudah rangkaian audit ini. Manifest tetap identik selama pemeriksaan dan SHA-256 backup cocok dengan manifest.
+
+### Eksekusi dan reproduksi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `--phase13-1` | A–E, navigasi, checksum fixture dan pengujian gabungan HTTP/Chrome lulus. |
+| `--financial-integration --browser` | Tujuh periode Dashboard/Laporan, delapan tab Chrome, pembersihan fixture dan lima probe anomali lulus. |
+| `--phase10` | Siklus pengingat, batas eligibility, snapshot, intersep dan integritas lulus. |
+| `--retail-pos --browser` | Regresi POS dan navigasi lulus di delapan kombinasi Chrome, termasuk pemindai simulasi, pemulihan setelah login, konflik harga dan penyerahan Rp0. |
+| Lingkungan dan aset | Environment 9/9 pada PHP 8.3.37, Node 24.18.0, npm 12.0.2, Git 2.49.0.windows.1. Build Tailwind 4.3.2, `npm.cmd run check:js`, lint file PHP/JS terdampak, dan `git diff --check` lulus. |
+| Smoke Laragon | 10/10 lulus. Login dan aset 200, rute tamu 302, API tamu JSON 401, file tes 404, dan prefiks proyek localhost port 80/443 diblokir 403. |
+| Skema dan audit lokal | Verifikasi migration 16/16 di kedua skema, audit transaksi, persediaan, Dashboard, dan manifest simulasi lulus. |
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+& $tmsPhp tests/environment.php
+npm.cmd run build
+npm.cmd run check:js
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+node tests/authentication.mjs --phase13-1
+node tests/authentication.mjs --financial-integration --browser
+node tests/authentication.mjs --phase10
+node tests/authentication.mjs --retail-pos --browser
+$env:APP_ENV = 'local'
+$tmsBefore = & $tmsPhp tests/financial-reconciliation.php --checksum
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+& $tmsPhp tests/dashboard-audit.php
+& $tmsPhp tests/development-simulation-audit.php
+$tmsAfter = & $tmsPhp tests/financial-reconciliation.php --checksum
+if ($tmsBefore -cne $tmsAfter) { throw 'Checksum pengembangan berubah.' }
+```
+
+Kriteria teknis Phase 13.1 tercapai. Matriks, register temuan, bukti lokal dan hasil audit tersedia untuk review pengguna sebelum Phase 13.2.

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Helpers\Database;
 use App\Repositories\TransactionAuditRepository;
+use App\Services\ReminderService;
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -26,6 +27,10 @@ try {
         'setup' => $fixture->financialMaster(),
         'checksum' => financialChecksums($pdo),
         'reconcile' => reconcileFinance($pdo, ...$args),
+        'eligible' => (new ReminderService($pdo))->eligibleReminder(
+            $args[0],
+            new DateTimeImmutable($args[1], new DateTimeZone('Asia/Jakarta')),
+        ),
         'cleanup' => (static function () use ($fixture): void {
             $fixture->query('DELETE FROM pengeluaran WHERE id_user IN (?, ?)', [$fixture->user, $fixture->other]);
             $fixture->cleanup();
@@ -43,6 +48,14 @@ try {
                     if ($updated->rowCount() !== 1) {
                         throw new RuntimeException('Tanggal transaksi fixture tidak berubah.');
                     }
+                    $fixture->query('UPDATE jadwal_servis j JOIN transaksi t USING (id_transaksi)
+                        SET j.tanggal_servis_berikutnya = DATE_ADD(DATE(t.tanggal_selesai), INTERVAL j.interval_bulan MONTH)
+                        WHERE t.id_user = ? AND id_transaksi = ?', [$fixture->user, $id]);
+                    $fixture->query("UPDATE idempotency_keys i JOIN jadwal_servis j USING (id_transaksi)
+                        SET i.result = JSON_SET(i.result, '$.tanggal_selesai', ?,
+                            '$.jadwal.tanggal_servis_berikutnya', CAST(j.tanggal_servis_berikutnya AS CHAR))
+                        WHERE i.id_user = ? AND id_transaksi = ? AND i.operation = 'transaksi.selesai'",
+                        [$finished, $fixture->user, $id]);
                 }
                 foreach (['payments' => ['pembayaran', 'id_pembayaran'], 'movements' => ['persediaan', 'id_persediaan']] as $group => [$table, $key]) {
                     foreach ($args[$group] ?? [] as [$id, $date]) {
