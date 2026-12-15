@@ -57,6 +57,7 @@
 - Koreksi dari `03cc106` menyelaraskan breakpoint panel D3 dengan shell desktop, menyesuaikan lebar panel kanan, dan membungkus judul KPI antar kata. [Bukti pengujian](TESTING.md#koreksi-layout-responsif-dashboard-d3)
 - Koreksi dari `202651d` mempertahankan tabel Transaksi Terbaru saat sidebar desktop dibuka atau ditutup. Kolom kerja sempit menggunakan gulir horizontal lokal. [Bukti pengujian](TESTING.md#koreksi-tabel-transaksi-terbaru-d3)
 - Dashboard D3 Enhanced dari `25885e5` menampilkan Servis Proses, Stok Perlu Restok, dan Pengingat Servis dengan batas 3/5/3 serta jumlah keseluruhan. Seratus pengukuran Chrome desktop mencatat selisih tepi bawah maksimum 0 CSS px. Build, lint, Dashboard Engine, matriks Chrome, dan regresi terarah lulus. Audit baca-saja menemukan 13 nota dengan checksum identik pada 16 tabel. Phase 12.3 menunggu persetujuan visual pengguna. [Desain](DESIGN.md#dashboard) · [Bukti pengujian](TESTING.md#dashboard-d3-enhanced)
+- Koreksi visual KPI dari `eb2a902` menyelaraskan nilai di bagian bawah kartu secara global dan menyamakan ukuran font keempat KPI moneter Dashboard. [Standar KPI](DESIGN.md#kpi-card--modern-industrial-pro--clean-compact) · [Bukti pengujian](TESTING.md#koreksi-ratakan-bawah-kpi-global)
 
 ## Phase 12.1 — Dashboard Engine & Data Integration
 

@@ -21,7 +21,8 @@ function renderMetrics(root, { kpi, definisi, periode, tanggal_acuan }) {
         const display = countMetrics.has(key) ? count(kpi[key]) : money(kpi[key]);
         const value = card.querySelector('.kpi-value');
         value.textContent = display;
-        if (display.length > 12) {
+        if (!countMetrics.has(key)) {
+            value.dataset.dashboardMoney = '';
             value.replaceChildren(...display.split(/(?<=\.)/).flatMap((part, index) =>
                 index === 0 ? [part] : [document.createElement('wbr'), part]));
         }
@@ -30,6 +31,19 @@ function renderMetrics(root, { kpi, definisi, periode, tanggal_acuan }) {
         const { cakupan, keterangan } = definisi[key];
         card.querySelector('.kpi-tooltip').textContent = `${keterangan} ${scope[cakupan]}`;
     }
+}
+
+function fitDashboardMoney() {
+    if (content.hidden) return;
+    kpis.dataset.measuringMoney = '';
+    let size = 28;
+    for (const value of kpis.querySelectorAll('[data-dashboard-money]')) {
+        const textWidth = value.getBoundingClientRect().width;
+        const available = value.parentElement.getBoundingClientRect().width - parseFloat(getComputedStyle(value).marginLeft);
+        if (textWidth > available) size = Math.min(size, Math.floor(28 * (available - 1) / textWidth));
+    }
+    kpis.style.setProperty('--dashboard-money-size', `${Math.max(16, size)}px`);
+    delete kpis.dataset.measuringMoney;
 }
 
 function badge(root, status) {
@@ -121,9 +135,17 @@ const refresh = document.querySelector('[data-dashboard-refresh]');
 const loading = root.querySelector('[data-dashboard-loading]');
 const error = root.querySelector('[data-dashboard-error]');
 const content = root.querySelector('[data-dashboard-content]');
+const kpis = root.querySelector('.dashboard-kpis');
 const chart = dashboardCharts(root);
 let today;
 let activeRequest;
+let kpiWidth;
+new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width === kpiWidth) return;
+    kpiWidth = entry.contentRect.width;
+    fitDashboardMoney();
+}).observe(kpis);
+document.fonts.ready.then(fitDashboardMoney);
 
 function resetDisplay() {
     chart.clear();
@@ -201,6 +223,7 @@ async function loadDashboard() {
         range.parentElement.hidden = false;
         loading.hidden = true;
         content.hidden = false;
+        fitDashboardMoney();
         chart.render(data.grafik);
     } catch {
         if (request.signal.aborted) return;

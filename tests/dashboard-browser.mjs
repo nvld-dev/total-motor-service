@@ -138,7 +138,7 @@ async function layout(page, desktop) {
             panelContentsFit: operationContentsFit,
             naturalRows: ['.dashboard-financial', '.dashboard-operations'].every((selector) =>
                 getComputedStyle(document.querySelector(selector)).alignItems === 'start'),
-            valuesAligned: cards.every((card) => close(rect(card.querySelector('.kpi-value')).top, rect(cards[0].querySelector('.kpi-value')).top)),
+            valuesAligned: cards.every((card) => close(rect(card.querySelector('.kpi-value')).bottom, rect(cards[0].querySelector('.kpi-value')).bottom)),
             wordsIntact: cards.every((card) => wordFits(card.querySelector('h3 span:last-child'))),
             tableFits: !table.getClientRects().length || rect(table).right <= work.right + 1,
         };

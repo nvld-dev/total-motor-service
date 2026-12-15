@@ -2045,3 +2045,13 @@ $tmsBefore -ceq $tmsAfter
 ```
 
 Uji perangkat fisik dan browser selain Chrome belum dijalankan. Review visual pengguna menjadi gerbang Phase 12.3. [Desain](DESIGN.md#dashboard) · [Keputusan](DECISIONS.md#dashboard-d3-enhanced)
+
+### Koreksi ratakan bawah KPI global
+
+Chrome 158 pada checkpoint `eb2a902` mereproduksi Piutang dua baris di 1440 CSS px dengan sidebar terbuka. `getComputedStyle()` melaporkan 26,52 px untuk Rp200.000 dan 21,70 px untuk tiga nominal yang lebih panjang. Rumus per kartu `155cqi / panjang teks` memberi ukuran lebih besar untuk teks yang lebih pendek. Perhitungan tersebut memakai panjang karakter dan lebar kontainer sebelum indentasi 13 px.
+
+- `node tests/authentication.mjs --kpi` mengukur kotak kartu, judul, ikon, dan nilai di seluruh halaman pengguna komponen bersama, termasuk tab Laporan yang memiliki KPI. Matriks Chrome mencakup 1920 × 1080, 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 pada dua tema dan kedua posisi sidebar desktop. Posisi bawah nilai diukur dengan toleransi 1 CSS px, dengan inset 13 px yang mencakup padding 12 px dan border 1 px.
+- Fixture Dashboard memeriksa font aktual yang sama, nominal normal satu baris, nol, pecahan, dan nilai ekstrem positif serta negatif sampai Rp10.239.999.999.999.989,77. Pada 1440 CSS px dengan sidebar terbuka, keempat nominal normal memakai 22 px. Pada 1920 CSS px, keempatnya memakai 28 px. Pada ruang sempit, nilai ekstrem dapat membungkus di pemisah ribuan dengan semua digit tetap tersedia.
+- `node tests/authentication.mjs --dashboard --browser` mengulang regresi tata letak D3 Enhanced. `npm.cmd run build`, `npm.cmd run check:js`, dan `node --check tests/kpi-browser.mjs` memverifikasi aset serta sintaks. Bukti KPI tersimpan di `storage/ui-testing/kpi-bottom-alignment/` dan log di `storage/kpi-bottom-alignment.log` serta `storage/kpi-d3-regression.log`.
+
+Semua perintah tersebut lulus. Pada 100 pengukuran desktop D3 Enhanced, selisih maksimum tepi atas maupun bawah tetap 0 CSS px. Checksum 16 tabel pengembangan identik dengan audit checkpoint sebelumnya.

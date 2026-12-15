@@ -93,11 +93,11 @@ Mobile: bottom navigation Beranda, Transaksi, tombol + Transaksi Baru, Pengingat
 
 ### KPI Card — Modern Industrial Pro — Clean Compact
 
-Gunakan `app/Views/components/kpi.php` untuk seluruh metrik, termasuk Pengingat Servis, Pengeluaran, Laporan Keuangan, dan Dashboard saat dikembangkan. Letakkan indikator semantik di kiri judul, ikon monokrom di kanan atas, dan nilai utama di bawah judul.
+Gunakan `app/Views/components/kpi.php` untuk seluruh metrik. Judul dan ikon berada di bagian atas. Komponen memakai Flexbox kolom dan `margin-top: auto` pada kelompok nilai agar tepi bawah nilai sejajar dalam satu baris kartu, termasuk saat panjang judul berbeda.
 
 | Elemen | Spesifikasi |
 |---|---|
-| Kartu | Target 80–90 px untuk konten standar, padding 12–16 px, radius 12 px dan border netral. Tinggi mengikuti konten terpanjang dalam kelompok. |
+| Kartu | Tinggi minimum desktop 89 px, padding bawah 12 px, radius 12 px dan border netral. Kartu dalam kelompok mengikuti tinggi konten terpanjang. |
 | Judul | Poppins 11 px, bobot 500, uppercase, dengan token `--muted`. Judul panjang dapat membungkus sebelum ikon. |
 | Indikator | Titik 6 px sejajar dengan baris pertama judul, berjarak 7 px. Gunakan warna semantik `brand`, `success`, `warning`, `danger`, atau netral. |
 | Nilai | Poppins 28 px, bobot 500, angka tabular, dengan token `--text`. Gunakan `margin-left: 13px` pada `.kpi-value` agar tepi kiri angka sejajar dengan teks judul. Jarak ini mencakup titik 6 px dan celah 7 px. Nilai panjang dapat mengecil hingga 16 px dan membungkus agar tetap terbaca. Sertakan Rp atau simbol persen pada nilai yang relevan. |
@@ -147,7 +147,8 @@ Checklist target 72 tampilan/kondisi (termasuk modal, bukan semuanya halaman man
 
 Filter hari ini/minggu/bulan/periode; KPI pendapatan (omzet selesai), laba bersih sederhana, kas masuk, piutang, servis proses, transaksi selesai. Grafik pendapatan/keuangan, komposisi servis-retail, transaksi terbaru, pengingat H-7/overdue, stok menipis. Definisi periode piutang dan laporan mengikuti PRD; tampilkan periode eksplisit. Aksi cepat transaksi baru dan tautan ke daftar terkait.
 
-- Enam KPI memakai satu baris mulai lebar viewport 1200 CSS px. Judul KPI Dashboard membungkus antar kata, dengan angka utama sejajar dan indentasi 13 px. Lebar viewport lebih kecil memakai tiga kolom atau dua kolom pada ponsel.
+- Enam KPI memakai satu baris mulai lebar viewport 1200 CSS px. Judul KPI Dashboard membungkus antar kata, dengan angka utama rata bawah dan indentasi 13 px. Lebar viewport lebih kecil memakai tiga kolom atau dua kolom pada ponsel.
+- Pendapatan, Laba Bersih Sederhana, Kas Masuk, dan Piutang memakai ukuran font yang sama. Ukuran dimulai dari 28 px dan mengikuti lebar teks terpanjang serta ruang bersih kartu setelah indentasi, dengan minimum 16 px. Nominal ekstrem dapat pindah baris setelah pemisah ribuan. Tanda negatif, semua digit, dan pecahan tetap terbaca.
 - Pemilih periode memakai empat segmen radio horizontal selebar kartu pada desktop, tablet, dan ponsel. Hari Ini, Minggu, Bulan, dan Periode mendapat lebar sama, tinggi 40 px, gap 5 px, radius 8 px, dan teks Poppins medium 12 px. Segmen aktif memakai Automotive Orange `#C2410C` dengan teks putih. Bulan dipilih saat membuka Dashboard. Tab memfokuskan grup dan tombol panah berpindah pilihan.
 - Kartu filter memiliki radius 12 px dan padding 12–16 px. Pada pilihan Periode, dua input tanggal dengan lebar seimbang muncul di bawah segmen dan menerapkan rentang valid langsung. Cakupan tampil di tengah dengan ikon Lucide Calendar Days 16 px dan tanggal panjang berbahasa Indonesia. Tanggal tunggal ditulis sekali. Tombol ikon RefreshCw dengan tooltip dan label aksesibel **Muat Ulang** berada di sisi kanan header Dashboard.
 - Layout D3 Enhanced memakai dua kolom mulai 1024 CSS px dengan jarak 16 px. Kolom kiri memuat Kinerja Keuangan dan Arus Kas berdampingan, Transaksi Terbaru selebar kolom, lalu Servis Proses dan Stok Perlu Restok berdampingan. Kolom kanan selebar 280–312 px memuat Akses Cepat, Komposisi Transaksi, dan Pengingat Servis. Tepi atas kedua grafik sejajar dengan Akses Cepat. Kedua grafik sama tinggi. Baris terakhir di setiap kolom mengisi ruang tersisa, sehingga Servis Proses, Stok Perlu Restok, dan Pengingat Servis memiliki tepi bawah sejajar dengan toleransi 2 CSS px, termasuk saat daftar kosong. Konten panjang dapat menambah tinggi kedua kolom.
