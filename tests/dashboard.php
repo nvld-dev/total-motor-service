@@ -84,7 +84,7 @@ try {
         $report = $reports->read(['awal' => $first, 'akhir' => $last])['ringkasan'];
         $comparison = $summary;
         $comparison['kewajiban_refund'] = $summary['kewajiban_refund']['saldo'];
-        equalReport($comparison, dashboardAmounts($report), "Rekonsiliasi Laporan $first–$last");
+        equalReport($comparison, dashboardAmounts($report), "Rekonsiliasi Laporan {$first}–{$last}");
         equalReport($data['kpi']['transaksi_selesai'], $report['pendapatan']['jumlah_transaksi'], 'Hitungan nota produktif');
         $chart = $data['grafik']['keuangan'];
         foreach ($chart['seri'] as $metric) {

@@ -26,16 +26,20 @@ use App\Services\Csrf;
 use App\Services\LoginRateLimiter;
 use App\Services\Session;
 
+header_remove('X-Powered-By');
+header('Content-Type: text/html; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
+header('X-Frame-Options: DENY');
+header("Content-Security-Policy: frame-ancestors 'none'");
+header('Referrer-Policy: no-referrer');
+
 $root = dirname(__DIR__);
 $config = require $root . '/app/bootstrap.php';
 $environment = $config['environment'];
 $loadAuthConfig = require $root . '/config/auth.php';
 $settings = $loadAuthConfig($environment);
 $https = in_array(strtolower($_SERVER['HTTPS'] ?? ''), ['on', '1'], true);
-
-header('Content-Type: text/html; charset=UTF-8');
-header('X-Content-Type-Options: nosniff');
-header('Cache-Control: no-store');
 
 $session = new Session(
     $settings['storage'] . '/sessions', $settings['idleTimeout'], $settings['absoluteLifetime'], $https, $environment,

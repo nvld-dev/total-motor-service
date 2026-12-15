@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
 
 const route = '/pengeluaran';
 const csrfToken = (response) => response.body.match(/name="csrf-token" content="([a-f0-9]{64})"/)?.[1];
@@ -184,6 +186,29 @@ export async function expenseTests({ base, client, login, server, php, root, tag
             const { expenseBrowserTests } = await import('./expense-browser.mjs');
             await expenseBrowserTests({ base, cookie: admin.cookie(), tag, markup });
         }
+        const expiring = client(await server({ AUTH_IDLE_TIMEOUT: '3' }));
+        assert.equal((await login(expiring)).status, 303);
+        const expiringApi = api(expiring, csrfToken(await expiring.request(route)));
+        const activeDraft = parse(await expiringApi.form());
+        const inFlight = { ...payload, tanggal: '2004-03-03', nama_pengeluaran: 'WAIT-' + tag,
+            request_key: activeDraft.request_key };
+        const blocker = spawn(php, ['tests/expense-fixture.php', 'hold-account', tag], {
+            cwd: root, env: { ...process.env, APP_ENV: 'test' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'],
+        });
+        const closed = once(blocker, 'close');
+        try {
+            const lines = createInterface({ input: blocker.stdout })[Symbol.asyncIterator]();
+            assert.equal((await lines.next()).value, 'READY');
+            const pending = expiringApi.create(inFlight);
+            assert.equal((await lines.next()).value, 'WAITED');
+            assert.equal((await pending).status, 201);
+            assert.equal((await expiringApi.create(inFlight)).status, 401);
+            assert.equal(rowIds(await first.search({ q: inFlight.nama_pengeluaran })).length, 1);
+            console.log('[PASS] Pengeluaran menunggu lock melewati idle timeout, commit satu kali, lalu replay dari sesi kedaluwarsa ditolak');
+        } finally {
+            assert.equal((await closed)[0], 0, 'Fixture lock administrator');
+        }
+
         assert.deepEqual(fixture('snapshot'), isolation);
         console.log('[PASS] Checksum transaksi, ledger pembayaran/refund, stok, batch, alokasi, HPP, jadwal dan riwayat pengingat identik');
     } finally {

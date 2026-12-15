@@ -39,7 +39,7 @@ final class FinancialReportFixture
     ) {
     }
 
-    public function prepare(): array
+    public function prepare(int $wideExpenses = 1024, int $wideSales = 64): array
     {
         $this->customer = $this->insert('pelanggan', ['nama_pelanggan' => 'Dummy laporan', 'no_whatsapp' => '620000000001']);
         $this->vehicle = $this->insert('kendaraan', ['id_pelanggan' => $this->customer, 'no_polisi' => substr($this->tag, 0, 12),
@@ -111,12 +111,12 @@ final class FinancialReportFixture
 
         // Separate activity periods keep the large totals out of the historical February fixture.
         $wideExpenseDate = $this->browser ? '2025-01-01 00:00:00' : '2091-01-01 00:00:00';
-        for ($i = 0; $i < 1024; $i++) {
+        for ($i = 0; $i < $wideExpenses; $i++) {
             $this->expense($wideExpenseDate, 'Kapasitas', '9999999999999.99', $i % 2 === 0 ? 'tunai' : 'transfer');
         }
         $this->expense($wideExpenseDate, 'Kapasitas', '0.01', 'transfer');
         $wideSalesDate = $this->browser ? '2025-02-01 00:00:00' : '2028-01-01 00:00:00';
-        for ($i = 0; $i < 64; $i++) {
+        for ($i = 0; $i < $wideSales; $i++) {
             $date = $wideSalesDate;
             $amount = '9999999999999.99';
             $id = $this->transaction('B' . $i, $date, $amount, $amount, 'lunas', [
@@ -194,12 +194,12 @@ final class FinancialReportFixture
         return array_reverse($recent);
     }
 
-    public function prepareInventoryLoad(): void
+    public function prepareInventoryLoad(int $parts = 128): void
     {
         $originalPart = $this->part;
         $originalBatches = $this->batches;
         try {
-            for ($i = 0; $i < 128; $i++) {
+            for ($i = 0; $i < $parts; $i++) {
                 $this->part = $this->part('PERF-' . $i . '-', '70.00', 7, 1);
                 $this->batches = [
                     $this->receipt($this->part, '2026-01-02 09:00:00', 4, 0, '50.00', '0.00'),
@@ -212,6 +212,34 @@ final class FinancialReportFixture
         } finally {
             $this->part = $originalPart;
             $this->batches = $originalBatches;
+        }
+    }
+
+    public function prepareAuditLoad(int $pending, int $schedules): void
+    {
+        for ($i = 0; $i < $pending; $i++) {
+            $id = $this->transaction('PR' . $i, '2026-11-01 10:00:00', '15.05', '15.05', 'belum_bayar',
+                ['id_pelanggan' => $this->customer, 'nama_pelanggan' => 'Dummy laporan']);
+            $this->item($id, 1, '15.05', '15.05');
+        }
+        for ($i = 0; $i < $schedules; $i++) {
+            $plate = 'BM ' . (1000 + $i) . ' PF';
+            $customer = $this->insert('pelanggan', ['nama_pelanggan' => 'Dummy audit ' . $i, 'no_whatsapp' => '6281234567840']);
+            $vehicle = $this->insert('kendaraan', ['id_pelanggan' => $customer, 'no_polisi' => $plate,
+                'merek' => 'Dummy', 'model' => 'Dummy']);
+            $id = $this->transaction('RM' . $i, '2026-11-01 10:00:00', '120.25', '120.25', 'lunas', [
+                'jenis' => 'servis', 'id_pelanggan' => $customer, 'nama_pelanggan' => 'Dummy audit ' . $i,
+                'id_kendaraan' => $vehicle, 'no_polisi' => $plate, 'status_transaksi' => 'selesai',
+                'tanggal_selesai' => '2026-11-01 11:00:00',
+            ]);
+            $this->insert('transaksi_detail', ['id_transaksi' => $id, 'id_jasa' => $this->service, 'tipe' => 'jasa',
+                'nama_item' => 'Dummy jasa', 'qty' => 1, 'harga' => '120.25', 'subtotal' => '120.25']);
+            $this->payment($id, '2026-11-01 10:30:00', '120.25');
+            $this->insert('jadwal_servis', ['id_transaksi' => $id, 'interval_bulan' => 1,
+                'tanggal_servis_berikutnya' => '2026-12-01', 'status' => 'aktif']);
+        }
+        for ($i = 0; $i < $pending + 12; $i++) {
+            $this->insert('jasa', ['nama_jasa' => 'Dummy katalog audit ' . $i, 'harga' => '120.25']);
         }
     }
 

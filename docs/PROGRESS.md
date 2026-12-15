@@ -47,6 +47,14 @@
 | 12.2 — Dashboard UI & Data Visualization | Dashboard D3 Enhanced dan standar KPI global disetujui pengguna sebagai acuan Phase 12.3. |
 | 12.3 — Integrasi, audit, dan pengujian Dashboard | Definition of Done Phase 12 terpenuhi. Regresi 28/28, Chrome, audit baca-saja, checksum pengembangan dan skema lulus. Hasil siap ditinjau pengguna. |
 | 13.1 — System-wide Testing & Business Workflow Validation | Kriteria teknis selesai dan siap ditinjau. Skenario terpadu A–E, matriks black-box, navigasi Chrome, dan audit pengembangan tersedia. |
+| 13.2 — Security, Reliability & Performance Audit | Audit, benchmark, regresi terarah dan restore fixture terverifikasi. Siap ditinjau sebelum Phase 13.3. Runtime dan HTTPS produksi masih menjadi gerbang deployment. |
+
+## Phase 13.2 — Security, Reliability & Performance Audit
+
+- Dari `396d4c2`, inventaris dan regresi keamanan mencakup 81 rute internal, 137 pasangan rute/metode dan 61 metode yang memerlukan CSRF. Front controller melarang framing, menyembunyikan header versi PHP, dan membatasi referer. Audit npm melaporkan nol advisori pada paket terkunci.
+- Regresi terarah mencakup rollback, konkurensi, lock timeout, deadlock, ulang permintaan, konflik versi, snapshot baca-saja, dan rekonsiliasi. Benchmark mengukur dua volume fixture melalui jalur CLI dan HTTP serta mencatat biaya per baris Transaksi Proses dan pemrosesan kandidat pengingat.
+- Dump dummy diimpor ke skema restore khusus. Validasi migration 001–004, 16 tabel, 130 atribut, 24 FK, 24 CHECK, checksum dan rekonsiliasi lulus. Audit pengembangan mempertahankan 13 nota, 16 checksum, backup dan manifest simulasi.
+- Hasil menunggu review pengguna. Register Phase 13.2 mencatat gerbang runtime dan HTTPS produksi, keterbatasan tanda terima berbasis sesi, serta tindak lanjut performa. [Bukti dan register temuan](TESTING.md#phase-132--security-reliability--performance-audit) · [Keputusan](DECISIONS.md#phase-132--security-reliability--performance-audit)
 
 ## Phase 13.1 — System-wide Testing & Business Workflow Validation
 

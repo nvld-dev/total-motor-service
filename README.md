@@ -673,6 +673,23 @@ Jalankan `node tests/authentication.mjs --phase13-1` secara bergantian dengan ru
 
 Untuk memeriksa manifest simulasi, jalankan `tests/development-simulation-audit.php` dengan PHP 8.3 dan `APP_ENV=local`. Audit ini membaca `total_motor_service_2`, manifest, serta backup lokal dan melaporkan jumlah, relasi, perbedaan, dan checksum. [Perintah lengkap dan hasil](docs/TESTING.md#phase-131--system-wide-testing--business-workflow-validation) · [Matriks black-box](docs/TESTING-PHASE-13-1.md)
 
+## Audit dan latihan pemulihan Phase 13.2
+
+Jalankan dari root proyek di Laragon dengan MySQL lokal. Pakai PHP 8.3 dan pastikan `mysql.exe` serta `mysqldump.exe` tersedia di PATH. Atur kredensial setempat melalui `.env` sesuai konfigurasi skema uji. Selesaikan runner lain sebelum drill agar `total_motor_service_2_test` kosong.
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+node tests/authentication.mjs --phase13-2-security
+node tests/authentication.mjs --phase13-2-benchmark
+& $tmsPhp tests/phase13-2-restore.php
+```
+
+Runner restore mengisi skema uji dengan fixture dummy. Runner membuat dump snapshot privat dengan `mysqldump --single-transaction`, memeriksa akhir dump serta arahan yang dapat mengganti database, lalu menghitung SHA-256. Runner membuat nama target baru berpola `total_motor_service_2_restore_test_<suffix>` dan berhenti jika nama itu sudah ada. PDO dan klien `mysql` memverifikasi nama target secara eksplisit sebelum import. Runner mencocokkan migrasi, constraint, jumlah baris, checksum, ledger, FIFO, jadwal, histori pengingat, Dashboard dan Laporan. Dump di `storage/phase13-2-restore-*/` dan skema hasil restore disimpan untuk review. Runner membersihkan baris fixture sumber dan memeriksa checksum awal.
+
+Backup simulasi pengembangan diverifikasi melalui audit baca-saja manifest dan SHA-256. Bukti import berlaku untuk dump fixture di atas. Deployment memerlukan verifikasi versi layanan yang didukung, konfigurasi HTTPS, akun database berhak minimum, dan prosedur pemulihan pada lingkungan target. [Hasil dan register temuan](docs/TESTING.md#phase-132--security-reliability--performance-audit) · [Dokumentasi mysqldump](https://dev.mysql.com/doc/refman/8.0/en/mysqldump.html)
+
 ## Dokumen proyek
 
 - [PRD](docs/PRD.md) dan [DESIGN](docs/DESIGN.md) memuat kebutuhan, aturan bisnis, serta spesifikasi UI/UX.

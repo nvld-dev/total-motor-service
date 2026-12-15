@@ -336,6 +336,12 @@ try {
     if (process.argv.includes('--phase13-1')) {
         const { systemWorkflowTests } = await import('./system-workflow.mjs');
         await systemWorkflowTests({ base, client, login, php, root, tag, password });
+    } else if (process.argv.includes('--phase13-2-security')) {
+        const { phase13SecurityTests } = await import('./phase13-2-security.mjs');
+        await phase13SecurityTests({ base, client, login, root, server, token });
+    } else if (process.argv.includes('--phase13-2-benchmark')) {
+        const { phase13Benchmark } = await import('./phase13-2-benchmark.mjs');
+        await phase13Benchmark({ base, client, login, php, root, tag, token });
     } else if (process.argv.includes('--dashboard-actions')) {
         const { dashboardBrowserTests } = await import('./dashboard-browser.mjs');
         const agent = client(base);

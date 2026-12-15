@@ -109,6 +109,29 @@ switch ($operation) {
     case 'fail-off':
         $pdo->exec("DROP TRIGGER IF EXISTS $trigger");
         break;
+    case 'hold-account':
+        $pdo->beginTransaction();
+        try {
+            $query('SELECT id_user FROM users WHERE id_user = ? FOR UPDATE', [$user])->fetchColumn();
+            echo "READY\n";
+            fflush(STDOUT);
+            $deadline = hrtime(true) + 5_000_000_000;
+            $waiting = $pdo->prepare('SELECT 1 FROM performance_schema.data_lock_waits w
+                JOIN performance_schema.threads t ON t.THREAD_ID = w.BLOCKING_THREAD_ID
+                WHERE t.PROCESSLIST_ID = CONNECTION_ID() LIMIT 1');
+            do {
+                $waiting->execute();
+                if ($waiting->fetchColumn()) {
+                    sleep(3);
+                    echo "WAITED\n";
+                    break 2;
+                }
+                usleep(20_000);
+            } while (hrtime(true) < $deadline);
+            throw new RuntimeException('Mutasi pengeluaran tidak menunggu kunci administrator.');
+        } finally {
+            $pdo->rollBack();
+        }
     case 'cleanup':
         $pdo->beginTransaction();
         try {

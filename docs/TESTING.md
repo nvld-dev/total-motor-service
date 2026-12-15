@@ -2255,3 +2255,133 @@ if ($tmsBefore -cne $tmsAfter) { throw 'Checksum pengembangan berubah.' }
 ```
 
 Kriteria teknis Phase 13.1 tercapai. Matriks, register temuan, bukti lokal dan hasil audit tersedia untuk review pengguna sebelum Phase 13.2.
+
+## Phase 13.2 — Security, Reliability & Performance Audit
+
+Audit 15 Desember 2026 WIB dimulai dari `396d4c2`. Kriteria penerimaan mengikuti KNF-02, KNF-03, KNF-05 dan KNF-07 serta aturan finansial PRD. Lingkungan lokal memakai PHP 8.3.37, MySQL 8.0.30, Node 24.18.0, npm 12.0.2, dan Apache Laragon 2.4.54. Operasi tulis memakai fixture dummy di `total_motor_service_2_test` dan restore memakai skema baru. Bukti privat tersedia di `storage/ui-testing/phase13-2/`.
+
+### Autentikasi, otorisasi, input dan output
+
+| Pemeriksaan | Hasil dan bukti |
+|---|---|
+| Login dan penyimpanan password | Seeder mengonfirmasi hash dan `password_verify()` terhadap password dummy. Runner `auth.log` menolak password salah dan akun nonaktif. Rate limit per akun+alamat dan per alamat diuji lintas dua proses serta kembali normal setelah jendela habis. |
+| Lifecycle sesi | Mode cookie-only dan strict mode, penggantian ID cookie lama dan ID setelah login, logout, pencabutan ketika akun dinonaktifkan, idle timeout dan absolute lifetime lulus. Cookie HTTP Laragon memakai HttpOnly, SameSite=Lax dan path `/`. Sinyal HTTPS yang berasal dari server mengaktifkan Secure dalam runner. Handshake, konfigurasi TLS, HSTS dan atribut cookie pada deployment nyata masih perlu dibuktikan. |
+| Inventaris rute | `routes/web.php` mencakup Dashboard, master pelanggan/kendaraan/suku cadang/jasa, persediaan dan harga, transaksi/POS/nota/pembayaran/refund, riwayat/jadwal/pengingat, pengeluaran dan laporan. Tiga entri eksplisit adalah `/`, `/login`, dan showcase `/dev/ui` yang dibatasi ke `local`. Runner `phase13-2-security.log` mengecek 81 rute internal, 137 pasangan metode autentikasi, 61 metode nonbaca dengan CSRF, serta `405` dan `Allow` pada setiap rute internal. Tamu menerima redirect halaman dan `401` untuk permintaan JSON. |
+| Validasi dan mass assignment | JSON tidak valid dan array untuk pengeluaran ditolak `400`, field identitas yang tidak diizinkan `422`, dan ID transaksi di luar domain `422`. Uji Phase 13.1 NEG-01–16 serta runner modul membuktikan validasi kepemilikan pelanggan/kendaraan, penolakan status nonaktif, operasi terkunci, batas pembayaran/refund dan konflik versi. Review source menunjukkan beberapa parser memproyeksikan field yang dikenal dan beberapa skema menolak field tambahan secara eksplisit. |
+| Query dan escaping | Repository memakai placeholder PDO native. Kolom dan operator SQL dinamis dipilih dari konstanta atau pemetaan yang tetap. Uji pencarian modul menangani wildcard literal. Template pelanggan, kendaraan, suku cadang, jasa, transaksi, pengeluaran, hasil pencarian dan catatan direview pada jalur render. `View::e()` dipakai untuk nilai template, dan titik `innerHTML` memuat fragmen server yang dirender melalui template. Bukti escaping literal berasal dari runner Dashboard, Persediaan, Pengeluaran dan Phase 13.1. |
+| URL, akses file dan error | Redirect diarahkan ke rute internal tetap atau ID tervalidasi. URL WhatsApp dibentuk dari host `wa.me` yang tetap, nomor dinormalisasi dan teks di-URL-encode. Browser mengosongkan `opener` sebelum navigasi dan uji mengintersep navigasi. Akses path privat dicek melalui smoke Apache. Handler mencatat tipe, basename dan nomor baris. Uji kegagalan DB mengembalikan `500` generik tanpa SQLSTATE atau stack trace. |
+| Header dan cache | Login, halaman internal, respons GET/HEAD API, 401 dan error menggunakan `Cache-Control: no-store` dan `nosniff`. Front controller menambah `DENY`, `frame-ancestors 'none'` dan `no-referrer`, serta menghapus identitas PHP dari header. Apache Laragon memperlihatkan header server sendiri. |
+
+Uji input/output memakai validasi defensif, fixture dummy, pemeriksaan source dan bukti regresi. Pemindaian atau reproduksi eksploit baru, pemeriksaan TLS produksi, dan pengiriman WhatsApp nyata berada di luar bukti audit ini.
+
+### Konfigurasi dan dependensi
+
+- `tests/environment.php` lulus pada PHP 8.3.37 melalui path eksplisit. `APP_ENV` default ke `production`. `display_errors=0`, handler aplikasi menyaring pesan mentah dan `APP_ENV=production` menolak HTTP serta menghilangkan showcase. `.env`, log, dump dan manifest lokal diabaikan Git. Kedua konfigurasi DB menuju loopback dengan akun yang sama, password kosong, dan grant global. Isolasi fixture bergantung pada pemeriksaan nama skema dan guard runner. Verifikasi hak akun produksi, pengelolaan rahasia, permission file runtime dan format access log dilakukan saat target tersedia.
+- Vhost khusus menggunakan `public/`. HTTP memberi 302 untuk root, 200 untuk Login/CSS, dan 403 untuk listing `/assets/`. `.env` mendapat 403. File dan direktori dari `app`, `config`, `storage`, `database`, `docs`, `tests`, manifest simulasi dan dump drill mendapat 404 pada vhost khusus. Jalur proyek melalui HTTP `localhost` port 80 dan 443 masing-masing menolak dengan 403. Pemeriksaan menggunakan HEAD pada file dan direktori yang diketahui. Listener lokal port 443 menerima HTTP sesuai konfigurasi Laragon.
+- `npm.cmd audit --include=dev` berhasil menghubungi registry setelah akses jaringan disetujui. Registry melaporkan nol advisori untuk 70 entri dependensi yang dihitung. Composer tidak digunakan. Pemeriksaan advisory runtime terpisah menemukan MySQL 8.0 telah mencapai EOL, Apache 2.4.54 tertinggal perbaikan publisher, dan OpenSSL 1.1.1q termasuk seri yang telah berakhir dukungan publik. [npm audit](https://docs.npmjs.com/cli/commands/npm-audit/) · [MySQL 8.0](https://docs.oracle.com/cd/E17952_01/mysql-8.0-relnotes-en) · [Advisori Apache](https://httpd.apache.org/security/vulnerabilities_24) · [OpenSSL EOL](https://mirror.openssl-library.org/post/2023-09-11-eol-111/)
+
+### Reliabilitas operasi dan konsistensi pembacaan
+
+| Operasi | Bukti terarah |
+|---|---|
+| Penerimaan stok, FIFO dan retur | `inventory.log` mencakup kegagalan parsial batch, master, riwayat harga dan jurnal sebelum commit, rollback, verifikasi ID tertunda, SKU sama/berbeda, stok awal serentak, replay dan penolakan overselling. Alokasi dan retur memakai batch asal serta DECIMAL historis. |
+| Pembuatan, edit dan penyelesaian transaksi | `transactions.log` mencakup rollback header/detail, perubahan SKU kedua, stok/HPP/status, versi edit, lock timeout, deadlock InnoDB dan retry. `phase13-1.log` membuktikan skenario bisnis A–E, pemulihan checksum 16/16 dan kondisi negatif. |
+| Pembayaran, pembatalan dan refund | `payments.log` dan `cancellations.log` memeriksa double submit, replay, payload berbeda pada kunci sama, rollback ledger dan FIFO, race dua koneksi serta timeout/deadlock. `transactions.log` memverifikasi commit sebelum respons dikirim, lalu koneksi diputus, proses PHP ditutup dan hasil dapat diambil ulang dari sesi baru. Bukti Chrome Phase 12.3 dan Phase 13.1 mencakup pemulihan pada POS. |
+| Jadwal dan pengingat | `service-scheduling.log`, `phase10.log` dan `reminders.log` meliputi kegagalan INSERT/UPDATE jadwal yang me-rollback FIFO dan completion, penyelesaian bersaing dengan transfer, H-7 WIB, nonaktif/supersesi, versi konteks, rollback konfirmasi, dan tepat satu histori untuk replay kunci yang sama. Uji tidak mengirim pesan. |
+| Pengeluaran | `expenses.log` memeriksa rollback, half-up, konflik edit, replay dan dua proses dengan kunci sesi. Saat koneksi memegang lock akun, request yang sudah diotorisasi menyelesaikan commit satu kali setelah melewati idle timeout. Request berikutnya melalui sesi yang sama ditolak `401`. Pengukuran ini mencakup timeout sesi saat operasi masih berlangsung. |
+| Laporan, Dashboard dan histori | `financial-integration.log` dan `dashboard.log` mengonfirmasi transaksi baca-saja `REPEATABLE READ`, snapshot saat koneksi lain commit, batas waktu WIB, presisi DECIMAL, histori dan tujuh periode/cutoff bersama. Rekonsiliasi mencakup omzet, kas, pembayaran dan refund, piutang dan kewajiban refund, HPP, ledger, alokasi FIFO dan nilai persediaan. |
+
+Kunci transaksi dan konfirmasi pengingat menyimpan hasil di MySQL. Bukti stok manual dan pengeluaran berlaku untuk jurnal sesi yang masih tersedia. Crash persis antara commit pengeluaran dan penyimpanan tanda terima sesi tetap menjadi batas jaminan. Gangguan daya serta pemulihan setelah kegagalan infrastruktur belum diuji.
+
+### Backup dan restore terisolasi
+
+`tests/phase13-2-restore.php` memakai fixture `total_motor_service_2_test` dan memverifikasi target baru `total_motor_service_2_restore_test_ecdb0f429b7e` melalui PDO serta klien import. Dump dicek sebelum import untuk akhir berkas dan ketiadaan `USE` atau perintah perubahan skema. Berkas `storage/phase13-2-restore-ecdb0f429b7e3f62d7e34676/fixture.sql` berukuran **171.440 byte**. Dump memerlukan **359,800 ms** dan import **1.369,054 ms**, termasuk startup klien. SHA-256 `139e4c5a3e7900523163f8bfe8f7e249cb5b932330334d0f7b169b20df37d460`.
+
+Migration 001–004 terverifikasi. Target memiliki **16 tabel InnoDB, 130 atribut, 24 FK dan 24 CHECK aktif**. Jumlah dan checksum 16/16 tabel identik dengan sumber. Inventaris baris adalah `alokasi_stok` 9, `batch_stok` 4, `idempotency_keys` 1, `jadwal_servis` 1, `jasa` 1, `kendaraan` 1, `pelanggan` 1, `pembayaran` 74, `pengeluaran` 1.029, `persediaan` 11, `riwayat_harga` 4, `riwayat_pengingat` 1, `sparepart` 2, `transaksi` 73, `transaksi_detail` 74 dan `users` 1.
+
+Rekonsiliasi independen menghasilkan nol selisih pada 22 metrik dan 44 pemeriksaan integritas. Fixture memuat HPP selesai Rp163,70, refund Rp42,60, piutang Rp40,50, kewajiban refund Rp25,25, serta 6 unit stok senilai Rp131,40. Respons Laporan dan Dashboard untuk Februari 2024 dan tahun 2025, daftar pengingat dan satu histori cocok dengan hasil sumber. SHA-256 gabungan respons `0e2ee6ad2a4a70bfc8bf8ff98fea5c88803cc097864ab6b9a1d5e25d59a45d45`. Pembacaan dan pembersihan fixture sumber lulus pemeriksaan checksum. Dump fixture berhasil direstore. Backup simulasi pengembangan memiliki verifikasi checksum terhadap manifest. Pemulihan produksi belum dijalankan. [Prosedur pengulangan](../README.md#audit-dan-latihan-pemulihan-phase-132)
+
+### Benchmark performa
+
+Setiap kasus memakai dua pemanasan dan 20 sampel serial per volume. Median memakai dua sampel tengah. p95 memakai nearest rank. Waktu HTTP memakai server PHP test loopback dan mencakup autentikasi, koneksi, render fragmen atau serialisasi, hingga body diterima. Waktu service memakai koneksi PDO yang sudah siap. `Com_select` menghitung statement SELECT yang dikirim service ke koneksi tersebut. Subquery dalam satu statement ikut dihitung sebagai satu. Memori adalah kenaikan peak PHP maksimum selama sampel dalam KiB. EXPLAIN diambil di luar pengukuran. Filter pencarian dan paginasi memakai jalur normal. Kedua level fixture dibersihkan dan lolos pembandingan checksum 16 tabel.
+
+| Tabel | Ringan | Lebih besar | Tabel | Ringan | Lebih besar |
+|---|---:|---:|---|---:|---:|
+| `users` | 3 | 3 | `transaksi_detail` | 42 | 510 |
+| `pelanggan` | 20 | 408 | `pembayaran` | 38 | 474 |
+| `kendaraan` | 20 | 408 | `persediaan` | 71 | 651 |
+| `jasa` | 17 | 49 | `batch_stok` | 40 | 388 |
+| `sparepart` | 17 | 133 | `alokasi_stok` | 45 | 393 |
+| `pengeluaran` | 45 | 1.029 | `riwayat_harga` | 40 | 388 |
+| `transaksi` | 57 | 525 | `jadwal_servis` | 19 | 407 |
+| `idempotency_keys` | 0 | 0 | `riwayat_pengingat` | 0 | 0 |
+
+Durasi median/p95 dalam ms. Kolom SELECT dan memori masing-masing berisi level ringan/lebih besar.
+
+| Jalur | HTTP ringan | HTTP lebih besar | Service ringan | Service lebih besar | SELECT | Peak Δ KiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Dashboard harian | 131,814 / 155,126 | 151,586 / 184,787 | 42,519 / 50,102 | 63,511 / 66,606 | 12 / 12 | 155 / 155 |
+| Dashboard bulanan | 134,937 / 152,074 | 160,441 / 192,942 | 39,908 / 41,529 | 71,730 / 79,554 | 12 / 12 | 119 / 120 |
+| Laporan panjang | 102,221 / 118,775 | 130,958 / 247,506 | 26,537 / 28,834 | 43,075 / 46,832 | 6 / 6 | 75 / 75 |
+| Pelanggan cari | 167,286 / 226,328 | 179,333 / 206,642 | 5,361 / 6,183 | 7,675 / 8,383 | 3 / 3 | 54 / 54 |
+| Kendaraan cari | 164,730 / 192,745 | 175,217 / 201,537 | 6,183 / 6,830 | 10,406 / 12,412 | 3 / 3 | 59 / 59 |
+| Suku Cadang cari | 171,481 / 188,334 | 205,925 / 222,785 | 6,802 / 7,574 | 8,130 / 8,953 | 4 / 4 | 57 / 60 |
+| Jasa cari | 133,941 / 170,444 | 152,768 / 191,786 | 4,837 / 5,526 | 5,034 / 5,391 | 3 / 3 | 51 / 53 |
+| Transaksi Selesai | 244,043 / 275,601 | 241,314 / 285,152 | 8,426 / 9,159 | 10,198 / 10,855 | 4 / 4 | 65 / 68 |
+| Transaksi Proses | 190,564 / 205,770 | 324,198 / 352,072 | 40,870 / 42,110 | 91,265 / 93,865 | 24 / 54 | 64 / 72 |
+| Batch cari | 190,736 / 202,536 | 186,144 / 212,481 | 6,900 / 7,567 | 13,886 / 14,429 | 3 / 3 | 60 / 60 |
+| FIFO detail | 77,099 / 92,501 | 74,721 / 90,219 | 3,848 / 4,650 | 3,957 / 4,608 | 2 / 2 | 47 / 47 |
+| Riwayat Servis | 199,884 / 219,231 | 207,338 / 217,176 | 10,369 / 11,270 | 17,215 / 20,602 | 5 / 5 | 74 / 82 |
+| Pengingat Servis | 79,481 / 93,371 | 129,490 / 224,815 | 7,308 / 7,837 | 40,691 / 46,192 | 2 / 2 | 81 / 1.285 |
+| Pengeluaran | 161,774 / 189,496 | 172,460 / 199,091 | 7,524 / 8,160 | 21,985 / 27,797 | 4 / 4 | 60 / 60 |
+
+- Uji ulang Dashboard dengan **fixture dan periode yang sama** dengan Phase 12.3 mempertahankan 12 SELECT, dengan median 48,358 ms harian dan 52,913 ms bulanan pada `dashboard-baseline-match.log`. Putaran awal lokal juga mencatat 34,374 dan 39,387 ms. Angka Phase 12.3 adalah 36,128 dan 40,205 ms. Perbedaan antarputaran menunjukkan variabilitas lingkungan. Dua level pada tabel berbeda volume dari baseline, termasuk 19/407 jadwal dibanding 7 dan 57/525 nota dibanding 89.
+- `EXPLAIN` volume besar menggunakan `ix_transaksi_tanggal`, `ix_transaksi_status_selesai`, `ix_pembayaran_tanggal` dan `ix_batch_urutan_fifo` pada jalur yang relevan. Agregat Laporan panjang memindai pengeluaran, pembayaran dan alokasi tertentu. Pencarian nama pelanggan berbasis substring memindai tabel pelanggan. Rencana batch pencarian mencakup scan SKU dan tabel batch serta lookup mutasi melalui primary key. Riwayat Servis membatasi 10 baris, lalu mengambil preview dan ledger halaman secara batch. N+1 tampak pada Transaksi Proses dengan 24 dan 54 SELECT, sesuai 4 SELECT dasar dan 5 SELECT lanjutan untuk setiap 4 dan 10 baris yang diperiksa untuk aksi batal.
+- Pengingat memproses 15 dan 403 kandidat eligible untuk menghasilkan halaman berisi paling banyak 10 baris. Pada volume lebih besar, plan menggabungkan kendaraan, transaksi melalui `ix_transaksi_riwayat_kendaraan`, jadwal melalui `uq_jadwal_transaksi`, dan subquery histori transaksi yang berkorelasi. Versi Dashboard memakai proyeksi ringkas. `phase13-2-benchmark.log` memuat volume, durasi dan plan. Hasil lokal ini masih perlu dilengkapi pengukuran target produksi.
+
+### Register temuan Phase 13.2
+
+| ID dan severity | Lokasi dan verifikasi | Dampak | Tindakan dan status |
+|---|---|---|---|
+| SEC-13.2-01 · High | Runtime MySQL 8.0.30, Apache 2.4.54 dan OpenSSL 1.1.1q teridentifikasi melalui `SELECT VERSION()`, header HTTP dan dokumen vendor. | Versi Laragon mencakup komponen yang sudah melewati dukungan publik atau tertinggal perbaikan keamanan. Status patch target belum tersedia. | **Blocker produksi**. Tetapkan dan verifikasi stack yang didukung beserta patch keamanan pada target. [MySQL Release Notes](https://docs.oracle.com/cd/E17952_01/mysql-8.0-relnotes-en) · [Apache Security](https://httpd.apache.org/security/vulnerabilities_24) · [OpenSSL 1.1.1 EOL](https://mirror.openssl-library.org/post/2023-09-11-eol-111/) |
+| SEC-13.2-02 · High | `public/index.php`, `WebRouter`, listener Laragon, dan `auth.log`. PHP menerima sinyal HTTPS simulasi. Pengujian Laragon memakai HTTP. Konfigurasi DB lokal dan uji memakai akun yang sama dengan password kosong dan hak global pada loopback. | Kerahasiaan data, transport sesi dan pembatasan hak akun DB target belum terverifikasi. | **Blocker deployment**. Verifikasi TLS dan Secure pada target, konfigurasi proxy bila dipakai, mode produksi, kebijakan cookie, serta kredensial dan hak akun DB khusus. |
+| SEC-13.2-03 · Medium | Front controller sebelum perubahan dan respons HEAD setelah perubahan. | Halaman internal dapat dirender dalam frame jika hosting juga tidak membatasi framing. Navigasi meninggalkan referrer sesuai default browser. | **Diperbaiki**. `DENY`, `frame-ancestors 'none'`, dan `no-referrer` terverifikasi pada PHP test dan Apache Laragon. |
+| SEC-13.2-04 · Low | Header `X-Powered-By` terlihat pada respons login Apache sebelum perubahan. `Server` berasal dari lapisan web server. | Fingerprint versi layanan tersedia di header. | **Diperbaiki untuk PHP**. Evaluasi banner `Server` pada target deployment. |
+| SEC-13.2-05 · Low | Konfigurasi access log Apache memakai `%r`. `ServiceHistoryController` menerima filter GET, sementara pencarian UI menggunakan POST. | Parameter pribadi yang dikirim lewat URL dapat disalin ke access log. | **Terbuka untuk deployment**. Evaluasi pencatatan path tanpa query dan kontrol akses/retensi log pada target. Audit ini memeriksa format, tanpa memasukkan data pribadi ke log. |
+| REL-13.2-01 · Medium | `ExpenseController::save()` dan `ExpenseService::save()`. Review urutan commit kemudian penyimpanan file sesi. Runner pengeluaran membuktikan replay saat jurnal sesi tersedia. | Kerusakan sesi/proses pada interval tersebut dapat membuat hasil simpan tidak diketahui. Percobaan pembuatan ulang dapat menggandakan pengeluaran. | **Technical debt terbuka**. Nilai penyimpanan tanda terima yang atomik melalui keputusan tersendiri. Uji crash pada interval spesifik tersebut belum dijalankan. |
+| PERF-13.2-01 · Medium | `TransactionService::page()` memanggil `state()` dan evaluasi pembatalan untuk setiap nota Proses dengan item. Bandingkan hasil benchmark `transaksi_proses` dan `transaksi_selesai`. | Lima SELECT tambahan per nota yang memerlukan evaluasi aksi batal menghasilkan pola N+1. | **Terbuka**. Evaluasi pemuatan state secara batch dan verifikasi ulang aturan aksi batal jika diprioritaskan. |
+| PERF-13.2-02 · Medium | `ServiceScheduleRepository::reminderCandidates()` dan `ReminderService::listing()`. Ukur dua volume kandidat dan cek `EXPLAIN`. | Subquery tanggal servis terakhir berkorelasi per kandidat. Normalisasi nomor, pemfilteran dan pengurutan daftar dikerjakan sebelum mengambil halaman. Jumlah query tetap kecil sementara biaya baca meningkat dengan jumlah kandidat. | **Terbuka**. Evaluasi strategi pemilihan kandidat dan agregasi tanggal dengan menjaga aturan eligibility. |
+| TD-12.3 · Technical debt dan keterbatasan | Register 12.3 dan 13.1, perangkat fisik, aksesibilitas, printer, scanner, WhatsApp nyata, presisi historis dan koreksi khusus, serta volume produksi. | Bukti runner lokal hanya mencakup lingkungan dan data yang diuji. | **Tetap terbuka**. Bagian restore fixture lokal lulus. Pemulihan produksi masih menunggu target. [Register sebelumnya](#register-temuan-phase-131) |
+
+Audit tidak mengonfirmasi temuan Critical aplikasi. Temuan High merupakan gerbang sebelum deployment produksi.
+
+### Perlindungan database pengembangan dan regresi
+
+`development-before.json`, `development-after.json` dan `development-comparison.log` mengonfirmasi semua **16 checksum pengembangan** sama sebelum dan setelah rangkaian audit, serta sama dengan Phase 13.1. Ada **13 nota** dengan 9 Servis, 4 Retail, 13 detail, 12 baris ledger, satu jadwal dan satu riwayat pengingat. Seluruh snapshot awal dan 12 nota simulasi cocok dengan manifest. SHA-256 manifest stabil pada pemeriksaan silang dan SHA-256 backup sesuai manifest. Migrasi, audit transaksi, persediaan dan Dashboard lulus secara baca-saja. Omzet Rp5.800.000, HPP Rp390.000, kas masuk Rp5.750.000, piutang Rp200.000, kewajiban refund Rp0 dan nilai 8 unit stok Rp780.000 sesuai sumber.
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+$env:APP_ENV = 'local'
+& $tmsPhp tests/environment.php
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp tests/development-simulation-audit.php
+& $tmsPhp database/audit-inventory.php
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp tests/dashboard-audit.php
+$env:APP_ENV = 'test'
+& $tmsPhp database/migrate.php --verify
+node tests/authentication.mjs
+foreach ($tmsSuite in @('phase13-2-security', 'phase13-1', 'inventory', 'transactions', 'payments', 'cancellations',
+    'expenses', 'service-scheduling', 'phase10', 'reminders', 'financial-integration', 'phase13-2-benchmark')) {
+    node tests/authentication.mjs "--$tmsSuite"
+    if ($LASTEXITCODE -ne 0) { throw "Runner $tmsSuite gagal." }
+}
+node tests/authentication.mjs --dashboard --browser
+& $tmsPhp tests/phase13-2-restore.php
+& $tmsPhp -l public/index.php
+npm.cmd run check:js
+npm.cmd audit --include=dev
+git diff --check
+```
+
+Lint PHP 8.3 pada seluruh file PHP yang diubah, `node --check` untuk runner JS, lint aset existing dan smoke Laragon lulus. Aset dan pipeline build memakai keluaran baseline. Regresi terarah mencakup Dashboard D3 Enhanced di Chrome 158 pada tujuh viewport, kedua tema dan kedua posisi sidebar desktop. Checksum fixture tetap sama selama pengujian browser. Regresi akhir 28 suite dan UAT berada pada Phase 13.3 setelah review pengguna. Audit, pengukuran performa, restore terisolasi, rekonsiliasi dan perlindungan data memenuhi kriteria teknis Phase 13.2. Kesiapan produksi menunggu gerbang di register temuan.
