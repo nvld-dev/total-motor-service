@@ -339,7 +339,9 @@ final class ReportProbe extends PDOStatement
 
     public function execute(?array $params = null): bool
     {
+        $start = hrtime(true);
         $result = parent::execute($params);
+        $elapsed = (hrtime(true) - $start) / 1e6;
         $bindings = $this->bindings;
         if ($params !== null) {
             $bindings = [];
@@ -347,7 +349,7 @@ final class ReportProbe extends PDOStatement
                 $bindings[$index + 1] = [$value, PDO::PARAM_STR];
             }
         }
-        ($this->afterRead)($this->queryString, $bindings);
+        ($this->afterRead)($this->queryString, $bindings, $elapsed);
         return $result;
     }
 }

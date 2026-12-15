@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const screenshots = new URL('../storage/ui-testing/phase12-2/d3-enhanced/', import.meta.url);
+const screenshots = new URL('../storage/ui-testing/phase12-3/dashboard/', import.meta.url);
 const dimensions = [[1280, 800], [1242, 800], [1920, 1080], [1440, 1024], [1366, 768], [768, 1024], [390, 844]];
 const api = '**/api/dashboard?*';
 const month = ['2024-02-01', '2024-02-29'];
@@ -21,7 +21,7 @@ const operationKeys = ['servis_proses', 'stok_perlu_restok', 'pengingat_servis']
 
 async function waitPeriod(page, [first, last]) {
     await page.waitForFunction(([selector, expected]) =>
-        document.querySelector(selector)?.textContent === expected && Object.keys(globalThis.Chart.instances).length >= 2,
+        document.querySelector(selector)?.textContent === expected && Object.keys(globalThis.Chart.instances).length === 3,
     [scope, rangeText([first, last])]);
 }
 
@@ -52,11 +52,13 @@ async function composition(page, [servis, retail]) {
         const radius = Math.min(width, height) * 0.425;
         const samples = [[x - radius, y], [x + radius, y], [x, y - radius], [x, y + radius]];
         return {
-            values: data.datasets[0].data, tooltip: options.plugins.tooltip.enabled,
+            values: data.datasets[0].data, colors: data.datasets[0].backgroundColor, tooltip: options.plugins.tooltip.enabled,
             pixels: samples.map(([px, py]) => [...ctx.getImageData(Math.round(px * ratio), Math.round(py * ratio), 1, 1).data]),
         };
     });
     assert.deepEqual(chart.values, [servis, retail]);
+    assert.deepEqual(chart.colors, await page.evaluate(() => ['--brand', '--info']
+        .map((token) => getComputedStyle(document.documentElement).getPropertyValue(token).trim())));
     assert.equal(chart.tooltip, servis + retail > 0);
     if (servis + retail === 0) {
         assert.equal(chart.pixels[0][3], 255);
@@ -192,6 +194,28 @@ async function recentPresentation(page, desktop) {
     if (scroll.required) assert.ok(scroll.moved);
 }
 
+async function chartDetailsLayout(page, desktop, screenshotName) {
+    const details = page.locator('[data-dashboard-financial] details');
+    const summaries = details.locator('summary');
+    for (const summary of await summaries.all()) await summary.click();
+    assert.equal(await page.locator('[data-dashboard-financial] details[open]').count(), 2);
+    await layout(page, desktop);
+    const fits = await details.evaluateAll((panels) => panels.every((panel) => {
+        const box = (selector) => panel.parentElement.querySelector(selector).getBoundingClientRect();
+        const card = panel.parentElement.getBoundingClientRect();
+        return box('canvas').bottom <= box('summary').top && box('summary').bottom <= box('select').top
+            && box('select').bottom <= box('dl').top && box('dl').bottom <= card.bottom;
+    }));
+    assert.ok(fits, 'Kanvas, kontrol rincian, dan nilai bucket tampil tanpa tumpang tindih');
+    if (screenshotName) {
+        await page.screenshot({ path: fileURLToPath(new URL(screenshotName, screenshots)), fullPage: true });
+    }
+    for (const summary of await summaries.all()) await summary.click();
+    assert.equal(await page.locator('[data-dashboard-financial] details[open]').count(), 0);
+    await layout(page, desktop);
+    await page.evaluate(() => window.scrollTo(0, 0));
+}
+
 async function operationsPresentation(page, sizes, totals) {
     for (const [index, key] of operationKeys.entries()) {
         const panel = operation(page, key);
@@ -304,6 +328,15 @@ async function quickActions(context, base, pointer = false) {
                 else await close.press('Space');
                 await page.locator(target).waitFor({ state: 'detached', timeout: 5_000 });
                 const dialog = target.slice(1, target.indexOf('['));
+                await page.locator(`[data-open-dialog="${dialog}"]:focus`).waitFor();
+                await page.goto(base + '/dashboard');
+                const directForm = page.waitForResponse((response) => response.url() === base + endpoint
+                    && response.request().method() === 'POST');
+                await page.goto(base + path);
+                assert.equal((await directForm).status(), 200);
+                await page.locator(target).waitFor();
+                await page.locator(target).getByRole('button', { name: 'Batal', exact: true }).click();
+                await page.locator(target).waitFor({ state: 'detached' });
                 await page.locator(`[data-open-dialog="${dialog}"]:focus`).waitFor();
             }
             if (pointer) console.log(`[PASS] Akses Cepat ${label}`);
@@ -492,6 +525,23 @@ async function requestsAndRetry(page, today, context, base) {
     await retry;
     await waitPeriod(page, month);
     assert.deepEqual(await metrics(page).allTextContents(), expectedKpi);
+    const markup = '<b data-audit-markup>Dummy &amp; Snapshot</b>';
+    await page.route(api, async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        data.transaksi_terbaru[0].nama_pelanggan = markup;
+        data.rincian_operasional.servis_proses.baris[0].nama_pelanggan = markup;
+        data.rincian_operasional.stok_perlu_restok.baris[0].nama_sparepart = markup;
+        data.rincian_operasional.pengingat_servis.baris[0].nama_pemilik_sekarang = markup;
+        await route.fulfill({ response, json: data });
+    }, { times: 1 });
+    await page.locator('[data-dashboard-refresh]').click();
+    await waitPeriod(page, month);
+    assert.equal(await page.locator('[data-audit-markup]').count(), 0);
+    assert.equal(await page.locator('[data-field="customer"]:visible').first().textContent(), markup);
+    for (const key of operationKeys) {
+        assert.equal(await operation(page, key).locator('.dashboard-operation-name').first().textContent(), markup);
+    }
     await page.route(api, async (route) => {
         const response = await route.fetch();
         const data = await response.json();
@@ -640,6 +690,7 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                     }
                     await recentPresentation(page, desktop);
                     await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}-expanded.png`, screenshots)), fullPage: true });
+                    await chartDetailsLayout(page, desktop, [1242, 390].includes(width) ? `${width}-${theme}-rincian.png` : undefined);
                     const expandedChecks = await operationStates(page, { desktop, width, theme, sidebar: desktop ? 'expanded' : 'mobile' });
                     alignment.push(...expandedChecks.map((check) => ({ sidebar: 'expanded', ...check })));
                     if (desktop) {
@@ -651,6 +702,7 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                             financialHeightDelta: collapsed.financialHeightDelta, operationalHeightDelta: collapsed.operationalHeightDelta });
                         await recentPresentation(page, true);
                         await page.screenshot({ path: fileURLToPath(new URL(`${width}-${theme}-collapsed.png`, screenshots)), fullPage: true });
+                        await chartDetailsLayout(page, true);
                         const collapsedChecks = await operationStates(page, { desktop, width, theme, sidebar: 'collapsed' });
                         alignment.push(...collapsedChecks.map((check) => ({ sidebar: 'collapsed', ...check })));
                         await page.locator('#sidebar-toggle').click();
@@ -710,16 +762,22 @@ export async function dashboardBrowserTests({ base, cookie, php, root, tag, acti
                         await quickActions(context, base);
                         await detailLinks(context, base);
                         await testPeriods(page, base, today);
-                        const previous = await page.evaluate(() => Object.keys(Chart.instances));
-                        await page.locator('#theme-toggle').click();
+                        for (const trigger of ['#theme-toggle', '[data-dashboard-refresh]']) {
+                            await page.evaluate(() => { window.chartsBeforeUpdate = Object.values(Chart.instances); });
+                            await page.locator(trigger).click();
+                            await waitPeriod(page, month);
+                            await page.waitForFunction(() => window.chartsBeforeUpdate.every((chart) => chart.canvas === null && chart.ctx === null));
+                            await page.evaluate(() => { delete window.chartsBeforeUpdate; });
+                            await composition(page, [1, 3]);
+                        }
                         assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
-                        await page.waitForFunction((ids) => Object.keys(Chart.instances).every((id) => !ids.includes(id)), previous);
-                        await composition(page, [1, 3]);
+                        const beforeResize = await page.evaluate(() => Object.keys(Chart.instances));
                         await page.setViewportSize({ width: 1130, height: 900 });
                         await page.waitForFunction(() => {
                             const canvas = document.querySelector('[data-dashboard-financial] canvas');
                             return Math.abs(Chart.getChart(canvas).width - canvas.parentElement.clientWidth) < 2;
                         });
+                        assert.deepEqual(await page.evaluate(() => Object.keys(Chart.instances)), beforeResize);
                         await composition(page, [1, 3]);
                         const detail = await page.request.get(base + await recent.first().getAttribute('href'));
                         assert.equal(detail.status(), 200);

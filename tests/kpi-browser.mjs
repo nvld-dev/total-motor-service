@@ -18,7 +18,7 @@ const routes = [
     ['/laporan', 3, 3, 1],
     ['/dev/ui', 3, 3, 1],
 ];
-const screenshots = new URL('../storage/ui-testing/kpi-bottom-alignment/', import.meta.url);
+const screenshots = new URL('../storage/ui-testing/phase12-3/kpi/', import.meta.url);
 
 export async function kpiBrowserTests({ base, client, login, server, php, root, tag, username, password }) {
     const agent = client(base);
@@ -133,6 +133,15 @@ async function inspect(page, { route, columns, theme, width, count, sidebar }) {
             range.selectNodeContents(element);
             return range.getBoundingClientRect().toJSON();
         };
+        const wordsFit = (label) => {
+            const node = label.firstChild;
+            return [...node.textContent.matchAll(/\S+/g)].every((word) => {
+                const range = document.createRange();
+                range.setStart(node, word.index);
+                range.setEnd(node, word.index + word[0].length);
+                return range.getClientRects().length === 1;
+            });
+        };
         const root = document.documentElement;
         const cards = [...grid.querySelectorAll('.kpi')].map((card) => {
             const label = card.querySelector('h3 span:last-child');
@@ -149,7 +158,7 @@ async function inspect(page, { route, columns, theme, width, count, sidebar }) {
                 iconFill: getComputedStyle(icon).backgroundColor, dot: rect(indicator),
                 font: getComputedStyle(value).fontFamily, size: getComputedStyle(value).fontSize,
                 marginLeft: getComputedStyle(value).marginLeft,
-                numbers: getComputedStyle(value).fontVariantNumeric, uppercase: getComputedStyle(label).textTransform,
+                numbers: getComputedStyle(value).fontVariantNumeric, uppercase: getComputedStyle(label).textTransform, wordsFit: wordsFit(label),
                 background: getComputedStyle(card).backgroundColor, border: getComputedStyle(card).borderColor,
                 text: getComputedStyle(value).color, tone: indicator.dataset.tone,
                 indicator: getComputedStyle(indicator).backgroundColor,
@@ -189,6 +198,7 @@ async function inspect(page, { route, columns, theme, width, count, sidebar }) {
         assert.equal(card.indicator, colors[card.tone] ?? (theme === 'dark' ? 'rgb(182, 182, 191)' : 'rgb(82, 82, 91)'));
         assert.match(card.font, /^Poppins/);
         assert.equal(card.uppercase, 'uppercase');
+        assert.ok(card.wordsFit, route + ' kata pada judul KPI tetap utuh');
         assert.equal(card.numbers, 'tabular-nums');
         assert.ok(parseFloat(card.size) >= 16 && parseFloat(card.size) <= 28);
         if (card.amount.length <= 4 && (route !== '/dashboard' || index >= 4)) assert.equal(card.size, '28px');

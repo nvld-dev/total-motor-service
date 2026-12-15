@@ -6,29 +6,14 @@ use App\Helpers\Rupiah;
 use App\Services\DashboardService;
 use App\Services\FinancialReportService;
 use App\Services\ReminderService;
+use function App\Tests\dashboardAmounts;
 
 require __DIR__ . '/financial-reports.php';
+require __DIR__ . '/dashboard-audit.php';
 $config = require dirname(__DIR__) . '/app/bootstrap.php';
 $tag = $argv[1] ?? '';
 if ($config['environment'] !== 'test' || !preg_match('/\A[a-f0-9]{24}\z/', $tag)) {
     throw new RuntimeException('Dashboard memerlukan APP_ENV=test dan tag fixture acak.');
-}
-
-function dashboardAmounts(array $report): array
-{
-    return [
-        'pendapatan' => $report['pendapatan']['total'],
-        'hpp_selesai' => $report['laba_rugi']['hpp_selesai'],
-        'laba_kotor' => $report['laba_rugi']['laba_kotor'],
-        'laba_bersih' => $report['laba_rugi']['laba_bersih'],
-        'pengeluaran_operasional' => $report['pengeluaran']['nominal'],
-        'kas_masuk' => $report['arus_kas']['kas_masuk'],
-        'kas_keluar' => $report['arus_kas']['kas_keluar'],
-        'arus_kas_bersih' => $report['arus_kas']['arus_kas_bersih'],
-        'piutang' => $report['piutang']['piutang'],
-        'kewajiban_refund' => $report['piutang']['refund']['kewajiban'],
-        'persediaan' => $report['persediaan']['stok'],
-    ];
 }
 
 $settings = Database::settings('test');
@@ -49,6 +34,17 @@ try {
     $empty = $dashboard->read([], $now)['rincian_operasional'];
     equalReport(array_column($empty, 'jumlah'), [0, 0, 0], 'Skema uji tidak memiliki rincian operasional');
     equalReport(array_column($empty, 'baris'), [[], [], []], 'List kosong asli dari database');
+    if (!$browser) {
+        $pdo->beginTransaction();
+        $fixture->addDashboardOperation(0, $now->setTimezone(new DateTimeZone('Asia/Jakarta')));
+        $pdo->commit();
+        $single = $dashboard->read([], $now)['rincian_operasional'];
+        equalReport(array_column($single, 'jumlah'), [1, 1, 1], 'Satu record eligible di setiap panel');
+        equalReport(array_map('count', array_column($single, 'baris')), [1, 1, 1], 'Satu rincian asli di setiap panel');
+        $pdo->beginTransaction();
+        $fixture->cleanup();
+        $pdo->commit();
+    }
     $pdo->beginTransaction();
     $ids = $fixture->prepare();
     $recentIds = $fixture->prepareDashboardOperations($browser
@@ -169,16 +165,44 @@ try {
         (SELECT COUNT(*) FROM batch_stok) AS batch, (SELECT COUNT(*) FROM alokasi_stok) AS alokasi,
         (SELECT COUNT(*) FROM sparepart) AS sku, (SELECT COUNT(*) FROM jadwal_servis) AS jadwal')->fetch();
     $captured = [];
-    $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ReportProbe::class, [static function (string $sql, array $bindings) use (&$captured): void {
-        $captured[] = [$sql, $bindings];
+    $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ReportProbe::class, [static function (string $sql, array $bindings, float $ms) use (&$captured): void {
+        $captured[] = [$sql, $bindings, $ms];
     }]]);
     $performance = [];
+    $stats = static function (array $samples): array {
+        sort($samples);
+        $middle = intdiv(count($samples), 2);
+        return ['min_ms' => round($samples[0], 3),
+            'median_ms' => round(($samples[$middle - 1] + $samples[$middle]) / 2, 3), 'max_ms' => round(end($samples), 3)];
+    };
+    $operationalQueries = [
+        'servis_proses_hitung' => "SELECT COUNT(*) FROM transaksi WHERE jenis = 'servis'",
+        'servis_proses_rincian' => 'SELECT id_transaksi, nama_pelanggan, no_polisi, total, status_transaksi',
+        'restok_hitung' => 'AS menipis',
+        'restok_rincian' => 'SELECT id_sparepart, nama_sparepart, stok, satuan',
+        'pengingat_hitung_dan_rincian' => 'FROM jadwal_servis',
+    ];
     foreach (['harian' => ['2024-02-01', '2024-02-29'], 'bulanan' => ['2025-01-01', '2026-01-01']] as $label => $period) {
-        $captured = [];
-        $start = hrtime(true);
-        $result = $read(...$period);
-        $elapsed = round((hrtime(true) - $start) / 1e6, 1);
-        equalReport(count($captured), 12, 'Jumlah query tetap pada kedua granularitas');
+        $read(...$period);
+        $read(...$period);
+        $elapsed = $queryTimes = [];
+        for ($sample = 0; $sample < 12; $sample++) {
+            $captured = [];
+            $start = hrtime(true);
+            $result = $read(...$period);
+            $elapsed[] = (hrtime(true) - $start) / 1e6;
+            equalReport(count($captured), 12, 'Jumlah query tetap pada kedua granularitas');
+            foreach ($captured as [$sql, , $ms]) {
+                foreach ($operationalQueries as $name => $pattern) {
+                    if (str_contains($sql, $pattern)) {
+                        $queryTimes[$name][] = $ms;
+                    }
+                }
+            }
+        }
+        foreach ($operationalQueries as $name => $_) {
+            equalReport(count($queryTimes[$name] ?? []), 12, "Kueri $name dijalankan sekali per snapshot");
+        }
         $plans = [];
         foreach ($captured as [$sql, $bindings]) {
             $explain = $writer->prepare('EXPLAIN ' . $sql);
@@ -188,11 +212,12 @@ try {
             $explain->execute();
             foreach ($explain->fetchAll() as $row) {
                 if ($row['table'] !== null) {
-                    $plans[] = [$row['table'], $row['type'], $row['key']];
+                    $plans[] = [$row['table'], $row['type'], $row['key'], $row['rows']];
                 }
             }
         }
-        $performance[$label] = ['ms' => $elapsed, 'select' => count($captured), 'bucket' => count($result['grafik']['keuangan']['bucket']), 'plan' => $plans];
+        $performance[$label] = ['samples' => count($elapsed), 'duration' => $stats($elapsed), 'select' => count($captured),
+            'bucket' => count($result['grafik']['keuangan']['bucket']), 'operational_execute' => array_map($stats, $queryTimes), 'plan' => $plans];
     }
     echo '[PERF] ' . json_encode(['volume' => $volume, 'measurements' => $performance], JSON_THROW_ON_ERROR) . PHP_EOL;
 
@@ -241,6 +266,11 @@ try {
     equalReport(array_column($current['pengingat_servis']['baris'], 'id_jadwal'),
         array_slice(array_column($listing['rows'], 'id_jadwal'), 0, 3), 'Kelayakan dan urutan sama dengan modul Pengingat Servis');
     equalReport($current['pengingat_servis']['jumlah'], $listing['count'], 'Hitungan sama dengan modul Pengingat Servis');
+    $count = 0;
+    $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ReportProbe::class, [static function () use (&$count): void { $count++; }]]);
+    $read('2024-02-01', '2024-02-29');
+    equalReport($count, 12, 'Hitungan SELECT tetap saat semua panel melebihi limit');
+    $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]);
     echo "[PASS] Rincian operasional kosong, di bawah/tepat/di atas batas, urutan deterministik, presisi dan eligibility\n";
 } catch (PDOException $error) {
     fwrite(STDERR, $error->getMessage() . PHP_EOL);

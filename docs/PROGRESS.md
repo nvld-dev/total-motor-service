@@ -43,8 +43,16 @@
 | 11.2 — Financial Reporting Engine | Selesai secara teknis. Kontrak baca enam laporan, detail nota, uji cutoff, presisi dan rekonsiliasi tersedia untuk ditinjau sebelum Phase 11.3. |
 | 11.3 — Financial Reports UI | Selesai secara teknis. Delapan tab, browser, regresi terarah, skema dan audit baca-saja lulus. Siap ditinjau pengguna sebelum Phase 11.4. |
 | 11.4 — Integrasi, audit finansial, dan pengujian | Phase 11 selesai secara teknis dan siap ditinjau. Integrasi, audit finansial, Chrome, regresi penuh serta checksum pengembangan lulus. |
-| 12.1 — Dashboard Engine & Data Integration | Kriteria teknis backend terpenuhi dan siap ditinjau. Kontrak API, rekonsiliasi, agregasi grafik, keamanan, regresi terarah, audit pengembangan, dan verifikasi skema lulus. |
-| 12.2 — Dashboard UI & Data Visualization | Dashboard D3 Enhanced siap ditinjau. Persetujuan visual pengguna menjadi gerbang Phase 12.3. |
+| 12.1 — Dashboard Engine & Data Integration | Selesai secara teknis. Kontrak API, rekonsiliasi, agregasi grafik, keamanan, regresi terarah, audit pengembangan, dan verifikasi skema lulus. |
+| 12.2 — Dashboard UI & Data Visualization | Dashboard D3 Enhanced dan standar KPI global disetujui pengguna sebagai acuan Phase 12.3. |
+| 12.3 — Integrasi, audit, dan pengujian Dashboard | Definition of Done Phase 12 terpenuhi. Regresi 28/28, Chrome, audit baca-saja, checksum pengembangan dan skema lulus. Hasil siap ditinjau pengguna. |
+
+## Phase 12.3 — Integrasi, audit, dan pengujian Dashboard
+
+- Dari `432b18b`, Dashboard dan Laporan cocok pada tujuh periode fixture integrasi Phase 11 dan tiga rentang audit pengembangan. Enam Akses Cepat, panel operasional 3/5/3, lima nota terbaru, enam seri grafik dan komposisi lulus verifikasi.
+- Chrome memverifikasi tujuh viewport, kedua tema, dan kedua posisi sidebar desktop. Seratus sampel alignment desktop menghasilkan selisih maksimum 0 CSS px. Regresi KPI global memeriksa computed style, posisi nilai, pembungkusan judul, dan nominal presisi.
+- Sebanyak 28 suite aplikasi, environment, skema, migrasi, lint, build, dan smoke Laragon lulus. Dashboard Engine memakai 12 SELECT dengan median lokal 36,128 ms untuk bucket harian dan 40,205 ms untuk bucket bulanan. Audit pengembangan menemukan 13 nota dan nol selisih pada pemeriksaan transaksi, persediaan, keuangan, serta pengingat. Checksum 16 tabel identik.
+- Perubahan mencakup audit baca-saja, pengujian, dan dokumentasi. Review pengguna menjadi gerbang Phase 13. Data simulasi harus dipisahkan sebelum deployment produksi. [Bukti pengujian](TESTING.md#phase-123--integrasi-audit-dan-pengujian-dashboard) · [Keputusan dan batas teknis](DECISIONS.md#phase-123--integrasi-audit-dan-pengujian-dashboard)
 
 ## Phase 12.2 — Dashboard UI & Data Visualization
 

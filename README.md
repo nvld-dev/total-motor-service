@@ -661,6 +661,12 @@ Buka `/dashboard` setelah masuk. Enam kartu KPI mengikuti definisi Dashboard Eng
 
 `npm run build` menyiapkan Chart.js 4.5.1 dari npm beserta lisensi lokal. Nominal KPI, tabel, rincian, dan tooltip diformat dari string desimal melalui formatter Rupiah berbasis BigInt. Grafik memakai `Number` untuk koordinat dan label sumbu ringkas, sehingga selisih kecil pada nominal yang sangat besar dapat jatuh pada koordinat yang sama. [Implementasi dan batas presisi](docs/DECISIONS.md#phase-122--dashboard-ui--data-visualization) · [Reproduksi uji dan panduan review](docs/TESTING.md#phase-122--dashboard-ui--data-visualization)
 
+## Verifikasi integrasi Dashboard Phase 12.3
+
+Jalankan `node tests/authentication.mjs --dashboard --browser` untuk Engine dan matriks Chrome, `node tests/authentication.mjs --dashboard-actions` untuk navigasi klik keenam Akses Cepat, `node tests/authentication.mjs --kpi` untuk komponen KPI bersama, serta `node tests/authentication.mjs --financial-integration --browser` untuk pembandingan Dashboard dan Laporan pada fixture Phase 11. Jalankan runner secara bergantian pada `total_motor_service_2_test` agar baseline checksum setiap fixture dapat diperiksa. [Regresi dan bukti Phase 12.3](docs/TESTING.md#phase-123--integrasi-audit-dan-pengujian-dashboard)
+
+Pada profil `APP_ENV=local`, jalankan `php tests/dashboard-audit.php` dengan PHP 8.3 untuk audit baca-saja `total_motor_service_2`. Runner melaporkan agregat rekonsiliasi, kesetaraan Dashboard dan Laporan, eligibility pengingat, serta status checksum 16 tabel. Data simulasi pengembangan harus dipisahkan dari data operasional sebelum deployment produksi. [Keputusan Phase 12.3](docs/DECISIONS.md#phase-123--integrasi-audit-dan-pengujian-dashboard)
+
 ## Dokumen proyek
 
 - [PRD](docs/PRD.md) dan [DESIGN](docs/DESIGN.md) memuat kebutuhan, aturan bisnis, serta spesifikasi UI/UX.

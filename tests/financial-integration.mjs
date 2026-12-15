@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 
-const routes = { sale: '/api/transaksi', inventory: '/persediaan', expense: '/pengeluaran', report: '/api/laporan' };
+const routes = { sale: '/api/transaksi', inventory: '/persediaan', expense: '/pengeluaran', report: '/api/laporan', dashboard: '/api/dashboard' };
 const primaryPeriod = ['2022-01-01', '2022-01-31'];
 const date = (day, hour = '10:00:00') => `${day} ${hour}`;
 
@@ -56,6 +56,24 @@ export async function financialIntegrationTests({ base, client, login, php, root
     const editor = await open({ username: `auth-${tag}-revoke`, password });
     const request = admin.request;
     const report = ([awal, akhir], options = {}) => request(routes.report + '?' + new URLSearchParams({ awal, akhir, ...options }), 200);
+    async function compareDashboard([awal, akhir], { pendapatan, laba_rugi, arus_kas, pengeluaran, piutang, persediaan }) {
+        const { periode, ringkasan_keuangan: finance, kpi, grafik } = await request(
+            routes.dashboard + '?' + new URLSearchParams({ periode: 'kustom', awal, akhir }), 200);
+        assert.deepEqual([periode.awal, periode.akhir, periode.cutoff], [awal, akhir, akhir]);
+        assert.deepEqual({ ...finance, kewajiban_refund: finance.kewajiban_refund.saldo }, {
+            pendapatan: pendapatan.total, hpp_selesai: laba_rugi.hpp_selesai,
+            laba_kotor: laba_rugi.laba_kotor, laba_bersih: laba_rugi.laba_bersih,
+            kas_masuk: arus_kas.kas_masuk, pengeluaran_operasional: pengeluaran.nominal,
+            kas_keluar: arus_kas.kas_keluar, arus_kas_bersih: arus_kas.arus_kas_bersih,
+            piutang: piutang.piutang, kewajiban_refund: piutang.refund.kewajiban,
+            persediaan: persediaan.stok,
+        }, `${awal}–${akhir}`);
+        assert.deepEqual([kpi.pendapatan, kpi.laba_bersih, kpi.kas_masuk, kpi.piutang, kpi.transaksi_selesai],
+            [pendapatan.total, laba_rugi.laba_bersih, arus_kas.kas_masuk, piutang.piutang.saldo, pendapatan.jumlah_transaksi]);
+        assert.deepEqual(grafik.komposisi_selesai, {
+            servis: pendapatan.per_jenis.servis.jumlah_transaksi, retail: pendapatan.per_jenis.retail.jumlah_transaksi,
+        });
+    }
     const stockReceipt = async (part, source, quantity, cost, day) => {
         const keys = await request(routes.inventory + '/formulir', 200, {});
         return request(routes.inventory, 201, { ...keys, id_sparepart: part, sumber_mutasi: source, jumlah: quantity,
@@ -106,6 +124,7 @@ export async function financialIntegrationTests({ base, client, login, php, root
         const before = fixture('checksum');
         const { ringkasan: summary } = await report(primaryPeriod);
         assert.deepEqual(metrics(summary), primary);
+        await compareDashboard(primaryPeriod, summary);
         assert.deepEqual([summary.pendapatan.subtotal_jasa, summary.pendapatan.subtotal_sparepart, summary.pendapatan.diskon],
             ['175000.00', '900000.00', '25000.00']);
         assert.deepEqual([summary.arus_kas.pembelian, summary.arus_kas.refund, summary.arus_kas.per_metode.tunai.pengeluaran],
@@ -191,12 +210,19 @@ export async function financialIntegrationTests({ base, client, login, php, root
         const marchForm = await expenseForm(admin);
         await request(routes.expense, 201, { ...expense('2021-03-15', '20000'), request_key: marchForm.request_key });
 
+        const beforeDashboard = fixture('checksum');
         for (const [period, expected] of crosses) {
-            const { ringkasan: { pendapatan, laba_rugi, arus_kas, piutang, persediaan } } = await report(period);
+            const { ringkasan } = await report(period);
+            const { pendapatan, laba_rugi, arus_kas, piutang, persediaan } = ringkasan;
             assert.deepEqual([pendapatan.total, laba_rugi.hpp_selesai, laba_rugi.kerugian_stok_manual, laba_rugi.hpp_pembatalan,
                 laba_rugi.dana_pembatalan_ditahan, laba_rugi.laba_bersih, arus_kas.kas_masuk, arus_kas.kas_keluar,
                 piutang.piutang.saldo, piutang.refund.kewajiban, persediaan.stok.jumlah_unit, persediaan.stok.nilai], expected, period.join(' '));
+            await compareDashboard(period, ringkasan);
         }
+        const monthly = ['2020-12-01', '2021-04-30'];
+        await compareDashboard(monthly, (await report(monthly)).ringkasan);
+        assert.deepEqual(fixture('checksum'), beforeDashboard);
+        console.log('[PASS] Integrasi Phase 12: Dashboard dan Laporan identik pada tujuh periode/cutoff fixture Phase 11, checksum tetap');
         const cutoff = (await report(crosses[1][0], { jenis: 'transaksi', status_transaksi: 'proses' })).detail.rekaman;
         assert.deepEqual(cutoff.map((row) => [row.id_transaksi, row.status_transaksi, row.total, row.pembayaran, row.sisa_tagihan]),
             [[cancelled, 'proses', null, '180000.00', null], [crossService, 'proses', null, '100000.00', null]]);

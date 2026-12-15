@@ -2055,3 +2055,106 @@ Chrome 158 pada checkpoint `eb2a902` mereproduksi Piutang dua baris di 1440 CSS 
 - `node tests/authentication.mjs --dashboard --browser` mengulang regresi tata letak D3 Enhanced. `npm.cmd run build`, `npm.cmd run check:js`, dan `node --check tests/kpi-browser.mjs` memverifikasi aset serta sintaks. Bukti KPI tersimpan di `storage/ui-testing/kpi-bottom-alignment/` dan log di `storage/kpi-bottom-alignment.log` serta `storage/kpi-d3-regression.log`.
 
 Semua perintah tersebut lulus. Pada 100 pengukuran desktop D3 Enhanced, selisih maksimum tepi atas maupun bawah tetap 0 CSS px. Checksum 16 tabel pengembangan identik dengan audit checkpoint sebelumnya.
+## Phase 12.3 — Integrasi, audit, dan pengujian Dashboard
+
+Checkpoint awal `432b18b`. Kriteria mengikuti KF-02, PRD §5.7, dan Dashboard D3 Enhanced pada DESIGN. Pengujian menggunakan PHP 8.3.37, Node.js 24.18.0, MySQL 8.0.30, Chart.js 4.5.1 lokal, serta Chrome 158.0.8127.108. Fixture aplikasi memakai `total_motor_service_2_test` secara bergantian. Bukti lokal ada di `storage/ui-testing/phase12-3/` dan tidak mengandung data pelanggan pengembangan.
+
+| Kriteria | Hasil aktual |
+|---|---|
+| Dashboard dan Laporan | **PASS**. Dashboard Engine cocok dengan Laporan pada periode harian, bulanan, kosong, historis, dan lintas tahun. Integrasi Phase 12 mengulang 7 periode/cutoff dengan fixture HTTP Phase 11, mencakup DP, pelunasan, piutang, pembatalan, refund, stok awal, pembelian, HPP FIFO, kerugian stok manual, dan pengeluaran. Checksum fixture tetap identik selama pembacaan. |
+| Periode dan grafik | **PASS**. Default Bulan hingga hari WIB, Hari Ini, Minggu mulai Senin, kustom 366 hari, penolakan 367 hari dan tanggal mendatang. Bucket 1–31 hari harian, 32–366 hari bulanan, termasuk bucket parsial dan kosong. Enam seri visual merekonsiliasi ke total periode. Tooltip dan rincian membaca string desimal untuk nol, nilai negatif, pecahan lama, dan agregat `Rp10.239.999.999.999.989,77`. |
+| Komposisi | **PASS**. Nol, hanya Servis, hanya Retail, campuran, dan perpindahan periode kosong/berisi. Dataset nol tetap `[0, 0]`, dengan cincin netral dan angka 0. Warna Servis/Retail mengikuti oranye/biru dan tooltip nol dinonaktifkan. Loading dan error berada pada keadaan UI tersendiri. |
+| Rincian operasional | **PASS**. Kondisi kosong, satu, tepat batas, dan lebih dari batas. Hitungan mencakup semua hasil, rincian dibatasi 3/5/3. Urutan mengikuti tanggal dan ID untuk Servis Proses dan pengingat, serta stok terkecil dan ID untuk restok. Snapshot pelanggan dan nopol servis, kondisi stok 0–5 dari SKU aktif, identitas pengingat terkini, H-7, hari H, lewat, dan jadwal yang dikecualikan sesuai data fixture. Lihat Semua dan detail menuju modul asal. |
+| Transaksi terbaru | **PASS**. Lima nota lintas periode, jenis, dan status termasuk Batal, diurutkan tanggal pembuatan lalu ID menurun. Snapshot, pembayaran, detail nota, dan Lihat Semua benar. Tabel tujuh kolom bertahan saat sidebar dibuka/diringkas tanpa reload. Gulir horizontal berada di tabel. Nominal, nota, nopol, dan badge tetap utuh. Tablet dan ponsel memakai kartu. |
+| Enam Akses Cepat | **PASS**. Servis Baru dan Retail Baru membuka POS yang sesuai, Stok Masuk dan Stok Keluar membuka dialog Persediaan, Pengeluaran membuka dialog Tambah, dan Pengingat Servis membuka daftar. Klik, Enter, penutupan, Batal, pemulihan fokus dan navigasi langsung dengan fragmen lulus. Checksum 16 tabel fixture identik selama navigasi. Penyimpanan dan validasi diuji lewat suite modul asal. Navigasi `wa.me` dicegat pada Chrome. |
+| Chrome D3 Enhanced | **PASS**. 24 kombinasi viewport, tema, dan sidebar desktop. Resolusi 1920×1080, 1440×1024, 1366×768, 1280×800, 1242×800, 768×1024, dan 390×844 CSS px. Dalam 100 sampel desktop, selisih maksimum tepi atas, tepi bawah panel operasional, serta tinggi kedua grafik dan pasangan panel kiri masing-masing 0 CSS px. Rincian grafik terbuka/tertutup, tinggi natural tablet dan ponsel, prioritas Akses Cepat, dan overflow dokumen terverifikasi. Tangkapan layar desktop dan ponsel, termasuk rincian terbuka, data sedikit, penuh, dan nol, ditinjau secara visual. |
+| KPI global | **PASS**. Seluruh halaman pengguna komponen KPI diuji, termasuk Dashboard, Showcase, dua tab Persediaan, dan enam ringkasan Laporan. Computed style dan bounding rectangle memverifikasi nilai rata bawah, indentasi 13 px, padding bawah 12 px, tinggi minimum desktop 89 px, serta judul utuh per kata. Empat nominal Dashboard memiliki ukuran font aktual sama dalam 48 pengukuran. Nominal normal satu baris pada matriks uji, termasuk 28 px pada 1920 CSS px dan 20 px pada 390 CSS px. Nominal ekstrem tetap memuat tanda, semua digit dan pecahan saat membungkus. |
+| Keamanan dan konsistensi baca | **PASS**. GET/HEAD, `no-store`, 401 tamu/akun nonaktif/sesi yang kehilangan akses, 405, parameter invalid 422, pesan 500 generik, dan escaping markup literal. Loading, refresh, retry, respons usang, serta redirect sesi diuji. Dashboard membaca satu `REPEATABLE READ READ ONLY`, menolak UPDATE dengan 1792, konsisten saat commit koneksi lain, dan melihat commit pada pengambilan berikutnya. Chart.js mempertahankan tiga instance saat tampil, melepaskan kanvas dan konteks lama pada tema dan refresh, serta memakai instance yang sama saat resize. |
+
+### Audit pengembangan baca-saja
+
+`database/migrate.php --verify` mencocokkan 16 tabel dengan migration 001–004 pada kedua skema. Skema pengembangan memiliki 16 tabel InnoDB, 130 atribut, 24 FK, dan 24 CHECK aktif. Audit transaksi dan persediaan menemukan 13 nota (9 Servis dan 4 Retail), 13 detail, 12 baris ledger pembayaran, satu jadwal, dan satu riwayat pengingat. Dua belas nota cocok dengan ID dan nomor nota manifest simulasi. Satu nota lainnya cocok dengan periode transaksi simulasi awal pada 16 September 2026. Seluruh pengecekan integritas transaksi, ledger, FIFO, nilai saldo, dan histori menghasilkan nol selisih.
+
+| Periode WIB | Omzet selesai | Laba bersih sederhana | Kas masuk aktual | Piutang pada cutoff | Selesai Servis/Retail |
+|---|---:|---:|---:|---:|---:|
+| 16 September 2026 | Rp1.500.000 | Rp1.500.000 | Rp1.500.000 | Rp0 | 1/0 |
+| 1–15 Desember 2026 | Rp4.300.000 | Rp3.910.000 | Rp4.250.000 | Rp200.000 | 6/4 |
+| 16 September–15 Desember 2026 | Rp5.800.000 | Rp5.410.000 | Rp5.750.000 | Rp200.000 | 7/4 |
+
+Dashboard dan Laporan cocok pada ketiga periode, termasuk agregat grafik. Untuk rentang terluas, HPP Rp390.000, biaya operasional Rp0, kas keluar Rp1.170.000, arus kas bersih Rp4.580.000, kewajiban refund Rp0, dan nilai 8 unit stok Rp780.000. Kondisi terkini memuat 2 Servis Proses, 4 SKU aktif perlu restok, dan 1 pengingat eligible berklasifikasi Akan Jatuh Tempo. Pembandingan eligibility memakai daftar Pengingat Servis. Checksum 16/16 tabel identik sebelum dan sesudah audit. Pisahkan data simulasi sebelum deployment produksi.
+
+### Performa Dashboard Engine
+
+Fixture berisi 89 transaksi, 74 pembayaran/refund, 1.029 pengeluaran, 651 mutasi, 388 batch, 393 alokasi, 133 SKU, dan 7 jadwal. Setiap rentang memakai dua pembacaan pemanasan dan 12 sampel melalui `DashboardService` langsung. Durasi mencakup snapshot, eksekusi, pembacaan hasil, dan pemetaan data. Sampel dimulai setelah koneksi siap dan berakhir sebelum `EXPLAIN`.
+
+| Granularitas dan periode | Bucket | SELECT per permintaan | Median | Min–maks |
+|---|---:|---:|---:|---:|
+| Harian, 1–29 Februari 2024 | 29 | 12 | 36,128 ms | 32,669–40,449 ms |
+| Bulanan, 1 Januari 2025–1 Januari 2026 | 13 | 12 | 40,205 ms | 33,363–46,008 ms |
+
+| Kueri operasional | Median `PDOStatement::execute()` harian | Median `PDOStatement::execute()` bulanan |
+|---|---:|---:|
+| Hitung Servis Proses | 0,471 ms | 0,466 ms |
+| Rincian Servis Proses | 1,000 ms | 0,939 ms |
+| Hitung stok untuk restok | 0,586 ms | 0,619 ms |
+| Rincian stok perlu restok | 0,642 ms | 0,585 ms |
+| Kandidat pengingat untuk hitungan dan rincian | 1,145 ms | 1,235 ms |
+
+Phase 12.1 mencatat 10 SELECT dan 24,6/27,0 ms dari satu eksekusi untuk dua rentang yang sama. Tambahan dua SELECT berasal dari daftar terbatas Servis Proses dan restok. Jumlah tetap 12 ketika semua panel melebihi batas rincian. Pengingat memakai satu SELECT kandidat, sehingga validasi nomor di PHP tumbuh seiring jumlah kandidat. `EXPLAIN` menampilkan `ix_transaksi_tanggal` untuk nota dan rincian Servis Proses, `ix_jadwal_status_tanggal` pada rentang pengingat, join identitas melalui primary key, dan scan 133 SKU untuk agregat serta rincian restok pada fixture. Agregasi dan cutoff historis juga dapat memindai ledger dan batch. Hasil lokal mengukur beban fixture tersebut. Performa produksi masih perlu diukur.
+
+### Fondasi dan lingkungan
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| Environment, sintaks dan build | **PASS**. Environment 9/9, lint 220 file PHP dan 74 file JS, `npm.cmd run check:js`, serta build Tailwind 4.3.2. |
+| Migrasi dan schema | **PASS**. `tests/migrations.php` lulus 11 pemeriksaan instalasi baru dari kosong, drift, upgrade bertahap 001–004, status retail anonim, dan pengulangan. Kedua skema utama terverifikasi dengan 0 tabel baru atau diperbarui. `tests/database.php` lulus 49 pemeriksaan baseline, constraint, FIFO, locking, snapshot, dan rollback. |
+| Smoke Laragon | **PASS** 33/33. Rute internal tamu 302, Dashboard API tamu JSON 401, POST Dashboard API 405, Login dan aset 200. Berkas privat di vhost memberi 404 atau 403. Prefiks proyek di HTTP `localhost` port 80 dan 443 memberi 403. |
+| Showcase dan shell tambahan | **PASS** pada showcase Phase 03, kontras, loading dan alignment shell. Skrip lokal alignment lama membandingkan tinggi seluruh konten Showcase dengan CSS `f79993f` dan menemukan tinggi konten tablet berbeda setelah perubahan komponen yang disetujui. Pengulangan memakai acuan `432b18b` lulus 8 kombinasi desktop dan 4 kombinasi tablet/ponsel. |
+
+### Regresi penuh dan Definition of Done
+
+**28/28 suite aplikasi lulus pada 15 Desember 2026 WIB.** Jumlah mencakup 27 mode `tests/authentication.mjs` dan satu runner fokus mandiri. Dashboard Engine dan matriks Chrome digabung dalam mode `--dashboard --browser`, sedangkan integrasi Phase 11 dan 12 berbagi mode `--financial-integration --browser`.
+
+| Cakupan | Suite | Status |
+|---|---|---|
+| Autentikasi, layout, KPI, dan fokus | `--browser`, `--kpi`, `field-focus-browser.mjs --standalone` | 3/3 PASS |
+| Master Data | `--customers`, `--vehicles`, `--spareparts`, `--service-items` | 4/4 PASS |
+| Persediaan, FIFO, dan harga | `--inventory`, `--inventory-integration`, `--prices` | 3/3 PASS |
+| Transaksi, POS, pembayaran, pembatalan, refund, dan nota | `--transactions`, `--service-pos`, `--retail-pos`, `--payments`, `--payment-ui`, `--cancellations`, `--cancellation-ui`, `--receipts` | 8/8 PASS |
+| Riwayat, penjadwalan, pengingat dan WhatsApp | `--service-history`, `--service-scheduling`, `--phase09`, `--phase10`, `--reminders` | 5/5 PASS |
+| Pengeluaran, Laporan, dan integrasi finansial Phase 11–12 | `--expenses`, `--financial-reports`, `--financial-integration` | 3/3 PASS |
+| Dashboard Engine, Dashboard Browser, D3 Enhanced, dan Akses Cepat | `--dashboard`, `--dashboard-actions` | 2/2 PASS |
+
+Seluruh kriteria teknis Phase 12 terpenuhi. Pemeriksaan dan perbaikan diarahkan pada cakupan runner, acuan shell, serta bukti audit. Review pengguna menjadi gerbang Phase 13. Perangkat fisik, browser selain Chrome, pembaca layar, printer thermal, scanner fisik, WhatsApp Click to Chat nyata, performa produksi, backup/restore, dan TLS deployment berada dalam register teknis. [Register dan keputusan](DECISIONS.md#phase-123--integrasi-audit-dan-pengujian-dashboard)
+
+### Reproduksi
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+npm.cmd run build
+npm.cmd run check:js
+rg --files -g '*.php' app config database public routes tests | ForEach-Object { & $tmsPhp -l $_ }
+rg --files -g '*.js' -g '*.mjs' frontend public/assets/js tests | ForEach-Object { node --check $_ }
+& $tmsPhp tests/environment.php
+node tests/authentication.mjs --browser
+foreach ($tmsSuite in @('customers', 'vehicles', 'spareparts', 'service-items', 'inventory', 'inventory-integration', 'prices',
+    'transactions', 'service-pos', 'retail-pos', 'payments', 'payment-ui', 'cancellations', 'cancellation-ui', 'receipts',
+    'service-history', 'service-scheduling', 'phase09', 'phase10', 'reminders', 'expenses', 'financial-reports',
+    'dashboard', 'dashboard-actions', 'financial-integration', 'kpi')) {
+    node tests/authentication.mjs "--$tmsSuite" --browser
+}
+node tests/field-focus-browser.mjs --standalone
+$env:APP_ENV = 'test'
+& $tmsPhp tests/migrations.php
+& $tmsPhp tests/database.php
+& $tmsPhp database/migrate.php --verify
+$env:APP_ENV = 'local'
+& $tmsPhp tests/financial-reconciliation.php --checksum
+& $tmsPhp database/migrate.php --verify
+& $tmsPhp database/audit-transactions.php
+& $tmsPhp database/audit-inventory.php
+& $tmsPhp tests/dashboard-audit.php
+& $tmsPhp tests/financial-reconciliation.php --checksum
+```
+
+Smoke Laragon memakai `curl.exe --noproxy '*'` pada vhost dan pada prefiks proyek melalui HTTP `localhost:80` dan `localhost:443`. Bukti status kode ada di `smoke.log`. Port 443 lokal memakai HTTP sesuai konfigurasi Laragon yang tercatat. Verifikasi TLS dan deployment produksi mengikuti roadmap. [Panduan DocumentRoot](../README.md#documentroot-dan-perlindungan-localhost)

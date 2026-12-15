@@ -35,7 +35,10 @@ export async function dashboardTests({ base, client, login, fixture, server, php
     assert.equal(current.periode.awal, current.tanggal_acuan.slice(0, 7) + '-01');
     assert.equal(current.periode.akhir, current.tanggal_acuan);
     assert.equal(current.kpi.pendapatan, '0.00');
-    assert.equal((await agent.request(route, { headers, method: 'HEAD' })).body, '');
+    const head = await agent.request(route, { headers, method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('cache-control'), 'no-store');
+    assert.equal(head.body, '');
     assert.doesNotMatch(response.body, /"(?:no_whatsapp|alamat|pesan|password|id_user)"/);
     for (const url of new Set([...Object.values(current.tautan),
         ...Object.values(current.perhatian).map((entry) => entry.url),
