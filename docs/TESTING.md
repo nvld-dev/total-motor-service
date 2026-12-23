@@ -2562,3 +2562,58 @@ if (Compare-Object $tmsBefore $tmsAfter) { throw 'Checksum pengembangan berbeda.
 Smoke mengulang `curl.exe --noproxy '*' -I` pada vhost dan prefiks proyek di port 80 dan 443 HTTP localhost. Untuk API tamu, tambahkan `-H 'Accept: application/json'`. Uji metode memakai `-X POST` pada Dashboard API. Pengecekan header menyimpan status dan nama header yang relevan dalam log privat. [Daftar alamat smoke](../README.md#documentroot-dan-perlindungan-localhost)
 
 Perintah pembandingan checkpoint, audit metadata, restore baca-saja dan log agregat tersedia pada workspace lokal melalui `storage/ui-testing/phase13-3/`. Pembandingan memakai salinan source `app/` dari `git archive b22002e app` dan dua implementasi pada fixture yang sama. Audit restore membaca kembali target terisolasi Phase 13.2 dan memeriksa SHA-256 dump, 16 jumlah baris, migrasi, rekonsiliasi dan hash output layanan. Uji DDL dari skema kosong dan import dump baru merujuk pada bukti Phase 13.2. Phase 13.3 mengulang verifikasi metadata dan hasil restore yang sudah ada agar semua fixture tulis aplikasi tetap di skema uji.
+
+## Phase 14.1 — Database Cleanup & Local URL Configuration
+
+Eksekusi 24 Desember 2026 WIB memulai dari `main` dengan checkpoint `f411b59` dan working tree bersih. Checksum MySQL 16 tabel operasional persis sama dengan bukti Phase 13.3. Manifest D3 dan checksum baseline simulasi cocok. Inventaris awal mengonfirmasi simulasi raisayang, Porsche 911 GT3 RS, BM 0 NS, serta 12 nota tambahan D3. PK berikut ditampilkan sebelum penghapusan.
+
+| Tabel | Jumlah sebelum | PK simulasi | Jumlah sesudah |
+|---|---:|---|---:|
+| `alokasi_stok` | 4 | 1–4 | 0 |
+| `batch_stok` | 4 | 1–4 | 0 |
+| `idempotency_keys` | 39 | 1–39 | 0 |
+| `jadwal_servis` | 1 | 1 | 0 |
+| `jasa` | 9 | 1–9 | 0 |
+| `kendaraan` | 12 | 1–12 | 0 |
+| `pelanggan` | 12 | 1–12 | 0 |
+| `pembayaran` | 12 | 1–12 | 0 |
+| `pengeluaran` | 0 | — | 0 |
+| `persediaan` | 8 | 1–8 | 0 |
+| `riwayat_harga` | 4 | 1–4 | 0 |
+| `riwayat_pengingat` | 1 | 1 | 0 |
+| `sparepart` | 4 | 1–4 | 0 |
+| `transaksi` | 13 | 1–13 | 0 |
+| `transaksi_detail` | 13 | 1–13 | 0 |
+| `users` | 1 | — | 1 |
+| **Total** | **137** | **136 baris dihapus** | **1** |
+
+### Backup, pemulihan dan skema
+
+Folder arsip `%LOCALAPPDATA%\TMS2-Archive\phase14-1-20261224-001952-ea61ac84` memuat ketiga dump, `verification.json` dan backup vhost. Izin NTFS terbatas pada pemilik profil, SYSTEM dan Administrators. `mysqldump` memakai `--single-transaction --quick --hex-blob --triggers --routines --events` serta menyimpan definisi dan isi. Inventaris tidak menemukan view, trigger, routine atau event pada ketiga sumber.
+
+| Berkas | Waktu WIB | Byte | Baris | SHA-256 |
+|---|---|---:|---:|---|
+| `total_motor_service_2.sql` | 00.19.53 | 45.079 | 137 | `130b2794429f0ecd40d121d8aa1c953beb593bf5327683881576f39b78b8e9be` |
+| `total_motor_service_2_test.sql` | 00.19.55 | 25.025 | 0 | `cf2a9bceebc5ffdf897a721d454841421983dc45607e49ac008da8fa5712b9b3` |
+| `total_motor_service_2_restore_test_ecdb0f429b7e.sql` | 00.19.58 | 171.639 | 1.287 | `7c51a41169e9833fcc848f0f87dbb211ff2473fdaf92399af804be43681baab8` |
+
+Ketiga impor melalui `mysql --binary-mode --batch --database=<skema-sementara>` lulus. Masing-masing skema baru cocok dengan sumber untuk migration 001–004, 16 definisi tabel, nilai `AUTO_INCREMENT`, jumlah baris dan hash isi per tabel. Ketiga skema verifikasi dihapus; sebelum cleanup, bukti historis restore Phase 13.2 juga diverifikasi ulang. Cleanup menghapus baris terinventaris dalam satu transaksi InnoDB dengan FK tetap aktif dan pemeriksaan akun ID 1 beserta hash sebelum commit. Nilai `AUTO_INCREMENT` dipertahankan.
+
+Database terlihat sebelum cleanup adalah `absensikkn_db`, `bengkel_db`, `information_schema`, `mysql`, `performance_schema`, `sys`, `tanjakabsensi_db`, `total_motor_service_2`, `total_motor_service_2_test`, dan `total_motor_service_2_restore_test_ecdb0f429b7e`. Dua nama terakhir dihapus setelah backup dan verifikasi. Delapan nama pertama tetap tersedia.
+
+### Verifikasi aplikasi dan lingkungan lokal
+
+Perintah PHP memakai `C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe`. Hasil pemeliharaan lokal, skrip audit dan bukti browser tersimpan di `storage/phase14-1/`.
+
+| Pemeriksaan | Perintah atau kontrol | Hasil |
+|---|---|---|
+| Lingkungan dan migrasi | `tests/environment.php`, `database/migrate.php --verify` | Lulus. PHP 8.3.37, MySQL 8.0.30, PDO dan mbstring. 16 tabel InnoDB, 15 bisnis dan 1 teknis, 130 atribut, 24 FK, 24 CHECK aktif. Migration 001–004 tanpa drift. |
+| Integritas operasional baca-saja | `database/audit-transactions.php`, `database/audit-inventory.php`, `tests/financial-reconciliation.php 1000-01-01 2026-12-24 --checksum`, `tests/dashboard-audit.php`, `storage/phase14-1/final-audit.php` dengan manifest arsip | Lulus. Nol orphan pada 24 FK dan nol selisih transaksi, persediaan FIFO, pembayaran dan keuangan. 22 metrik finansial bernilai nol, 44 pemeriksaan independen tanpa selisih, dan checksum baca-saja identik. Tiga SHA-256, 16 definisi tabel, nilai `AUTO_INCREMENT` dan data administrator diverifikasi ulang terhadap arsip. |
+| Konfigurasi Apache | `httpd.exe -t -D DUMP_VHOSTS`, reload Apache WinNT, `curl.exe --noproxy '*'` | Lulus. Nama `total-motor-service-2.localhost` aktif. Nama lama mengembalikan 404 pada login, Dashboard dan CSS. Loopback IPv4/IPv6 200 pada login, alamat LAN 403. |
+| HTTP dan isolasi file | 65 permintaan `curl.exe` memakai vhost baru, `localhost` dan `127.0.0.1`, termasuk listener HTTP 443 | Lulus. Pengalihan HTML, 401 API tamu, aset CSS/JS/Chart.js/Lucide/Poppins/gambar, dan blokir akses langsung ke direktori serta file privat. |
+| Login dan smoke browser | `node storage/phase14-1/browser-smoke.mjs`, login langsung oleh pengguna | Lulus. Akun aktif dapat masuk, ID sesi berotasi, cookie host-only HttpOnly dan SameSite=Lax, logout tanpa CSRF ditolak dan sesi logout tidak dapat mengakses API. Dashboard menampilkan empat `Rp0` dan dua `0`. Search/filter, paginasi kosong, dialog dan dropdown lulus. Dashboard serta 15 halaman modul termasuk dua POS, riwayat harga, dan laporan dapat dibuka. |
+| Responsif dan tema | Chrome desktop 1440×1000, viewport mobile 390×844, `node tests/field-focus-browser.mjs --standalone` | Lulus. Navigasi drawer dan tema gelap persisten. Suite fokus juga lulus di desktop/mobile pada dua tema. Bukti `storage/phase14-1/dashboard-kosong.png` dan `dashboard-kosong-mobile.png`. |
+| Uji yang menulis data | `php tests/database.php`, `php tests/phase13-2-restore.php`, `node tests/authentication.mjs` di skema sementara | Lulus. Drill melaporkan `source_cleanup_verified: true` dan `restore_target_removed: true`. Skema uji sumber dihapus dalam blok pembersihan, daftar skema kembali ke baseline, dan 16 checksum operasional identik. |
+| Lint | `php -l tests/phase13-2-restore.php`, `node --check tests/field-focus-browser.mjs`, `git diff --check` | Lulus. |
+
+File vhost manual memakai pola Laragon tanpa prefiks `auto.` dan sudah dibaca ulang setelah reload Apache. Restart penuh Laragon atau Windows belum dijalankan. UAT bengkel, printer/scanner/perangkat fisik, pembaca layar, D10, dan regresi rilis v1.0.0 tetap terbuka. [Checklist lokal](RELEASE-READINESS-PHASE-14.md) · [Dokumentasi vhost Laragon](https://laragon.org/docs/pretty-urls)

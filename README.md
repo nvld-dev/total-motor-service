@@ -2,6 +2,8 @@
 
 Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total Motor Service 2. PRD v1.3 dan spesifikasi desain menjadi acuan pengembangan. Administrator dapat mengelola data master, persediaan, harga, transaksi servis, penjualan retail, dan pembayaran bertahap.
 
+Target operasionalnya adalah Laragon pada komputer bengkel dengan URL `http://total-motor-service-2.localhost` dan database `total_motor_service_2`. Phase 14 menyiapkan rilis lokal. Hosting, VPS, cloud dan domain publik berada di luar cakupan.
+
 ## Menjalankan di Laragon
 
 1. Gunakan workspace `C:\laragon\www\total-motor-service-2`. Jalankan Apache dan MySQL 8.0.30 dari Laragon. Gunakan PHP 8.3.37 NTS dengan ekstensi PDO MySQL dan `mbstring`.
@@ -14,7 +16,7 @@ Sistem informasi manajemen internal untuk Kerja Praktik di Bengkel Mobil Total M
    & $tmsPhp tests/environment.php
    ```
 
-3. Atur `APP_ENV=local` dan koneksi database di `.env`. Gunakan prosedur di bawah untuk menyiapkan database dan membuat administrator awal. Buka `http://total-motor-service-2.test/`. Vhost Laragon memakai `public/` dan halaman root mengarahkan pengunjung ke `/login` atau administrator aktif ke `/dashboard`.
+3. Atur `APP_ENV=local` dan koneksi database di `.env`. Gunakan prosedur di bawah untuk instalasi baru. Pada instalasi Phase 14.1, database dan akun administrator yang dipertahankan sudah tersedia. Buka `http://total-motor-service-2.localhost/`. Vhost Laragon memakai `public/` dan halaman root mengarahkan pengunjung ke `/login` atau administrator aktif ke `/dashboard`.
 
 `APP_ENV` bersifat opsional. Jika dibutuhkan, salin `.env.example` ke `.env` dari root dan pilih `local`, `test`, atau `production`. Gunakan sintaks INI `KEY=value`. Variabel proses `APP_ENV` mengungguli file `.env`, dan nilai default adalah `production`. Zona waktu WIB, bahasa Indonesia, dan mata uang IDR ditetapkan di `config/app.php`. Error ditampilkan secara generik dan metadata error PHP dicatat ke `storage/logs/app.log` setelah bootstrap. Pastikan akun yang menjalankan PHP dapat menulis ke `storage/logs/`.
 
@@ -42,7 +44,7 @@ Build memakai Tailwind CSS dan CLI 4.3.2, Fontsource Poppins 5.3.1, serta Lucide
 
 Simpan hasil `npm.cmd run build` di Git bersama perubahan sumber. PHP dapat menyajikan CSS, font, ikon, dan ES modules langsung dari `public/assets/`. `node_modules`, sumber build, dan konfigurasi npm berada di luar DocumentRoot. [Tailwind CLI](https://tailwindcss.com/docs/installation/tailwind-cli) · [Fontsource Poppins](https://fontsource.org/fonts/poppins/use)
 
-Atur `APP_ENV=local` di `.env` untuk membuka [UI Component Showcase](http://total-motor-service-2.test/dev/ui). Rute ini hanya tersedia pada mode `local` dan memakai data dummy. Jika memakai server PHP bawaan dari instruksi di atas, buka `http://127.0.0.1:8000/dev/ui`.
+Atur `APP_ENV=local` di `.env` untuk membuka [UI Component Showcase](http://total-motor-service-2.localhost/dev/ui). Rute ini hanya tersedia pada mode `local` dan memakai data dummy. Jika memakai server PHP bawaan dari instruksi di atas, buka `http://127.0.0.1:8000/dev/ui`.
 
 | Bagian | Penggunaan |
 |---|---|
@@ -56,7 +58,7 @@ Ikuti contoh di `app/Views/pages/showcase.php` untuk bentuk data komponen. Escap
 
 ## Database lokal dan pengujian
 
-Salin `.env.example` ke `.env` bila konfigurasi lokal belum tersedia. Isi `DB_USER` dan `DB_PASSWORD` untuk skema `total_motor_service_2`. Untuk `APP_ENV=test`, isi `DB_TEST_USER` dan `DB_TEST_PASSWORD` secara terpisah untuk `total_motor_service_2_test`. Masing-masing profil memiliki `HOST`, `PORT`, dan `NAME`. Variabel proses mengungguli `.env`. Gunakan variabel proses bila kredensial memerlukan karakter yang sulit direpresentasikan dengan format INI. Simpan `.env` di root privat proyek.
+Salin `.env.example` ke `.env` bila konfigurasi lokal belum tersedia. Isi `DB_USER` dan `DB_PASSWORD` untuk skema `total_motor_service_2`. Profil `APP_ENV=test` memakai `DB_TEST_*` dan nama khusus `total_motor_service_2_test` untuk skema yang dibuat selama satu rangkaian uji. Masing-masing profil memiliki `HOST`, `PORT`, dan `NAME`. Variabel proses mengungguli `.env`. Gunakan variabel proses bila kredensial memerlukan karakter yang sulit direpresentasikan dengan format INI. Simpan `.env` di root privat proyek.
 
 Jalankan dari root proyek menggunakan akun MySQL yang memiliki visibilitas metadata dan izin membuat skema serta tabel target.
 
@@ -65,15 +67,38 @@ $tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
 $env:APP_ENV = 'local'
 & $tmsPhp database/migrate.php
 & $tmsPhp database/migrate.php --verify
-
-$env:APP_ENV = 'test'
-& $tmsPhp database/migrate.php
-& $tmsPhp tests/database.php
-& $tmsPhp database/migrate.php --verify
 Remove-Item Env:APP_ENV
 ```
 
 `database/migrate.php` memeriksa semua tabel yang sudah ada, lalu menjalankan DDL tertunda sesuai urutan berkas migrasi. Migration 001 membuat 15 tabel bisnis. Migration 002 menambah `idempotency_keys` dan menyesuaikan CHECK untuk retail anonim Proses. Migration 003 mengizinkan status Sebagian pada retail anonim Proses. Migration 004 mengizinkan retail anonim dibatalkan saat Belum Bayar atau Sebagian. Runner menerima `CREATE TABLE` dalam urutan dependensi dan penggantian CHECK yang hasilnya dapat dicocokkan lewat `SHOW CREATE TABLE`. Mode `--verify` mensyaratkan skema akhir dan hanya membaca metadata. Jalankan ulang jika DDL berhenti sebagian setelah penyebabnya ditangani. Schema drift menghentikan migrasi sebelum DDL lanjutan. Advisory lock MySQL mengoordinasikan eksekusi bersamaan. [Kamus skema dan jumlah aktual](docs/DATABASE.md)
+
+### Menjalankan uji dengan skema sementara
+
+Contoh berikut memakai MySQL Laragon di `127.0.0.1:3306`. Cocokkan `DB_TEST_HOST` dan `DB_TEST_PORT` dengan klien MySQL. Isi `DB_TEST_USER` dan `DB_TEST_PASSWORD` untuk akun uji yang berwenang membuat dan menghapus skema sementara. Jalankan runner penulisan secara serial di dalam blok `try`. Jika `CREATE DATABASE` gagal, perintah berhenti sebelum memasuki blok yang menghapus skema.
+
+```powershell
+$tmsPhp = 'C:\laragon\bin\php\php-8.3.37-nts-Win32-vs16-x64\php.exe'
+$tmsMysql = 'C:\laragon\bin\mysql\mysql-8.0.30-winx64\bin\mysql.exe'
+$tmsDbUser = Read-Host 'Akun MySQL untuk skema uji'
+$tmsClient = @('--protocol=TCP', '--host=127.0.0.1', '--port=3306', "--user=$tmsDbUser", '--password')
+& $tmsMysql @tmsClient --execute='CREATE DATABASE total_motor_service_2_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci'
+if ($LASTEXITCODE -ne 0) { throw 'Skema uji baru gagal dibuat.' }
+
+try {
+    $env:APP_ENV = 'test'
+    & $tmsPhp database/migrate.php
+    if ($LASTEXITCODE -ne 0) { throw 'Migrasi skema uji gagal.' }
+    & $tmsPhp tests/database.php
+    if ($LASTEXITCODE -ne 0) { throw 'Pengujian database gagal.' }
+    # Jalankan runner uji lain yang diperlukan di sini.
+} finally {
+    Remove-Item Env:APP_ENV -ErrorAction SilentlyContinue
+    & $tmsMysql @tmsClient --execute='DROP DATABASE total_motor_service_2_test'
+    if ($LASTEXITCODE -ne 0) { throw 'Pembersihan skema uji gagal.' }
+}
+```
+
+Simpan dump dan manifest pemulihan di arsip privat di luar workspace dan DocumentRoot. Catat SHA-256, ukuran, timestamp WIB dan jumlah baris. Verifikasi impor ke skema baru yang terisolasi dan hapus skema hasil verifikasi setelah pemeriksaan. Bukti Phase 14.1 menggunakan arsip profil Windows yang dibatasi izin NTFS. [Bukti backup dan restore](docs/TESTING.md#phase-141--database-cleanup--local-url-configuration)
 
 ### Membuat administrator awal
 
@@ -150,7 +175,7 @@ Jalankan `node tests/authentication.mjs` dari root setelah skema test termigrasi
 
 ## Data Pelanggan
 
-Buka [Data Pelanggan](http://total-motor-service-2.test/pelanggan) setelah login. Di desktop pilih **Pelanggan** pada sidebar. Di tablet dan ponsel pilih **Menu**, lalu **Pelanggan**. Ringkasan mencakup semua pelanggan. Daftar menampilkan 10 hasil per halaman dan mendukung pencarian nama atau WhatsApp, filter status, serta Reset Filter.
+Buka [Data Pelanggan](http://total-motor-service-2.localhost/pelanggan) setelah login. Di desktop pilih **Pelanggan** pada sidebar. Di tablet dan ponsel pilih **Menu**, lalu **Pelanggan**. Ringkasan mencakup semua pelanggan. Daftar menampilkan 10 hasil per halaman dan mendukung pencarian nama atau WhatsApp, filter status, serta Reset Filter.
 
 | Metode dan rute | Kegunaan |
 |---|---|
@@ -168,7 +193,7 @@ Jalankan `node tests/authentication.mjs --customers --browser` untuk pengujian H
 
 ## Data Kendaraan
 
-Masuk sebagai administrator lalu buka [Data Kendaraan](http://total-motor-service-2.test/kendaraan). Pilih **Kendaraan** dari sidebar desktop atau dari **Menu** pada tablet dan ponsel. Daftar menampilkan 10 kendaraan per halaman dan dapat dicari berdasarkan nomor polisi, merek, model, atau pemilik. Ringkasan menghitung status kendaraan sendiri. Kelayakan transaksi baru kelak juga mensyaratkan status pemilik aktif.
+Masuk sebagai administrator lalu buka [Data Kendaraan](http://total-motor-service-2.localhost/kendaraan). Pilih **Kendaraan** dari sidebar desktop atau dari **Menu** pada tablet dan ponsel. Daftar menampilkan 10 kendaraan per halaman dan dapat dicari berdasarkan nomor polisi, merek, model, atau pemilik. Ringkasan menghitung status kendaraan sendiri. Kelayakan transaksi baru kelak juga mensyaratkan status pemilik aktif.
 
 | Rute | Fungsi |
 |---|---|
@@ -190,7 +215,7 @@ Gunakan `node tests/authentication.mjs --vehicles --browser` untuk verifikasi de
 
 ## Data Suku Cadang
 
-Masuk sebagai administrator lalu buka [Data Suku Cadang](http://total-motor-service-2.test/suku-cadang). Pilih **Suku Cadang** dari sidebar desktop atau dari **Menu** pada tablet dan ponsel. Daftar menampilkan 10 hasil per halaman dengan pencarian kode atau nama, filter kategori, kondisi stok dan status, serta Reset Filter. Total menghitung semua SKU. Ketiga kartu kondisi stok hanya menghitung SKU aktif.
+Masuk sebagai administrator lalu buka [Data Suku Cadang](http://total-motor-service-2.localhost/suku-cadang). Pilih **Suku Cadang** dari sidebar desktop atau dari **Menu** pada tablet dan ponsel. Daftar menampilkan 10 hasil per halaman dengan pencarian kode atau nama, filter kategori, kondisi stok dan status, serta Reset Filter. Total menghitung semua SKU. Ketiga kartu kondisi stok hanya menghitung SKU aktif.
 
 | Rute | Fungsi |
 |---|---|
@@ -246,7 +271,7 @@ Jalankan `php database/audit-inventory.php` dengan PHP 8.3. Audit melaporkan sal
 
 ### Phase 06.3 — Pengelolaan Harga
 
-Masuk sebagai administrator dan buka [Pengelolaan Harga](http://total-motor-service-2.test/pengelolaan-harga) atau [Riwayat Harga](http://total-motor-service-2.test/pengelolaan-harga/riwayat). Detail Data Suku Cadang dan Persediaan menyediakan tautan menuju daftar harga SKU terkait. Aksi **Riwayat Harga** pada setiap SKU membuka riwayat khusus SKU tersebut. **Reset Filter** kembali ke semua SKU.
+Masuk sebagai administrator dan buka [Pengelolaan Harga](http://total-motor-service-2.localhost/pengelolaan-harga) atau [Riwayat Harga](http://total-motor-service-2.localhost/pengelolaan-harga/riwayat). Detail Data Suku Cadang dan Persediaan menyediakan tautan menuju daftar harga SKU terkait. Aksi **Riwayat Harga** pada setiap SKU membuka riwayat khusus SKU tersebut. **Reset Filter** kembali ke semua SKU.
 
 Gunakan **Ubah Harga Jual** pada SKU aktif. Form menerima, misalnya, `125.000,50` dan membulatkannya menjadi Rp125.001. Harga di bawah harga beli terbaru memerlukan persetujuan eksplisit. Harga beli mengikuti mutasi pembelian terbaru di Persediaan, atau modal stok awal sebelum pembelian pertama. SKU tanpa penerimaan menampilkan **Belum tersedia**. Selisih harga dan estimasi margin memakai harga beli tersebut, sedangkan HPP FIFO mengikuti modal batch yang dipakai.
 
@@ -290,8 +315,8 @@ Buka **Transaksi** dari sidebar atau navigasi seluler. Daftar memakai data MySQL
 
 | Halaman | URL lokal |
 |---|---|
-| Daftar transaksi | [/transaksi](http://total-motor-service-2.test/transaksi) |
-| POS Servis baru | [/transaksi/servis/baru](http://total-motor-service-2.test/transaksi/servis/baru) |
+| Daftar transaksi | [/transaksi](http://total-motor-service-2.localhost/transaksi) |
+| POS Servis baru | [/transaksi/servis/baru](http://total-motor-service-2.localhost/transaksi/servis/baru) |
 | Detail | `/transaksi/detail?id_transaksi=<id>` dari menu Aksi |
 | Edit servis | `/transaksi/servis/edit?id_transaksi=<id>` saat transaksi masih dapat diedit |
 
@@ -311,8 +336,8 @@ Buka **Transaksi Baru** dari daftar atau tombol **Baru** di navigasi bawah. Pili
 
 | Halaman | Alamat |
 |---|---|
-| Pilih jenis transaksi | [/transaksi/baru](http://total-motor-service-2.test/transaksi/baru) |
-| POS retail | [/transaksi/retail/baru](http://total-motor-service-2.test/transaksi/retail/baru) |
+| Pilih jenis transaksi | [/transaksi/baru](http://total-motor-service-2.localhost/transaksi/baru) |
+| POS retail | [/transaksi/retail/baru](http://total-motor-service-2.localhost/transaksi/retail/baru) |
 | Edit retail | `/transaksi/retail/edit?id_transaksi=<id>` |
 | Detail dan penyerahan | `/transaksi/detail?id_transaksi=<id>` |
 
@@ -437,7 +462,7 @@ Untuk memeriksa data pengembangan, gunakan `database/audit-transactions.php` den
 
 ## Riwayat Servis Phase 09.1
 
-Masuk sebagai administrator dan buka [Riwayat Servis](http://total-motor-service-2.test/riwayat-servis) dari sidebar atau menu mobile. Halaman membaca transaksi Servis Selesai, termasuk Belum Bayar, Sebagian, Lunas, dan total Rp0. Daftar menampilkan 10 hasil per halaman, dari `tanggal_selesai` WIB dan ID terbaru. KPI global menghitung semua servis selesai, servis selesai pada bulan berjalan WIB, dan kendaraan unik yang pernah diservis.
+Masuk sebagai administrator dan buka [Riwayat Servis](http://total-motor-service-2.localhost/riwayat-servis) dari sidebar atau menu mobile. Halaman membaca transaksi Servis Selesai, termasuk Belum Bayar, Sebagian, Lunas, dan total Rp0. Daftar menampilkan 10 hasil per halaman, dari `tanggal_selesai` WIB dan ID terbaru. KPI global menghitung semua servis selesai, servis selesai pada bulan berjalan WIB, dan kendaraan unik yang pernah diservis.
 
 | Metode dan rute | Kegunaan |
 |---|---|
@@ -578,16 +603,16 @@ Dashboard dapat memakai `FinancialReportService::read()` dengan periode eksplisi
 
 `localhost` Laragon menggunakan `C:/laragon/www` sebagai DocumentRoot. Tanpa proteksi root proyek, browser dapat meminta folder internal lewat prefiks `/total-motor-service-2/` meskipun vhost khusus sudah benar. Pada port 80, `.htaccess` di root menolak prefiks itu, termasuk `/total-motor-service-2/public/`. Vhost khusus memberi izin hanya untuk `public/`. `.htaccess` di `public/` mematikan listing direktori, SSI dan CGI, serta menolak file berawalan titik.
 
-Contoh vhost untuk instalasi Laragon lain, bila perlu disiapkan dengan persetujuan pengguna. Gunakan satu definisi aktif untuk nama host ini dan verifikasi resolusi lokalnya ke loopback.
+Simpan vhost khusus di `C:\laragon\etc\apache2\sites-enabled\total-motor-service-2.test.conf`. Nama file mengikuti nama vhost otomatis Laragon dengan prefiks `auto.` dilepas agar Laragon mempertahankan isinya, sementara `ServerName` menetapkan URL yang disajikan. Cadangkan definisi lama sebelum diganti. Pada komputer Phase 14.1, resolusi `.localhost` berfungsi tanpa perubahan Windows hosts. Periksa bahwa Apache hanya memuat satu definisi proyek dan alamat lama berhenti menyajikan aplikasi. [Dokumentasi Laragon](https://laragon.org/docs/pretty-urls)
 
 ```apache
 <VirtualHost *:80>
-    ServerName total-motor-service-2.test
+    ServerName total-motor-service-2.localhost
     DocumentRoot "C:/laragon/www/total-motor-service-2/public"
 
     <Directory "C:/laragon/www/total-motor-service-2/public">
         AllowOverride All
-        Require all granted
+        Require ip 127.0.0.0/8 ::1
     </Directory>
 </VirtualHost>
 ```
@@ -603,15 +628,15 @@ Pada default vhost port 80, `AllowOverride All` untuk `C:/laragon/www` membuat a
 Jika aturan dipasang ulang dengan persetujuan pengguna, cadangkan konfigurasi Apache terkait, periksa sintaks dengan `httpd.exe -t`, lalu muat ulang Apache. Untuk Apache yang dijalankan sebagai proses Laragon, gunakan kontrol Apache di Laragon bila perintah restart service Windows tidak tersedia. Ulangi uji vhost serta jalur `localhost` pada kedua port.
 
 ```powershell
-curl.exe --noproxy '*' -I http://total-motor-service-2.test/
-curl.exe --noproxy '*' -I http://total-motor-service-2.test/login
-curl.exe --noproxy '*' -I http://total-motor-service-2.test/assets/css/app.css
+curl.exe --noproxy '*' -I http://total-motor-service-2.localhost/
+curl.exe --noproxy '*' -I http://total-motor-service-2.localhost/login
+curl.exe --noproxy '*' -I http://total-motor-service-2.localhost/assets/css/app.css
 curl.exe --noproxy '*' -I http://localhost/total-motor-service-2/public/
 curl.exe --noproxy '*' -I http://localhost/total-motor-service-2/docs/PRD.md
 curl.exe --noproxy '*' -I http://localhost:443/total-motor-service-2/docs/PRD.md
 ```
 
-Hasil yang diharapkan adalah `302` pada root, `200` pada login dan CSS vhost khusus, serta `403` pada URL dengan prefiks proyek di `localhost`. Gunakan HTTP dengan `APP_ENV=local` untuk lingkungan ini. Pemeriksaan HTTPS pada Phase 01 menghasilkan kegagalan handshake karena listener 443 memakai HTTP biasa.
+Hasil yang diharapkan adalah `302` pada root, `200` pada login dan CSS dari loopback, serta `403` pada URL dengan prefiks proyek di `localhost`. Koneksi dari alamat non-loopback ditolak oleh vhost. Gunakan HTTP dengan `APP_ENV=local`. Redirect, aset dan Fetch memakai path relatif origin. Cookie sesi bersifat host-only, HttpOnly dan SameSite=Lax. Masuk kembali di hostname baru agar browser membuat sesi di origin tersebut.
 
 ## Dashboard Engine Phase 12.1
 
@@ -665,13 +690,13 @@ Buka `/dashboard` setelah masuk. Enam kartu KPI mengikuti definisi Dashboard Eng
 
 Jalankan `node tests/authentication.mjs --dashboard --browser` untuk Engine dan matriks Chrome, `node tests/authentication.mjs --dashboard-actions` untuk navigasi klik keenam Akses Cepat, `node tests/authentication.mjs --kpi` untuk komponen KPI bersama, serta `node tests/authentication.mjs --financial-integration --browser` untuk pembandingan Dashboard dan Laporan pada fixture Phase 11. Jalankan runner secara bergantian pada `total_motor_service_2_test` agar baseline checksum setiap fixture dapat diperiksa. [Regresi dan bukti Phase 12.3](docs/TESTING.md#phase-123--integrasi-audit-dan-pengujian-dashboard)
 
-Pada profil `APP_ENV=local`, jalankan `php tests/dashboard-audit.php` dengan PHP 8.3 untuk audit baca-saja `total_motor_service_2`. Runner melaporkan agregat rekonsiliasi, kesetaraan Dashboard dan Laporan, eligibility pengingat, serta status checksum 16 tabel. Data simulasi pengembangan harus dipisahkan dari data operasional sebelum deployment produksi. [Keputusan Phase 12.3](docs/DECISIONS.md#phase-123--integrasi-audit-dan-pengujian-dashboard)
+Pada profil `APP_ENV=local`, jalankan `php tests/dashboard-audit.php` dengan PHP 8.3 untuk audit baca-saja `total_motor_service_2`. Runner melaporkan agregat rekonsiliasi, kesetaraan Dashboard dan Laporan, eligibility pengingat, serta status checksum 16 tabel. Data simulasi Phase 12.3 tersedia dalam backup privat Phase 14.1. [Keputusan Phase 12.3](docs/DECISIONS.md#phase-123--integrasi-audit-dan-pengujian-dashboard)
 
 ## Verifikasi sistem Phase 13.1
 
 Jalankan `node tests/authentication.mjs --phase13-1` secara bergantian dengan runner lain setelah `total_motor_service_2_test` terverifikasi. Runner memakai Chrome headless, fixture dummy yang dibersihkan setelah pengujian, dan intersep `wa.me`. Screenshot dan log lokal berada di `storage/ui-testing/phase13-1/`.
 
-Untuk memeriksa manifest simulasi, jalankan `tests/development-simulation-audit.php` dengan PHP 8.3 dan `APP_ENV=local`. Audit ini membaca `total_motor_service_2`, manifest, serta backup lokal dan melaporkan jumlah, relasi, perbedaan, dan checksum. [Perintah lengkap dan hasil](docs/TESTING.md#phase-131--system-wide-testing--business-workflow-validation) · [Matriks black-box](docs/TESTING-PHASE-13-1.md)
+Audit historis `tests/development-simulation-audit.php` memerlukan dataset simulasi yang tercatat di manifest. Gunakan bukti Phase 13.1 untuk data tersebut dan `tests/dashboard-audit.php` untuk database operasional Phase 14.1. [Perintah lengkap dan hasil](docs/TESTING.md#phase-131--system-wide-testing--business-workflow-validation) · [Matriks black-box](docs/TESTING-PHASE-13-1.md)
 
 ## Audit dan latihan pemulihan Phase 13.2
 
@@ -686,9 +711,9 @@ node tests/authentication.mjs --phase13-2-benchmark
 & $tmsPhp tests/phase13-2-restore.php
 ```
 
-Runner restore mengisi skema uji dengan fixture dummy. Runner membuat dump snapshot privat dengan `mysqldump --single-transaction`, memeriksa akhir dump serta arahan yang dapat mengganti database, lalu menghitung SHA-256. Runner membuat nama target baru berpola `total_motor_service_2_restore_test_<suffix>` dan berhenti jika nama itu sudah ada. PDO dan klien `mysql` memverifikasi nama target secara eksplisit sebelum import. Runner mencocokkan migrasi, constraint, jumlah baris, checksum, ledger, FIFO, jadwal, histori pengingat, Dashboard dan Laporan. Dump di `storage/phase13-2-restore-*/` dan skema hasil restore disimpan untuk review. Runner membersihkan baris fixture sumber dan memeriksa checksum awal.
+Runner restore mengisi skema uji sementara dengan fixture dummy. Runner membuat dump snapshot privat dengan `mysqldump --single-transaction`, memeriksa akhir dump serta arahan yang dapat mengganti database, lalu menghitung SHA-256. Runner berhenti jika nama target acak `total_motor_service_2_restore_test_<suffix>` sudah ada. PDO dan klien `mysql` memverifikasi nama target sebelum import. Runner mencocokkan migrasi, constraint, jumlah baris, checksum, ledger, FIFO, jadwal, histori pengingat, Dashboard dan Laporan. Runner menghapus skema restore yang dibuatnya, membersihkan fixture sumber, dan memeriksa checksum awal. Dump dummy di `storage/phase13-2-restore-*/` tersedia untuk review.
 
-Backup simulasi pengembangan diverifikasi melalui audit baca-saja manifest dan SHA-256. Bukti import berlaku untuk dump fixture di atas. Deployment memerlukan verifikasi versi layanan yang didukung, konfigurasi HTTPS, akun database berhak minimum, dan prosedur pemulihan pada lingkungan target. [Hasil dan register temuan](docs/TESTING.md#phase-132--security-reliability--performance-audit) · [Dokumentasi mysqldump](https://dev.mysql.com/doc/refman/8.0/en/mysqldump.html)
+Backup simulasi lama diverifikasi melalui audit baca-saja manifest dan SHA-256 pada Phase 13.2. Phase 14.1 membuat dan menguji impor tiga backup baru. Checklist penggunaan lokal mencakup runtime, pembatasan akses, akun database, retensi backup dan prosedur pemulihan. [Hasil dan register temuan](docs/TESTING.md#phase-132--security-reliability--performance-audit) · [Checklist kesiapan lokal](docs/RELEASE-READINESS-PHASE-14.md)
 
 ## Review kandidat rilis Phase 13.3
 

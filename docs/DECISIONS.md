@@ -15,7 +15,7 @@ Rujukan resmi adalah [PRD v1.3 §11](PRD.md#11-register-keputusan-v13).
 | D07 | Pembelian stok dibayar langsung, stok awal tanpa kas keluar. Dua atribut tambahan persediaan disetujui. | Disetujui sebagai baseline, praktik bengkel belum diverifikasi |
 | D08 | Laba sederhana, biaya operasional/nonpenjualan/pembatalan terpisah, tanpa tutup buku. | Disetujui |
 | D09 | Validasi migrasi, constraint, locking, dan histori pada database target. | Phase 02 terverifikasi dengan fixture MySQL. Uji alur dan konkurensi tingkat modul mengikuti Phase 06–09. |
-| D10 | Identitas resmi bengkel, alamat, telepon, dan praktik aktual. | Terbuka, verifikasi sebelum finalisasi nota dan deployment |
+| D10 | Identitas resmi bengkel, alamat, telepon, dan praktik aktual. | Terbuka, verifikasi sebelum finalisasi nota dan rilis lokal |
 
 ## Temuan acuan
 
@@ -529,4 +529,11 @@ MySQL menghitung produk dan agregat dengan `DECIMAL`. `Rupiah::sumDecimals()` me
 - Daftar Transaksi memuat konteks pembatalan hanya untuk nota Proses dengan item pada halaman yang diminta. Seluruh query batch berada pada snapshot baca-saja yang sama. Validator pembatalan tetap dipakai pada daftar, detail dan aksi tulis, termasuk batas tanggal ledger, tagihan snapshot, HPP dan validitas pemakaian. Agregat ledger halaman dipakai bersama untuk penyajian status pembayaran dan kelayakan pembatalan.
 - Daftar Pengingat menggunakan proyeksi ringkas dari eligibility yang juga dipakai Dashboard. Normalisasi WhatsApp, batas H-7 WIB, kepemilikan, status dan penyaringan dituntaskan sebelum menentukan halaman. Data lengkap dan histori diambil untuk ID halaman saja dalam snapshot yang sama. Penilaian kapasitas produksi mempertimbangkan biaya linear yang tersisa. [Bukti benchmark](TESTING.md#benchmark-sebelum-dan-sesudah)
 - Audit skema menggunakan verifikasi migration 001–004. Bukti restore Phase 13.2 dibaca ulang pada target terisolasi yang sudah ada beserta hash dump dan rekonsiliasi. Penulisan fixture Phase 13.3 dibatasi ke skema uji. Koreksi khusus dan nominal pecahan historis, jurnal pengeluaran berbasis sesi, serta gerbang deployment mengikuti keputusan terdahulu. [Register akhir](TESTING.md#register-temuan-dan-keterbatasan-akhir)
+
+## Phase 14.1 — Database Cleanup & Local URL Configuration
+
+- Atas keputusan pengguna, Phase 14 diarahkan pada penggunaan lokal melalui Laragon. URL operasional adalah `http://total-motor-service-2.localhost`, dengan Apache membatasi koneksi proyek ke IPv4 dan IPv6 loopback. Vhost manual memakai `public/` dan aturan penolakan untuk root privat proyek berlaku pada host default. Pengaturan host dan redirect aplikasi tetap mengikuti origin permintaan.
+- Cakupan PRD operasional, ERD, migration 001–004, dan desain tetap berlaku. Bagian lingkungan pada laporan KP mengikuti target localhost dan bukti smoke aktual. Checklist rilis menilai backup/restore, keamanan lokal, UAT, D10 dan perangkat pada target bengkel.
+- Penghapusan mencakup rangkaian simulasi awal dan transaksi review Dashboard D3 beserta relasinya. Phase 14.1 memakai `DELETE` terurut dalam satu transaksi InnoDB, dengan FK aktif dan checksum sumber dibandingkan terhadap arsip yang terverifikasi. Akun administrator ID 1 dan hash password dipertahankan. Penghitung `AUTO_INCREMENT` dibiarkan berlanjut untuk menghindari penggunaan ulang ID pada catatan dan backup sebelumnya.
+- `total_motor_service_2_test` dipakai sebagai nama yang dicadangkan untuk skema sementara setiap rangkaian uji. Jalankan migrasi setelah provisioning dan hapus skema setelah pengujian. Drill restore menghapus target acak yang dibuatnya setelah verifikasi. Backup dan manifest tetap berada di arsip privat. [Prosedur uji](../README.md#menjalankan-uji-dengan-skema-sementara) · [Bukti Phase 14.1](TESTING.md#phase-141--database-cleanup--local-url-configuration)
 - Checkpoint Phase 13.3 menjadi kandidat rilis lokal untuk review. Pengesahan pemilik, pengujian perangkat dan UAT target memakai panduan penerimaan. Review dan persetujuan pengguna membuka Phase 14. [Panduan UAT](UAT-PHASE-13-3.md) · [Checklist kesiapan rilis](RELEASE-READINESS-PHASE-14.md)

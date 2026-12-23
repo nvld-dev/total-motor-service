@@ -18,7 +18,7 @@ Urutan ini memecah tahap fondasi pada PRD §9 menjadi beberapa phase. Acuan pene
 | 11 | Finance & Reports | Pengeluaran, laporan transaksi/persediaan/keuangan, dan angka cutoff historis dapat direkonsiliasi. |
 | 12 | Dashboard Integration | Agregasi dashboard sesuai data sumber dan periode. Tautan perhatian operasional berfungsi. |
 | 13 | Testing & Bug Fixing | Uji penerimaan dan regresi lintas modul, keamanan, responsive, cetak, dan backup/restore pada lingkungan yang relevan tercatat. |
-| 14 | Deployment | D10 terverifikasi. Konfigurasi, backup, akses, HTTPS, dan smoke test lingkungan target tervalidasi. |
+| 14 | Finalisasi rilis lokal | Operasional lokal di Laragon, cleanup proyek dan regresi akhir v1.0.0. Kesiapan akses, backup, UAT dan perangkat dicatat sesuai target localhost. |
 | 15 | Dokumentasi Implementasi KP | Dokumen dan bukti pengujian konsisten dengan implementasi aktual serta membedakan rancangan, data dummy, dan hasil aktual. |
 
 ### Phase 12 — Dashboard Integration
@@ -36,3 +36,11 @@ Urutan ini memecah tahap fondasi pada PRD §9 menjadi beberapa phase. Acuan pene
 | 13.1 | System-wide Testing & Business Workflow Validation | Skenario operasional end-to-end, matriks black-box, penolakan input, navigasi dan Chrome, register temuan, rekonsiliasi serta audit pengembangan baca-saja terdokumentasi. |
 | 13.2 | Security, Reliability & Performance Audit | Verifikasi keamanan mendalam, reliabilitas termasuk backup/restore pada lingkungan relevan, dan pengukuran performa terdokumentasi. Mulai setelah review Phase 13.1. |
 | 13.3 | Bug Fixing, Final Regression & UAT | Temuan diprioritaskan dan ditangani, regresi akhir dijalankan, serta hasil UAT dan verifikasi perangkat yang tersedia dicatat. |
+
+### Phase 14 — Finalisasi rilis lokal
+
+| Subphase | Tahap | Kriteria keluar |
+|---|---|---|
+| 14.1 | Database Cleanup & Local URL Configuration | Backup ketiga skema diverifikasi, simulasi dan skema uji permanen dibersihkan, administrator dan skema dipertahankan, dan akses loopback melalui `http://total-motor-service-2.localhost` lulus smoke serta audit. |
+| 14.2 | Source Code & Project Structure Cleanup | Struktur dan dokumen pengembangan dirapikan sesuai scope yang disetujui, dengan bukti pengujian dan acuan dipertahankan. Menunggu review Phase 14.1. |
+| 14.3 | Final Verification & Release v1.0.0 | Regresi akhir memakai skema sementara yang dibersihkan, smoke lokal dan readiness diverifikasi, status UAT serta perangkat dicatat, dan rilis ditinjau pengguna. |

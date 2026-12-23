@@ -37,7 +37,7 @@ if (process.argv.includes('--standalone')) {
             ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined),
         headless: true, args: ['--no-proxy-server', '--disable-background-networking'],
     });
-    const base = 'http://total-motor-service-2.test';
+    const base = 'http://total-motor-service-2.localhost';
     try {
         for (const [width, height] of [[1440, 1024], [390, 844]]) {
             for (const theme of ['light', 'dark']) {

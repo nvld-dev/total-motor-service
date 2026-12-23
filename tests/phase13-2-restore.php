@@ -112,6 +112,7 @@ if (!mkdir($directory, 0700)) {
 $dump = $directory . '/fixture.sql';
 $user = $schedule = null;
 $fixture = null;
+$targetCreated = false;
 try {
     $seed = require dirname(__DIR__) . '/database/seeders/administrator.php';
     if (!$seed($source, 'restore-' . $tag, bin2hex(random_bytes(18)))) {
@@ -150,6 +151,7 @@ try {
     $exists->execute([$target]);
     equalReport((int) $exists->fetchColumn(), 0, 'Nama target restore belum tersedia');
     $admin->exec("CREATE DATABASE `$target` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");
+    $targetCreated = true;
     $restored = Database::connect($restoreSettings);
     equalReport($restored->query('SELECT DATABASE()')->fetchColumn(), $target, 'Koneksi PDO target restore');
     equalReport($restored->query('SHOW FULL TABLES')->fetchAll(), [], 'Target restore kosong');
@@ -175,18 +177,26 @@ try {
         'bytes' => $bytes, 'dump_ms' => $dumpMs, 'restore_ms' => $restoreMs, 'schema' => $schema, 'rows' => $counts,
         'checksum_tables' => count($checksums), 'reconciliation' => $expectedRead];
 } finally {
-    if ($source->inTransaction()) {
-        $source->rollBack();
+    try {
+        if ($targetCreated) {
+            $restored = null;
+            $admin->exec("DROP DATABASE `$target`");
+        }
+    } finally {
+        if ($source->inTransaction()) {
+            $source->rollBack();
+        }
+        if ($user !== null) {
+            $source->beginTransaction();
+            $source->prepare('DELETE FROM idempotency_keys WHERE id_user = ?')->execute([$user]);
+            $source->prepare('DELETE FROM riwayat_pengingat WHERE id_jadwal = ? AND id_user = ?')->execute([$schedule, $user]);
+            $source->prepare('DELETE FROM jadwal_servis WHERE id_jadwal = ?')->execute([$schedule]);
+            $fixture?->cleanup();
+            $source->prepare('DELETE FROM users WHERE id_user = ?')->execute([$user]);
+            $source->commit();
+        }
+        equalReport(financialChecksums($source), $baseline, 'Checksum sumber kembali ke baseline setelah cleanup fixture');
     }
-    if ($user !== null) {
-        $source->beginTransaction();
-        $source->prepare('DELETE FROM idempotency_keys WHERE id_user = ?')->execute([$user]);
-        $source->prepare('DELETE FROM riwayat_pengingat WHERE id_jadwal = ? AND id_user = ?')->execute([$schedule, $user]);
-        $source->prepare('DELETE FROM jadwal_servis WHERE id_jadwal = ?')->execute([$schedule]);
-        $fixture?->cleanup();
-        $source->prepare('DELETE FROM users WHERE id_user = ?')->execute([$user]);
-        $source->commit();
-    }
-    equalReport(financialChecksums($source), $baseline, 'Checksum sumber kembali ke baseline setelah cleanup fixture');
 }
-echo json_encode($result + ['source_cleanup_verified' => true], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . PHP_EOL;
+echo json_encode($result + ['source_cleanup_verified' => true, 'restore_target_removed' => true],
+    JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . PHP_EOL;

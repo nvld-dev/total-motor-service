@@ -1,6 +1,6 @@
 # Progres proyek
 
-**Pembaruan** 15 Desember 2026 (WIB)
+**Pembaruan** 24 Desember 2026 (WIB)
 
 | Phase | Status aktual |
 |---|---|
@@ -47,8 +47,18 @@
 | 12.2 — Dashboard UI & Data Visualization | Dashboard D3 Enhanced dan standar KPI global disetujui pengguna sebagai acuan Phase 12.3. |
 | 12.3 — Integrasi, audit, dan pengujian Dashboard | Definition of Done Phase 12 terpenuhi. Regresi 28/28, Chrome, audit baca-saja, checksum pengembangan dan skema lulus. Hasil siap ditinjau pengguna. |
 | 13.1 — System-wide Testing & Business Workflow Validation | Kriteria teknis selesai dan siap ditinjau. Skenario terpadu A–E, matriks black-box, navigasi Chrome, dan audit pengembangan tersedia. |
-| 13.2 — Security, Reliability & Performance Audit | Audit, benchmark, regresi terarah dan restore fixture terverifikasi. Runtime dan HTTPS produksi masih menjadi gerbang deployment. |
-| 13.3 — Bug Fixing, Final Regression & UAT | Selesai secara teknis. Regresi aplikasi 31/31 lulus. Kandidat rilis lokal untuk review, dengan UAT dan persetujuan produksi terbuka. |
+| 13.2 — Security, Reliability & Performance Audit | Audit, benchmark, regresi terarah dan restore fixture terverifikasi. Kesiapan target mengikuti keputusan rilis lokal Phase 14.1. |
+| 13.3 — Bug Fixing, Final Regression & UAT | Selesai secara teknis. Regresi aplikasi 31/31 lulus. UAT pengguna dan perangkat tetap terbuka. |
+| 14.1 — Database Cleanup & Local URL Configuration | Selesai secara teknis dan siap ditinjau. Tiga backup terverifikasi, 136 baris simulasi serta dua skema uji dihapus, dan smoke URL baru lulus. |
+| 14.2 — Source Code & Project Structure Cleanup | Menunggu review dan persetujuan pengguna. |
+| 14.3 — Final Verification & Release v1.0.0 | Dijadwalkan setelah Phase 14.2. |
+
+## Phase 14.1 — Database Cleanup & Local URL Configuration
+
+- Checkpoint awal `f411b59` bersih. Seluruh checksum operasional sama dengan bukti Phase 13.3. Arsip privat memuat tiga dump, manifest pemulihan dan salinan vhost sebelum perubahan. Ketiga impor ulang lulus dan skema pemulihannya dibersihkan.
+- Database `total_motor_service_2` memuat satu administrator aktif. Jumlah baris, PK, pemeriksaan skema, dan audit nol selisih tercatat dalam TESTING. Schema drift dan FK orphan menghasilkan nol temuan.
+- Apache melayani `http://total-motor-service-2.localhost` melalui `public/` dari loopback. Login administrator, logout, menu, tema, empty state, dan proteksi akses privat lulus. Screenshot desktop dan mobile tersedia di `storage/phase14-1/`.
+- Penutupan Phase 14.1 diajukan untuk review. UAT bengkel, perangkat fisik, D10, dan verifikasi akhir rilis tetap tercatat. [Bukti Phase 14.1](TESTING.md#phase-141--database-cleanup--local-url-configuration) · [Kesiapan lokal](RELEASE-READINESS-PHASE-14.md)
 
 ## Phase 13.3 — Bug Fixing, Final Regression & UAT
 
