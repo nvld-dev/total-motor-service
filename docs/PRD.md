@@ -342,7 +342,7 @@ Persetujuan pengguna: 9 Desember 2026, setelah usulan finalisasi D01–D08 dan t
 | D07 | Pembelian langsung dibayar; stok awal bukan kas keluar; dua atribut persediaan tambahan. | Disetujui |
 | D08 | Laba sederhana, biaya operasional/nonpenjualan/pembatalan terpisah, tanpa tutup buku. | Disetujui |
 | D09 | Validasi migrasi, constraints, locking, histori pada database target. | Belum diuji — Phase 02 dan modul terkait |
-| D10 | Alamat lengkap, telepon, identitas resmi nota dan praktik aktual bengkel. | Belum terverifikasi — sebelum deployment |
+| D10 | Alamat lengkap, WhatsApp resmi, identitas nota dan praktik aktual bengkel. | Phase 14.3 menyetujui nama Total Motor Service 2 pada nota. Alamat dan WhatsApp resmi menunggu konfirmasi. Praktik aktual diperiksa melalui UAT. |
 | D11 | Satu tabel teknis untuk idempotensi persisten. | Disetujui — Phase 07.1 |
 | D12 | Koreksi dengan alokasi tambahan atau pengembalian ke batch asal dan histori utuh. | Disetujui — Phase 07.1 |
 | D13 | Snapshot harga dikunci saat detail item pertama kali berhasil disimpan. | Disetujui — Phase 07.1 |

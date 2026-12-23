@@ -175,7 +175,7 @@ Header nomor nota, pelanggan/nopol snapshot, tanggal, status transaksi dan statu
 
 ### Nota 58 mm
 
-Preview putih dengan teks hitam pada kedua tema. Wordmark, identitas bengkel yang terverifikasi, nomor nota, tanggal, pelanggan/nopol bila ada, item/qty/harga/subtotal, diskon, total, dibayar, kembalian jika relevan, sisa tagihan, status transaksi dan pembayaran; untuk batal tampilkan status batal/refund relevan. Tanpa HPP/laba. Tombol cetak membuka dialog browser setelah preview; ukuran aktual perlu diuji pada printer 58 mm.
+Preview putih dengan teks hitam pada kedua tema. Header identitas menampilkan Total Motor Service 2. Alamat dan WhatsApp resmi ditampilkan ketika konfigurasinya diisi. Nilainya dikosongkan pada Phase 14.3 sambil menunggu konfirmasi. Nota memuat nomor nota, tanggal, pelanggan/nopol bila ada, item/qty/harga/subtotal, diskon, total, dibayar, kembalian jika relevan, sisa tagihan, serta status transaksi dan pembayaran. Nota batal menampilkan status batal dan informasi refund yang relevan. HPP dan laba tersedia di laporan internal. Tombol cetak membuka dialog browser setelah preview. Ukuran aktual perlu diuji pada printer 58 mm.
 
 ### Riwayat servis dan pengingat
 

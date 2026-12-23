@@ -25,7 +25,12 @@ View::render('components/page-header', [
 <article class="thermal-receipt" aria-labelledby="receipt-number">
     <header class="thermal-receipt__heading">
         <p class="thermal-receipt__workshop"><?= View::e($workshopName) ?></p>
-        <p><?= View::e($workshopCity) ?></p>
+        <?php if ($workshopAddress !== ''): ?>
+            <p><?= View::e($workshopAddress) ?></p>
+        <?php endif; ?>
+        <?php if ($workshopWhatsApp !== ''): ?>
+            <p>WhatsApp: <?= View::e($workshopWhatsApp) ?></p>
+        <?php endif; ?>
         <h2 id="receipt-number"><?= View::e($header['no_nota']) ?></h2>
         <?php if ($refund !== null): ?><p class="thermal-receipt__canceled">BATAL</p><?php endif; ?>
     </header>

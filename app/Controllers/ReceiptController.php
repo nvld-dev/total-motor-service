@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Helpers\Database;
+use App\Helpers\Environment;
 use App\Helpers\View;
 use App\Helpers\WebResponse;
 use App\Services\Csrf;
@@ -39,7 +40,12 @@ final class ReceiptController
                 'suku-cadang' => '/suku-cadang', 'jasa-servis' => '/jasa-servis', 'persediaan' => '/persediaan'],
             'active' => 'transaksi', 'page' => 'pages/receipt', 'script' => '/assets/js/receipt.js',
             'stylesheet' => '/assets/css/receipt.css',
-            'pageData' => ['receipt' => $receipt, 'workshopName' => $this->config['name'], 'workshopCity' => $this->config['city']],
+            'pageData' => [
+                'receipt' => $receipt,
+                'workshopName' => $this->config['name'],
+                'workshopAddress' => trim(Environment::get('WORKSHOP_ADDRESS') ?? ''),
+                'workshopWhatsApp' => trim(Environment::get('WORKSHOP_WHATSAPP') ?? ''),
+            ],
             'accountName' => $account['nama'], 'csrfToken' => $this->csrf->token(),
         ]);
     }

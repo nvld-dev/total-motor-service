@@ -6,7 +6,6 @@ const cwd = fileURLToPath(new URL('../', import.meta.url));
 const files = globSync([
     'frontend/**/*.mjs',
     'public/assets/js/**/*.js',
-    'tests/**/*.mjs',
 ], { cwd }).sort();
 
 for (const file of files) {

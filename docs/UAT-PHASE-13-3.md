@@ -1,6 +1,6 @@
 # Panduan UAT Total Motor Service 2
 
-Administrator menjalankan skenario pada lingkungan uji penerimaan dengan akun dan data dummy. Pemilik bengkel memeriksa hasil terhadap pekerjaan harian dan mencatat keputusan setelah pengujian. Gunakan waktu WIB dan samarkan data pelanggan pada bukti yang dibagikan. Bukti regresi otomatis tersedia di [TESTING](TESTING.md#arsip-historis).
+Administrator menjalankan skenario pada lingkungan uji penerimaan dengan akun dan data dummy. Pemilik bengkel memeriksa hasil terhadap pekerjaan harian dan mencatat keputusan setelah pengujian. Gunakan waktu WIB dan samarkan data pelanggan pada bukti yang dibagikan. Lingkungan sementara dapat dijalankan dengan `start-uat.ps1` dari toolkit. [Cara pemulihan toolkit](TESTING.md#menjalankan-uji-dengan-skema-sementara)
 
 | Isian pelaksanaan | Diisi penguji |
 |---|---|
@@ -32,6 +32,7 @@ Siapkan dua pelanggan dummy, satu kendaraan, satu jasa, satu SKU aktif dan nota 
 | UAT-15 | Pengeluaran | Akun aktif dan kategori uji tersedia | Catat biaya listrik Rp25.000, cari, edit keterangan, lalu buka detail dan laporan periode yang sama. | Satu catatan Rp25.000 muncul pada kategori yang benar serta ikut menghitung pengeluaran operasional dan kas keluar. | | | | |
 | UAT-16 | Laporan keuangan | Periode mencakup nota, pembayaran, refund, pembelian dan pengeluaran uji | Buka ringkasan, transaksi, persediaan, pendapatan, pengeluaran, arus kas, piutang dan keuntungan. Cocokkan dengan nota dan ledger. Coba rentang terbalik. | Omzet mengikuti transaksi Selesai, kas mengikuti penerimaan/pengeluaran aktual, dan HPP mengikuti FIFO. Refund, biaya, piutang dan posisi stok cocok dengan sumber. Rentang terbalik mendapat validasi. | | | | |
 | UAT-17 | Mobile | Ponsel Android, akun dan data dummy | Masuk, buka tutup Menu, ubah tema, filter daftar, buka modal, coba satu alur POS dan periksa tombol simpan saat keyboard muncul. Ulangi dengan orientasi lain. | Navigasi, input, modal dan aksi sentuh dapat dipakai. Nominal terbaca utuh. Konten bisa digulir dan tombol penting tetap dapat dijangkau. | | | | |
+| UAT-18 | Master jasa dan suku cadang | Lingkungan UAT kosong | Sebelum UAT-04, tambahkan jasa bertarif Rp100.000 dan SKU dengan harga jual Rp50.000. Cari lagi keduanya dan periksa kolom tarif, harga dan status. | Jasa dan SKU aktif dapat dipilih pada POS. Kuantitas stok SKU mengikuti mutasi melalui Persediaan. | | | | |
 
 ## Checklist perangkat fisik
 

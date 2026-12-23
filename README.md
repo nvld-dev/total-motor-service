@@ -1,4 +1,4 @@
-# Total Motor Service 2
+# Total Motor Service 2 v1.0.0
 
 Sistem informasi manajemen internal Bengkel Mobil Total Motor Service 2. Administrator memakai aplikasi ini untuk mengelola kegiatan bengkel dan memantau hasilnya. Antarmuka menggunakan bahasa Indonesia, waktu WIB dan rupiah.
 
@@ -17,7 +17,7 @@ Sistem informasi manajemen internal Bengkel Mobil Total Motor Service 2. Adminis
 ## Instalasi dan menjalankan di Laragon
 
 1. Tempatkan proyek di `C:\laragon\www\total-motor-service-2`. Jalankan Apache dan MySQL dari Laragon.
-2. Untuk instalasi baru, salin `.env.example` ke `.env`. Isi `DB_USER`, `DB_PASSWORD` dan parameter koneksi MySQL dengan nilai lokal. Gunakan `APP_ENV=local` serta `DB_NAME=total_motor_service_2`. Simpan `.env` di root privat proyek.
+2. Untuk instalasi baru, salin `.env.example` ke `.env`. Isi `DB_USER`, `DB_PASSWORD` dan parameter koneksi MySQL dengan nilai lokal. Gunakan `APP_ENV=local` serta `DB_NAME=total_motor_service_2`. Simpan `.env` di root privat proyek. Biarkan `WORKSHOP_ADDRESS` dan `WORKSHOP_WHATSAPP` kosong sampai nilai resmi dikonfirmasi. Dengan konfigurasi tersebut, header nota menampilkan nama Total Motor Service 2.
 3. Untuk instalasi baru, jalankan migrasi dari root proyek. Untuk memeriksa instalasi yang sudah ada, jalankan `--verify`. Gunakan PHP 8.3 secara eksplisit bila PATH Laragon menunjuk versi lain.
 
    ```powershell
@@ -77,8 +77,10 @@ try {
 | `config/` | Pengaturan aplikasi, database, sesi dan navigasi |
 | `database/` | Migration 001–004, DBML, seeder dan audit CLI |
 | `frontend/` | Sumber Tailwind dan skrip build aset |
-| `storage/` | Sesi privat, log dan keluaran tes lokal |
-| `tests/` dan `docs/` | Runner, fixture dummy, spesifikasi dan panduan pengujian |
+| `storage/` | Sesi dan log runtime privat |
+| `docs/` | Aturan bisnis, desain, skema, panduan UAT dan hasil verifikasi |
+
+Migration 001–004 membentuk 16 tabel InnoDB, termasuk 15 tabel bisnis dan tabel teknis `idempotency_keys`. Skema memiliki 130 atribut, 24 foreign key dan 24 CHECK. [Kamus data dan ERD](docs/DATABASE.md)
 
 ## Build frontend
 
@@ -92,10 +94,23 @@ npm.cmd run check:js
 
 ## Backup dan pemeliharaan
 
-- Simpan dump MySQL di luar proyek dan DocumentRoot, misalnya di direktori privat `%LOCALAPPDATA%\TMS2-Archive` dengan izin NTFS terbatas. Gunakan `mysqldump --single-transaction --quick --hex-blob` untuk skema InnoDB. Masukkan password melalui prompt klien dan gunakan `--result-file` agar dump tersimpan langsung dari klien. Catat waktu WIB, ukuran dan SHA-256.
-- Verifikasi backup melalui impor ke skema baru yang terisolasi dan bandingkan definisi serta jumlah baris sebelum menghapus skema verifikasi. Gunakan koordinasi dengan administrator sebelum mengembalikan backup ke database bengkel.
-- Gunakan `database/migrate.php --verify` untuk memeriksa skema. Gunakan `database/audit-inventory.php` dan `database/audit-transactions.php` untuk audit baca-saja. Periksa `storage/logs/app.log` untuk metadata kesalahan. Simpan kredensial, dump, log dan data pelanggan di luar Git.
-- Jalankan fixture dengan `APP_ENV=test` dan skema sementara `total_motor_service_2_test`. [Prosedur pengujian terisolasi](docs/TESTING.md#menjalankan-uji-dengan-skema-sementara)
+1. Simpan dump di folder privat di luar proyek dan DocumentRoot. Gunakan akun backup yang berwenang dan masukkan password pada prompt klien. Contoh berikut memakai bin MySQL Laragon pada PATH.
+
+   ```powershell
+   $tmsUser = Read-Host 'Akun MySQL untuk backup'
+   $tmsBackup = Join-Path $env:LOCALAPPDATA ('TMS2-Archive\total_motor_service_2-' + (Get-Date -Format yyyyMMdd-HHmmss) + '.sql')
+   mysqldump.exe --protocol=TCP --host=127.0.0.1 --port=3306 "--user=$tmsUser" --password --single-transaction --quick --hex-blob "--result-file=$tmsBackup" total_motor_service_2
+   if ($LASTEXITCODE -ne 0) { throw 'Backup MySQL gagal.' }
+   Get-Item -LiteralPath $tmsBackup | Select-Object Length
+   Get-FileHash -LiteralPath $tmsBackup -Algorithm SHA256
+   ```
+
+2. Untuk membuktikan backup dapat dipulihkan, buat skema verifikasi kosong dengan nama unik, misalnya `total_motor_service_2_restore_yyyymmddhhmmss`, menggunakan `utf8mb4_0900_ai_ci`. Buka klien `mysql` dengan skema verifikasi sebagai target, jalankan `SELECT DATABASE();` dan periksa namanya, lalu jalankan `SOURCE C:/path/privat/backup.sql` dari klien. Bandingkan definisi tabel dan jumlah baris dengan catatan backup. Bersihkan skema khusus verifikasi setelah selesai.
+3. Untuk restore operasional, sepakati jadwal dan backup keadaan terbaru dengan administrator. Gunakan dump yang telah diverifikasi, hentikan pencatatan selama pemulihan, dan pastikan target benar sebelum melakukan perubahan. Setelah restore, jalankan `database/migrate.php --verify`, `database/audit-inventory.php`, `database/audit-transactions.php` dan smoke login. Simpan kredensial, dump, log dan data pelanggan di luar Git.
+
+## Maintenance toolkit dan status penerimaan
+
+Toolkit berada di `%LOCALAPPDATA%\TMS2-Archive\phase14-3-20261224-a4240cb`. Buka `workspace/storage/phase14-3/RESTORE.md` di dalam arsip untuk memverifikasi manifest, memulihkan runner dan menyiapkan UAT pada skema sementara. Bukti teknis dan status penerimaan tercatat di laporan verifikasi. [Hasil Phase 14.3](docs/PHASE-14.3.md) · [Panduan UAT](docs/UAT-PHASE-13-3.md)
 
 ## Dokumentasi
 

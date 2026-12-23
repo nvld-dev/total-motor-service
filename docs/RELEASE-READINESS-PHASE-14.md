@@ -11,10 +11,12 @@ Target penggunaan adalah Laragon pada komputer bengkel melalui `http://total-mot
 | Lulus 14.1 | Administrator, cookie, logout dan CSRF | Akun aktif ID 1 dan hash dipertahankan. Login, rotasi ID, scope host, HttpOnly, SameSite=Lax, penolakan logout tanpa token dan invalidasi sesi lulus. |
 | Lulus 14.1 | Isolasi data dan backup | Hanya skema operasional proyek yang tersisa. Tiga dump masuk arsip NTFS privat, diverifikasi dengan restore terisolasi dan SHA-256. Skema uji dan restore sementara dibersihkan. |
 | Lulus 14.1 | Smoke aplikasi kosong | Dashboard dengan enam KPI nol, 15 halaman modul, aset lokal, tema terang dan gelap, navigasi mobile, filter, pencarian, paginasi kosong dan dialog lulus. |
-| Lulus 14.2 | Struktur proyek dan verifikasi terarah | Rute demo mengembalikan 404. Build, smoke, regresi terarah, arsip privat dan checksum operasional terverifikasi. [Laporan](PHASE-14.2.md) |
+| Lulus 14.2 | Struktur proyek dan verifikasi terarah | Rute demo mengembalikan 404. Build, smoke, regresi terarah, arsip privat dan checksum operasional terverifikasi. [Arsip Phase 14.2](TESTING.md#arsip-historis) |
 | Terbuka | Runtime, hak DB, log dan kebijakan backup | Tinjau patch runtime lokal, cakupan izin akun DB, retensi log, jadwal backup rutin, retensi arsip, salinan terpisah dan penanggung jawab pemulihan. Catat persetujuan pemilik bengkel. |
-| Terbuka | Identitas bengkel D10 | Konfirmasi identitas, alamat dan WhatsApp resmi pada nota dan pengingat. |
-| Terbuka | Perangkat dan UAT | Jalankan panduan UAT bersama administrator dan pemilik. Verifikasi printer thermal 58 mm, scanner, tampilan mobile, pembaca layar dan alur WhatsApp manual dengan izin. |
-| Phase 14.3 | Artefak dan verifikasi akhir | Jalankan regresi akhir pada skema uji sementara, tinjau smoke di localhost, dokumentasikan hasil serta catat persetujuan dan checkpoint rilis. |
+| Konfirmasi sebagian | Identitas bengkel D10 | Nama Total Motor Service 2 disetujui pada nota. Alamat dan WhatsApp resmi menunggu konfirmasi dan field disembunyikan selama kosong. |
+| Belum Diuji | Perangkat dan UAT | Siapkan UAT bersama administrator dan pemilik. Perangkat fisik belum tersedia. [Panduan UAT dan perangkat](UAT-PHASE-13-3.md) |
+| Lulus 14.3 | Regresi, Chrome, database dan arsip | 31 suite lulus. Chrome mencakup tujuh viewport dan dua tema. Database bersih dengan checksum identik. Toolkit disimpan di arsip privat. [Laporan Phase 14.3](PHASE-14.3.md) |
+| Lulus 14.3 | Restart Laragon | Apache dan MySQL aktif setelah restart oleh pengguna. Smoke HTTP, migration dan checksum operasional lulus. |
+| Disetujui | Penetapan rilis lokal v1.0.0 | Pengguna menyetujui commit dan annotated tag lokal dengan UAT, perangkat fisik, alamat dan WhatsApp resmi yang masih tertunda. [Laporan Phase 14.3](PHASE-14.3.md) |
 
 Bukti teknis dan batas uji lokal tercatat di TESTING. Panduan UAT tetap menjadi acuan verifikasi pengguna. [Bukti Phase 14.1](TESTING.md#arsip-historis) · [Panduan UAT](UAT-PHASE-13-3.md)
