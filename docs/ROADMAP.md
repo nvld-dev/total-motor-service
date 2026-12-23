@@ -42,5 +42,5 @@ Urutan ini memecah tahap fondasi pada PRD §9 menjadi beberapa phase. Acuan pene
 | Subphase | Tahap | Kriteria keluar |
 |---|---|---|
 | 14.1 | Database Cleanup & Local URL Configuration | Backup ketiga skema diverifikasi, simulasi dan skema uji permanen dibersihkan, administrator dan skema dipertahankan, dan akses loopback melalui `http://total-motor-service-2.localhost` lulus smoke serta audit. |
-| 14.2 | Source Code & Project Structure Cleanup | Struktur dan dokumen pengembangan dirapikan sesuai scope yang disetujui, dengan bukti pengujian dan acuan dipertahankan. Menunggu review Phase 14.1. |
+| 14.2 | Source Code & Project Structure Cleanup | Struktur proyek, aset dan dokumen dirapikan. Demo development dihapus, bukti dipindahkan ke arsip privat, dan regresi terarah memverifikasi baseline aplikasi serta checksum operasional. |
 | 14.3 | Final Verification & Release v1.0.0 | Regresi akhir memakai skema sementara yang dibersihkan, smoke lokal dan readiness diverifikasi, status UAT serta perangkat dicatat, dan rilis ditinjau pengguna. |

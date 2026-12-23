@@ -12,7 +12,7 @@ if ($csrfToken !== null) {
 <div class="app-shell">
     <?php View::render('partials/sidebar', compact('appName', 'navigation', 'active', 'navigationUrls', 'csrfToken')); ?>
     <div class="app-workspace">
-        <?php View::render('partials/topbar', compact('title', 'compactTitle', 'notifications', 'accountName', 'csrfToken')); ?>
+        <?php View::render('partials/topbar', compact('title', 'compactTitle', 'accountName')); ?>
         <main id="konten" class="app-content" tabindex="-1">
             <?php View::render('partials/flash', ['messages' => $pageData['flash'] ?? []]); ?>
             <?php View::render($page, $pageData); ?>
@@ -32,5 +32,4 @@ if ($csrfToken !== null) {
         'action' => ['label' => 'Keluar', 'type' => 'submit', 'form' => 'logout-form'],
     ]); ?>
 <?php endif; ?>
-<?php View::render('partials/module-placeholder'); ?>
 <?php View::render('components/toast-region'); ?>

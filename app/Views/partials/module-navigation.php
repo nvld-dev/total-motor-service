@@ -10,7 +10,7 @@ use App\Helpers\View;
             <ul>
                 <?php foreach ($items as $key => [$label, $icon]): ?>
                     <?php
-                        $isActive = $active === $key || ($key === 'transaksi' && $active === 'transaksi-baru');
+                    $isActive = $active === $key || ($key === 'transaksi' && $active === 'transaksi-baru');
                     $href = $navigationUrls[$key] ?? null;
                     ?>
                     <li class="module-item">
@@ -21,11 +21,6 @@ use App\Helpers\View;
                         <?php elseif ($key === 'keluar' && isset($csrfToken)): ?>
                             <button class="module-link" type="submit" form="logout-form"
                                 data-open-dialog="logout-confirmation" aria-haspopup="dialog">
-                                <?php View::icon($icon, 18); ?><span class="module-label"><?= View::e($label) ?></span>
-                            </button>
-                        <?php else: ?>
-                            <button class="module-link" type="button" aria-haspopup="dialog"
-                                data-module="<?= View::e($label) ?>">
                                 <?php View::icon($icon, 18); ?><span class="module-label"><?= View::e($label) ?></span>
                             </button>
                         <?php endif; ?>

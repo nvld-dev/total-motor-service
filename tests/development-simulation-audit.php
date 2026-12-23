@@ -19,8 +19,12 @@ $pdo = Database::connect($settings);
 if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== 'total_motor_service_2') {
     throw new RuntimeException('Nama skema pengembangan tidak sesuai.');
 }
-$simulation = dirname(__DIR__) . '/storage/dashboard-d3-simulation/';
-$manifestPath = $simulation . 'manifest.json';
+$simulation = rtrim($argv[1] ?? dirname(__DIR__) . '/storage/dashboard-d3-simulation', '/\\');
+$manifestPath = $simulation . '/manifest.json';
+if (!is_file($manifestPath)) {
+    fwrite(STDERR, "Berikan direktori arsip simulasi sebagai argumen.\n");
+    exit(1);
+}
 $contents = file_get_contents($manifestPath);
 $manifest = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
 if (($manifest['state'] ?? null) !== 'complete' || count($manifest['baseline']) !== 16
@@ -28,7 +32,7 @@ if (($manifest['state'] ?? null) !== 'complete' || count($manifest['baseline']) 
     || !preg_match('/\Abackup-total_motor_service_2-\d{8}-\d{6}\.sql\z/', $manifest['backup'])) {
     throw new RuntimeException('Manifest simulasi tidak sesuai format baseline.');
 }
-$backupPath = $simulation . $manifest['backup'];
+$backupPath = $simulation . '/' . $manifest['backup'];
 $backupHash = hash_file('sha256', $backupPath);
 $before = financialChecksums($pdo);
 $detail = ReadSnapshot::run($pdo, static function () use ($pdo, $manifest): array {

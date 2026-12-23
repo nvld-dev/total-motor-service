@@ -16,11 +16,10 @@ const routes = [
     ['/pengingat-servis', 3, 3, 1],
     ['/pengeluaran', 3, 3, 1],
     ['/laporan', 3, 3, 1],
-    ['/dev/ui', 3, 3, 1],
 ];
 const screenshots = new URL('../storage/ui-testing/phase12-3/kpi/', import.meta.url);
 
-export async function kpiBrowserTests({ base, client, login, server, php, root, tag, username, password }) {
+export async function kpiBrowserTests({ base, client, login, php, root, tag, username, password }) {
     const agent = client(base);
     assert.equal((await login(agent)).status, 303);
     const initial = await agent.request('/persediaan');
@@ -50,14 +49,13 @@ export async function kpiBrowserTests({ base, client, login, server, php, root, 
             });
             assert.equal(receipt.status, 201, receipt.body);
         }
-        const showcase = await server({ APP_ENV: 'local' });
-        await runMatrix({ base, showcase, username, password });
+        await runMatrix({ base, username, password });
     } finally {
         inventoryFixture('cleanup');
     }
 }
 
-async function runMatrix({ base, showcase, username, password }) {
+async function runMatrix({ base, username, password }) {
     const library = process.env.TMS_PLAYWRIGHT_PATH
         ? pathToFileURL(process.env.TMS_PLAYWRIGHT_PATH)
         : new URL('../storage/ui-testing/node_modules/playwright-core/index.mjs', import.meta.url);
@@ -86,7 +84,7 @@ async function runMatrix({ base, showcase, username, password }) {
                     await dashboardCases(page, width, theme);
                     for (const [route, count, tablet, mobile] of routes) {
                         const columns = width >= 1024 ? count : width === 768 ? tablet : mobile;
-                        const response = await page.goto((route === '/dev/ui' ? showcase : base) + route);
+                        const response = await page.goto(base + route);
                         assert.equal(response.status(), 200, route);
                         await page.locator('.kpi-grid:visible').waitFor();
                         const sizes = await inspect(page, { route, columns, theme, width, count, sidebar: 'expanded' });

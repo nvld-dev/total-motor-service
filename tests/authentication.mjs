@@ -135,7 +135,7 @@ async function requestTests(base) {
     assert.equal(method.headers.get('allow'), 'POST');
     assert.equal((await guest.request('/login', { method: 'PUT' })).status, 405);
     assert.equal((await guest.request('/dashboard', { method: 'POST' })).status, 405);
-    pass('Root, rute tamu, metode HTTP, akses JSON, dan blokir showcase pada APP_ENV=test');
+    pass('Root, rute tamu, metode HTTP, akses JSON, dan 404 rute development pada APP_ENV=test');
 
     const agent = client(base);
     const page = await agent.request('/login', { headers: { 'X-Forwarded-Proto': 'https' } });
@@ -309,7 +309,7 @@ async function deploymentTests() {
     const unavailable = await login(broken);
     assert.equal(unavailable.status, 500);
     check(unavailable.body.trim() === 'Terjadi kesalahan internal.', 'Kesalahan database harus generik.');
-    pass('Mode production menutup showcase dan HTTP, sinyal HTTPS server mengaktifkan Secure, dan error MySQL generik');
+    pass('Mode production menolak HTTP, rute development 404, sinyal HTTPS server mengaktifkan Secure, dan error MySQL generik');
 }
 
 async function cleanup() {
@@ -333,7 +333,10 @@ try {
     fixturesCreated = true;
     pass('Seeder Phase 02 membuat tiga akun dummy dan menyimpan hash pada database uji');
     const base = await server();
-    if (process.argv.includes('--phase13-1')) {
+    if (process.argv.includes('--field-focus')) {
+        const { fieldFocusBrowserTests } = await import('./field-focus-browser.mjs');
+        await fieldFocusBrowserTests(base, { username, password });
+    } else if (process.argv.includes('--phase13-1')) {
         const { systemWorkflowTests } = await import('./system-workflow.mjs');
         await systemWorkflowTests({ base, client, login, php, root, tag, password });
     } else if (process.argv.includes('--phase13-2-security')) {
@@ -395,7 +398,7 @@ try {
         await servicePosTests({ base, php, root, tag, username, password });
     } else if (process.argv.includes('--kpi')) {
         const { kpiBrowserTests } = await import('./kpi-browser.mjs');
-        await kpiBrowserTests({ base, client, login, server, php, root, tag, username, password });
+        await kpiBrowserTests({ base, client, login, php, root, tag, username, password });
     } else if (process.argv.includes('--service-history')) {
         const { serviceHistoryTests } = await import('./service-history.mjs');
         await serviceHistoryTests({ base, client, login, php, root, tag, username, password });

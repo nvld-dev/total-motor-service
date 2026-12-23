@@ -18,7 +18,7 @@ export async function phase13SecurityTests({ base, client, login, root, server, 
     const source = await readFile(path.join(root, 'routes/web.php'), 'utf8');
     const routes = [...source.matchAll(/^    '([^']+)' => \[\r?\n([\s\S]*?)^    \],/gm)];
     assert.ok(routes.length >= 60, 'Inventaris rute harus mencakup seluruh modul.');
-    const exceptions = new Map([['/', 'optional'], ['/login', 'guest'], ['/dev/ui', 'public']]);
+    const exceptions = new Map([['/', 'optional'], ['/login', 'guest']]);
     const guest = client(base);
     const agent = client(base);
     assert.equal((await login(agent)).status, 303);

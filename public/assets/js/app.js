@@ -1,6 +1,4 @@
 import './overlays.js';
-import { closeDropdown } from './dropdowns.js';
-import { initShowcase } from './showcase.js';
 
 if (document.querySelector('meta[name="csrf-token"]')) {
     window.addEventListener('pagehide', (event) => {
@@ -45,15 +43,6 @@ export function showToast(kind, message) {
     }, 7000);
 }
 
-document.addEventListener('click', (event) => {
-    const trigger = event.target.closest('[data-toast]');
-    if (!trigger) return;
-
-    const dropdown = trigger.closest('details[data-dropdown]');
-    if (dropdown) closeDropdown(dropdown, true);
-    showToast(trigger.dataset.toast, trigger.dataset.message);
-});
-
 const sidebar = document.querySelector('#desktop-sidebar .module-navigation');
 if (sidebar) {
     const positionTooltip = (event) => {
@@ -70,8 +59,6 @@ if (sidebar) {
         if (current) positionTooltip({ target: current });
     });
 }
-
-initShowcase(showToast);
 
 function setKpiTooltip(info, open) {
     info.querySelector('button').setAttribute('aria-expanded', String(open));

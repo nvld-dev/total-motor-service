@@ -1,16 +1,11 @@
 <?php
 declare(strict_types=1);
 
-use App\Controllers\ShowcaseController;
 use App\Helpers\WebResponse;
 
 $home = static function (?array $account): void {
     WebResponse::redirect($account === null ? '/login' : '/dashboard');
 };
-$showcase = static function () use ($config): void {
-    ShowcaseController::show($config);
-};
-
 return [
     '/' => [
         'access' => 'optional',
@@ -276,10 +271,5 @@ return [
     ],
     '/logout' => [
         'methods' => ['POST' => $authController->logout(...)],
-    ],
-    '/dev/ui' => [
-        'environment' => 'local',
-        'access' => 'public',
-        'methods' => ['GET' => $showcase, 'HEAD' => $showcase],
     ],
 ];

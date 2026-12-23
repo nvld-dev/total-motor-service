@@ -49,12 +49,8 @@ dialogs.forEach((dialog) => {
 });
 
 document.addEventListener('click', (event) => {
-    const trigger = event.target.closest('[data-module], [data-open-dialog], [data-close-dialog]');
-    if (trigger?.hasAttribute('data-module')) {
-        const dialog = document.getElementById('module-placeholder');
-        dialog.querySelector('[data-module-title]').textContent = trigger.dataset.module;
-        openDialog(dialog, trigger);
-    } else if (trigger?.hasAttribute('data-open-dialog')) {
+    const trigger = event.target.closest('[data-open-dialog], [data-close-dialog]');
+    if (trigger?.hasAttribute('data-open-dialog')) {
         const dialog = document.getElementById(trigger.dataset.openDialog);
         if (dialog) {
             event.preventDefault();
@@ -64,17 +60,14 @@ document.addEventListener('click', (event) => {
         const dialog = trigger.closest('dialog');
         if (dialog && !dialog.hasAttribute('data-overlay-static')) dialog.close();
     }
-
 });
 
 const desktop = matchMedia('(min-width: 1024px)');
 desktop.addEventListener('change', (event) => {
     if (!event.matches) return;
     const drawer = document.getElementById('mobile-drawer');
-    const placeholder = document.getElementById('module-placeholder');
     if (drawer?.open) {
         document.getElementById('logout-confirmation')?.close();
-        placeholder?.close();
         drawer.close();
         document.getElementById('sidebar-toggle')?.focus({ preventScroll: true });
     }

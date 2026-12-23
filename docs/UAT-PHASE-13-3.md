@@ -1,6 +1,6 @@
 # Panduan UAT Total Motor Service 2
 
-Administrator menjalankan skenario pada lingkungan uji penerimaan dengan akun dan data dummy. Pemilik bengkel memeriksa hasil terhadap pekerjaan harian dan mencatat keputusan setelah pengujian. Gunakan waktu WIB dan samarkan data pelanggan pada bukti yang dibagikan. Bukti regresi otomatis tersedia di [TESTING](TESTING.md#phase-133--bug-fixing-final-regression--uat).
+Administrator menjalankan skenario pada lingkungan uji penerimaan dengan akun dan data dummy. Pemilik bengkel memeriksa hasil terhadap pekerjaan harian dan mencatat keputusan setelah pengujian. Gunakan waktu WIB dan samarkan data pelanggan pada bukti yang dibagikan. Bukti regresi otomatis tersedia di [TESTING](TESTING.md#arsip-historis).
 
 | Isian pelaksanaan | Diisi penguji |
 |---|---|

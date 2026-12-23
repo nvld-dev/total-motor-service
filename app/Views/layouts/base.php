@@ -21,8 +21,7 @@ use App\Helpers\View;
     <?php View::render($layout ?? 'layouts/application', $bodyData ?? (compact('title', 'appName', 'navigation', 'active', 'page') + [
         'pageData' => $pageData ?? [],
         'compactTitle' => $compactTitle ?? $title,
-        'notifications' => $notifications ?? [],
-        'accountName' => $accountName ?? 'Administrator Demo',
+        'accountName' => $accountName ?? 'Administrator',
         'navigationUrls' => $navigationUrls ?? [],
         'csrfToken' => $csrfToken ?? null,
     ])); ?>

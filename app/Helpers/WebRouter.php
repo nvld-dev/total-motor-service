@@ -25,7 +25,7 @@ final class WebRouter
         $path = $path === '/index.php' || $path === '' ? '/' : $path;
         $route = $routes[$path] ?? null;
 
-        if ($route === null || ($route['environment'] ?? $environment) !== $environment) {
+        if ($route === null) {
             WebResponse::problem(404, 'Halaman tidak ditemukan.');
             return;
         }
@@ -44,14 +44,9 @@ final class WebRouter
         }
 
         $access = $route['access'] ?? 'auth';
-        $account = null;
-        if ($access !== 'public' || !in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
-            $this->session->start();
-        }
-        if ($access !== 'public') {
-            $account = $this->auth->account();
-        }
-        if (!in_array($access, ['public', 'guest', 'optional'], true) && !$this->auth->allows($account)) {
+        $this->session->start();
+        $account = $this->auth->account();
+        if (!in_array($access, ['guest', 'optional'], true) && !$this->auth->allows($account)) {
             return;
         }
 

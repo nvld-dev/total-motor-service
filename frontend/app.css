@@ -313,7 +313,6 @@
         flex: none; width: 36px; height: 36px; display: grid; place-items: center;
         border-radius: var(--control-radius); background: var(--tone-bg); color: var(--tone-text);
     }
-    .showcase-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 16px; align-items: start; }
     .section-heading {
         display: flex; justify-content: space-between; align-items: center;
         gap: 8px 16px; padding: 16px 18px; border-bottom: 1px solid var(--border);
@@ -633,7 +632,6 @@
 }
 
 @media (max-width: 900px) {
-    .showcase-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 760px) {

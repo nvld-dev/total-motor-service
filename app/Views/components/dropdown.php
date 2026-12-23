@@ -35,14 +35,6 @@ use App\Helpers\View;
                             data-open-dialog="<?= View::e($item['dialog']) ?>" aria-haspopup="dialog">
                             <?php View::icon($item['icon'], 17); ?><?= View::e($item['text']) ?>
                         </button>
-                    <?php elseif (isset($item['module'])): ?>
-                        <button type="button" class="dropdown-item" data-module="<?= View::e($item['module']) ?>" aria-haspopup="dialog">
-                            <?php View::icon($item['icon'], 17); ?><?= View::e($item['text']) ?>
-                        </button>
-                    <?php elseif (isset($item['toast'])): ?>
-                        <button type="button" class="dropdown-item" data-toast="<?= View::e($item['toast']) ?>" data-message="<?= View::e($item['message']) ?>">
-                            <?php View::icon($item['icon'], 17); ?><?= View::e($item['text']) ?>
-                        </button>
                     <?php else: ?>
                         <div class="dropdown-item">
                             <?php if (isset($item['icon'])): ?><?php View::icon($item['icon'], 17); ?><?php endif; ?>

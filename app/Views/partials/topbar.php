@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 use App\Helpers\View;
 
-$isAuthenticated = isset($csrfToken);
 preg_match('/\p{L}/u', $accountName, $initial);
 ?>
 <header class="topbar">
@@ -18,18 +17,11 @@ preg_match('/\p{L}/u', $accountName, $initial);
     </div>
     <div class="topbar-actions">
         <?php View::render('partials/theme-toggle'); ?>
-        <?php if (!$isAuthenticated): ?><?php View::render('components/dropdown', [
-            'label' => 'Notifikasi', 'icon' => 'bell', 'iconOnly' => true,
-            'heading' => 'Notifikasi demo', 'items' => $notifications,
-        ]); ?><?php endif; ?>
         <span class="topbar-divider"></span>
         <?php View::render('components/dropdown', [
-            'label' => $accountName, 'avatar' => $isAuthenticated ? strtoupper($initial[0] ?? 'A') : 'AD', 'heading' => $accountName,
-            'items' => $isAuthenticated ? [
+            'label' => $accountName, 'avatar' => strtoupper($initial[0] ?? 'A'), 'heading' => $accountName,
+            'items' => [
                 ['text' => 'Keluar', 'icon' => 'log-out', 'dialog' => 'logout-confirmation', 'form' => 'logout-form'],
-            ] : [
-                ['text' => 'Akun demonstrasi'],
-                ['text' => 'Keluar', 'icon' => 'log-out', 'module' => 'Keluar'],
             ],
         ]); ?>
     </div>
