@@ -11,7 +11,6 @@ View::render('components/page-header', [
 ]);
 ?>
 <nav class="inventory-navigation" aria-label="Bagian persediaan">
-    <a href="#ringkasan-stok">Ringkasan Stok</a>
     <a href="/persediaan" <?= $listing['batches'] ? '' : 'aria-current="page"' ?>>Mutasi Stok</a>
     <a href="/persediaan?tab=batch" <?= $listing['batches'] ? 'aria-current="page"' : '' ?>>Batch Persediaan</a>
 </nav>

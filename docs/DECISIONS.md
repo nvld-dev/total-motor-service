@@ -1,5 +1,9 @@
 # Register keputusan
 
+## Navigasi Persediaan setelah rilis v1.0.0
+
+Ringkasan Stok tampil sebagai bagian dengan empat KPI pada kedua tab. Mutasi Stok menjadi tab default di `/persediaan` dan Batch Persediaan tersedia di `/persediaan?tab=batch`.
+
 ## Keputusan bisnis
 
 Rujukan resmi adalah [PRD v1.3 §11](PRD.md#11-register-keputusan-v13).

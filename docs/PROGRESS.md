@@ -9,6 +9,10 @@
 | 14.2 — Source Code & Project Structure Cleanup | Selesai secara teknis pada `a4240cb`. Build, smoke, regresi terarah dan audit operasional lulus. [Arsip Phase 14.2](TESTING.md#arsip-historis) |
 | 14.3 — Final Verification & Release v1.0.0 | Selesai secara teknis dan disetujui untuk rilis lokal. 31/31 suite, matriks Chrome dan smoke setelah restart lulus. UAT dan perangkat tetap berstatus Belum Diuji. [Laporan Phase 14.3](PHASE-14.3.md) |
 
+## Pemeliharaan setelah rilis v1.0.0
+
+- Navigasi Persediaan memuat Mutasi Stok sebagai tab default dan Batch Persediaan. Judul Ringkasan Stok, empat KPI, serta tombol Stok Masuk dan Stok Keluar tetap tersedia pada kedua tab. [Verifikasi](TESTING.md#navigasi-persediaan)
+
 ## Phase 14.2
 
 - Rute dan aset Showcase dihapus. Shell memakai tautan modul yang tersedia dan runner fokus membuka halaman operasional. Panduan instalasi dan maintenance disusun di README.

@@ -1,5 +1,15 @@
 # Pengujian dan verifikasi lokal
 
+## Navigasi Persediaan
+
+| Pemeriksaan | Perintah dan hasil |
+|---|---|
+| Build dan lint | `npm.cmd run build`, `npm.cmd run check:js`, dan `php -l` pada sumber PHP di `app`, `config`, `database`, `public`, dan `routes` lulus. Build menghasilkan aset yang cocok dengan baseline Git. |
+| Smoke HTTP Apache | Lima pemeriksaan HTTP lulus melalui `node storage/inventory-nav-check/check.mjs`. Halaman login dan dua aset merespons 200. Kedua URL Persediaan mengarahkan tamu ke halaman login dengan 302. |
+| Visual dan navigasi | Chrome headless dengan fixture tampilan dummy di PHP loopback lulus pada 1440 × 1024, 1366 × 768, 768 × 1024, dan 390 × 844 dalam Light dan Dark Mode. Kedua tab, penanda aktif, tautan kembali ke Mutasi Stok, serta kedua tombol stok terverifikasi. Posisi, dimensi, warna, nilai, dan tooltip empat KPI cocok dengan baseline tampilan. Matriks 16 tangkapan layar tersimpan di `storage/inventory-nav-check/matrix.png`. |
+
+Sesi autentikasi dan operasi stok pada database tidak dijalankan dalam pemeriksaan navigasi ini.
+
 Phase 14.3 menjalankan ulang 31 suite Phase 13.3 dari baseline `a4240cb`. Pemeriksaan memakai PHP 8.3.37, MySQL 8.0.30, Node.js 24.18.0, npm 12.0.2, Tailwind 4.3.2 dan Chrome 159.0.8154.108.
 
 ## Matriks 31 suite Phase 14.3

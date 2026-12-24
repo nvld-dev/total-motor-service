@@ -163,7 +163,7 @@ Header, deskripsi, tombol tambah, pencarian, filter aktif/nonaktif, compact tabl
 
 ### Persediaan dan harga
 
-Tab Ringkasan Stok, Mutasi Stok, Batch FIFO. Stok masuk: item, qty, modal pembelian, tanggal, keterangan; tampilkan perubahan modal terbaru dan opsi menuju pengaturan harga jual tanpa otomatis mengubahnya. Stok keluar: item, qty, alasan. Detail batch: tanggal, jumlah awal/sisa, modal, urutan FIFO, nilai sisa stok. Harga: modal terbaru, jual berlaku, modal historis lewat batch, perubahan harga jual dan riwayat. Stok total satu SKU; FIFO internal otomatis.
+Tab Mutasi Stok (default) dan Batch Persediaan. Bagian Ringkasan Stok menampilkan empat KPI di atas daftar pada kedua tab. Stok masuk: item, qty, modal pembelian, tanggal, keterangan; tampilkan perubahan modal terbaru dan opsi menuju pengaturan harga jual tanpa otomatis mengubahnya. Stok keluar: item, qty, alasan. Detail batch: tanggal, jumlah awal/sisa, modal, urutan FIFO, nilai sisa stok. Harga: modal terbaru, jual berlaku, modal historis lewat batch, perubahan harga jual dan riwayat. Stok total satu SKU; FIFO internal otomatis.
 
 ### Transaksi POS
 

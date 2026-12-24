@@ -11,7 +11,7 @@ $form = 'inventory-filters';
 $listTitle = $batches ? 'Batch Persediaan' : 'Mutasi Stok';
 $noun = $batches ? 'batch' : 'mutasi';
 ?>
-<section id="ringkasan-stok" class="inventory-summary" aria-labelledby="inventory-summary-title" data-list-summary>
+<section class="inventory-summary" aria-labelledby="inventory-summary-title" data-list-summary>
     <h2 id="inventory-summary-title">Ringkasan Stok</h2>
     <div class="kpi-grid kpi-grid--four sparepart-kpis">
         <?php foreach ([
