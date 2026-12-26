@@ -20,6 +20,7 @@ const pageSummary = content.querySelector('[data-page-summary]');
 const pageButtons = content.querySelectorAll('[data-page-step]');
 const dialog = document.getElementById('reminder-dialog');
 const dialogTitle = document.getElementById('reminder-dialog-title');
+const dialogBody = dialog.querySelector('.dialog-body');
 const dialogContent = dialog.querySelector('[data-reminder-dialog-content]');
 const number = new Intl.NumberFormat('id-ID');
 const dialogFooter = dialog.querySelector('[autofocus]');
@@ -285,7 +286,7 @@ function renderConfirmation(recovered = false) {
         note.setCustomValidity([...note.value].length > 500 ? 'Keterangan maksimal 500 karakter.' : '');
     });
     dialogContent.replaceChildren(fragment);
-    dialogContent.closest('.dialog-body').scrollTop = 0;
+    dialogBody.scrollTop = 0;
     dialogContent.querySelector('[name="dikirim"]').focus();
 }
 
@@ -299,6 +300,7 @@ async function loadDialog(mode, saved = false) {
     pendingDialog = controller;
     dialogContent.setAttribute('aria-busy', 'true');
     dialogContent.replaceChildren(template('dialog-loading'));
+    dialogBody.scrollTop = 0;
     try {
         const endpoint = mode === 'detail' ? '/rekaman' : '/riwayat';
         const result = mode === 'whatsapp'

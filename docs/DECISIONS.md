@@ -1,5 +1,11 @@
 # Register keputusan
 
+## Koreksi dialog pengingat dan keterangan lokal
+
+- Ketiga dialog Pengingat Servis memakai ukuran yang sama. Riwayat menampilkan tanggal dan waktu WIB di bagian atas kartu, dua kolom identitas pada layar yang cukup lebar, serta blok pesan dan keterangan. Hanya body dialog yang bergulir. Preview WhatsApp memakai gaya pesan yang sama.
+- Koreksi lokal membatasi perubahan pada kolom teks yang sudah diperiksa. Rincian pembayaran dan alasan pembatalan yang relevan dipertahankan dari teks sumber. Sebelas keterangan yang redundan atau hanya penanda simulasi menjadi `NULL`. Alasan pembatalan tersimpan tetap terisi.
+- Manifest privat menyimpan nilai awal dan hasil per baris beserta bukti bahwa dua riwayat pengingat berasal dari simulasi tanpa pengiriman WhatsApp. Audit membandingkan seluruh tabel terhadap hasil perubahan yang direncanakan dan merekonsiliasi ulang transaksi, stok FIFO, dan keuangan. [Verifikasi](TESTING.md#dialog-pengingat-dan-keterangan-lokal)
+
 ## Navigasi Persediaan setelah rilis v1.0.0
 
 Ringkasan Stok tampil sebagai bagian dengan empat KPI pada kedua tab. Mutasi Stok menjadi tab default di `/persediaan` dan Batch Persediaan tersedia di `/persediaan?tab=batch`.

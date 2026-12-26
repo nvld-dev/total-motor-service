@@ -1,6 +1,6 @@
 # Progres proyek
 
-**Pembaruan** 24 Desember 2026 WIB.
+**Pembaruan** 26 Desember 2026 WIB.
 
 | Phase | Status |
 |---|---|
@@ -12,6 +12,8 @@
 ## Pemeliharaan setelah rilis v1.0.0
 
 - Navigasi Persediaan memuat Mutasi Stok sebagai tab default dan Batch Persediaan. Judul Ringkasan Stok, empat KPI, serta tombol Stok Masuk dan Stok Keluar tetap tersedia pada kedua tab. [Verifikasi](TESTING.md#navigasi-persediaan)
+- Dialog Riwayat Pengingat, Detail Pengingat, dan Preview WhatsApp memakai lebar maksimum 800 px dan susunan satu kolom pada ponsel. Riwayat menempatkan waktu konfirmasi di atas identitas, pesan dan keterangan. [Verifikasi](TESTING.md#dialog-pengingat-dan-keterangan-lokal)
+- Koreksi database lokal memperbarui 26 keterangan. Sebanyak 15 transaksi beserta data pendukung tersedia dan audit menghasilkan nol selisih. Backup, manifest dan audit privat tersedia untuk review. [Verifikasi](TESTING.md#dialog-pengingat-dan-keterangan-lokal)
 
 ## Phase 14.2
 

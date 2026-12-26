@@ -1,5 +1,20 @@
 # Pengujian dan verifikasi lokal
 
+## Dialog Pengingat dan keterangan lokal
+
+Pemeriksaan 26 Desember 2026 WIB memakai MySQL lokal, PHP 8.3.37 dan Chrome 159.0.8154.113. Regresi dan tangkapan layar memakai fixture dummy pada skema uji terpisah.
+
+| Pemeriksaan | Perintah dan hasil |
+|---|---|
+| Backup sebelum koreksi | `php storage/koreksi-pengingat/backup.php` menghasilkan dump 64.282 byte dengan 16 definisi tabel. Footer dump dan SHA-256 diverifikasi saat backup. Dump disimpan sebagai `total_motor_service_2-sebelum-koreksi-keterangan-20261226-160047.sql` di arsip privat `%LOCALAPPDATA%/TMS2-Archive`. |
+| Pembersihan keterangan | `periksa.php` memeriksa kolom teks pada 16 tabel. `koreksi.php --apply` memperbarui 26 nilai teks, termasuk 11 keterangan menjadi `NULL`. `koreksi.php --verify` mencocokkan checksum isi dan struktur 16 tabel dengan hasil yang direncanakan. Pemeriksaan ulang menemukan penanda simulasi hanya pada catatan teknis idempotensi. |
+| Transaksi, FIFO dan keuangan | `database/migrate.php --verify`, `database/audit-transactions.php`, `database/audit-inventory.php` dan audit privat sebelum/sesudah lulus. Semua 52 pemeriksaan audit privat menghasilkan nol selisih, termasuk ledger, stok, urutan FIFO, HPP dan rekonsiliasi laporan. Jumlah transaksi tetap 15, terdiri dari 11 selesai, 3 proses dan 1 batal. Jumlah baris pendukung dan identitas baris tetap sama. |
+| Regresi Pengingat Servis | `node tests/authentication.mjs --reminders --browser` dan `node tests/authentication.mjs --phase10` lulus. Cakupan meliputi daftar, detail, riwayat, preview, konfirmasi eksplisit, kondisi negatif, retry, fokus, snapshot, serta integrasi jadwal, pembayaran dan FIFO. Navigasi `wa.me` dicegat oleh Chrome. Skema uji sementara dibersihkan setelah regresi. |
+| Tampilan dan pesan panjang | Varian `TMS_REMINDER_LONG_LAYOUT=1` dengan runner yang sama lulus pada 1440 × 1024, 1366 × 768, 768 × 1024, 390 × 844, dan 320 × 568 dalam Light dan Dark Mode. Tiga dialog diverifikasi pada setiap kombinasi. Pengujian mencakup pesan multiline dengan token panjang, sepuluh kartu riwayat, nomor 15 digit dalam satu baris, lebar pesan dan keterangan, nol overflow horizontal, dan badan dialog bergulir dengan header serta footer tetap terlihat. |
+| Build, lint dan smoke | `npm.cmd run build`, `npm.cmd run check:js`, `php -l` pada 191 sumber PHP, dan `git diff --check` lulus. Tujuh permintaan HTTP Apache memeriksa login, autentikasi halaman dan API, kedua aset serta proteksi manifest privat. |
+
+Manifest perubahan, audit awal dan akhir, serta 30 tangkapan layar pesan panjang disimpan di `storage/koreksi-pengingat/`. Bukti tampilan memakai emulasi viewport Chrome.
+
 ## Navigasi Persediaan
 
 | Pemeriksaan | Perintah dan hasil |

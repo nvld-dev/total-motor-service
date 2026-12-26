@@ -100,7 +100,7 @@ View::render('components/page-header', [
     <p class="alert tone-warning reminder-notice" data-ineligible hidden>Jadwal ini sudah tidak memenuhi syarat untuk pengingat.</p>
     <dl class="transaction-facts reminder-facts">
         <?php foreach ([
-            'owner' => 'Pemilik Saat Ini', 'phone' => 'WhatsApp Terkini', 'vehicle' => 'Kendaraan', 'plate' => 'Nomor Polisi',
+            'owner' => 'Pemilik Saat Ini', 'phone' => 'Nomor WhatsApp Terkini', 'vehicle' => 'Kendaraan', 'plate' => 'Nomor Polisi',
             'source' => 'Servis Asal Jadwal', 'last' => 'Servis Terakhir Kendaraan', 'interval' => 'Interval Servis',
             'next' => 'Servis Berikutnya', 'status' => 'Status Jadwal', 'classification' => 'Klasifikasi Jatuh Tempo',
             'historical' => 'Pelanggan pada Transaksi Asal',
@@ -121,13 +121,13 @@ View::render('components/page-header', [
 </template>
 <template id="reminder-whatsapp-summary">
     <dl class="transaction-facts reminder-facts">
-        <?php foreach (['owner' => 'Pelanggan', 'phone' => 'WhatsApp', 'vehicle' => 'Kendaraan',
+        <?php foreach (['owner' => 'Pelanggan', 'phone' => 'Nomor WhatsApp', 'vehicle' => 'Kendaraan',
             'plate' => 'Nomor Polisi', 'next' => 'Servis Berikutnya', 'classification' => 'Klasifikasi Jatuh Tempo'] as $key => $label): ?>
             <div><dt><?= View::e($label) ?></dt><dd data-field="<?= View::e($key) ?>"></dd></div>
         <?php endforeach; ?>
     </dl>
     <div class="reminder-message">
-        <h3>Pesan Pengingat</h3>
+        <h3>Pesan WhatsApp</h3>
         <p data-field="message"></p>
     </div>
 </template>
@@ -153,15 +153,23 @@ View::render('components/page-header', [
     </form>
 </template>
 <template id="reminder-history-entry">
-    <article class="record-card reminder-history-entry">
+    <article class="reminder-history-entry">
         <h3 data-field="confirmation"></h3>
         <dl class="transaction-facts reminder-facts">
             <?php foreach ([
-                'admin' => 'Administrator', 'phone' => 'WhatsApp Historis', 'message' => 'Pesan Historis', 'note' => 'Keterangan',
+                'admin' => 'Administrator', 'phone' => 'Nomor WhatsApp',
             ] as $key => $label): ?>
                 <div><dt><?= View::e($label) ?></dt><dd data-field="<?= View::e($key) ?>"></dd></div>
             <?php endforeach; ?>
         </dl>
+        <div class="reminder-message">
+            <h4>Pesan WhatsApp</h4>
+            <p data-field="message"></p>
+        </div>
+        <div class="reminder-note">
+            <h4>Keterangan</h4>
+            <p data-field="note"></p>
+        </div>
     </article>
 </template>
 <?php View::render('components/dialog', [
